@@ -156,11 +156,12 @@ int main(int argc,char **argv){
         for(int i=0;i<4096;i++)storage[i]=(uint8_t)(pat==0?255:pat==1?255*(i%2):rnd());
         for(int k=1;k<=16;k++)for(int m=0;2*k+2+m<=64;m++){
             for(int groups=1;groups<=17;groups++){
+                int count=groups*ZM_FILTER+(int)(rnd()%ZM_FILTER);
                 const uint8_t *p=storage+(rnd()%64);
                 U want=0;
-                for(int i=0;i<groups*ZM_FILTER;i++)
+                for(int i=0;i<count;i++)
                     want+=abs(p[i]+p[i+4]+m*p[i+2]-k*(p[i+1]+p[i+3]));
-                if(zm_filter5(p,groups,k,m)!=want)return 10;
+                if(zm_filter5(p,count,k,m)!=want)return 10;
                 filters++;
             }
         }

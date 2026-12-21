@@ -1,2 +1,2 @@
-15
-Track exact address displacements through moves, constants and scalar arithmetic. Eliminate redundant checks only inside proven unit-stride windows. Same .zm source and protocol. Score the first complete correct run.
+16
+Finish partial filters with one overlapping in-bounds group. Mask out previously counted outputs and preserve the last scalar iteration. Same .zm source and protocol. Score the first complete correct run.
