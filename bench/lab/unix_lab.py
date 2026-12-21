@@ -7,7 +7,7 @@ compiler and passed the full cross-platform protocol independently.
 """
 import hashlib,json,os,platform,random,statistics,subprocess as sp,sys,time
 from pathlib import Path
-from unix_variants import plans,FULL
+from byte_sweep import plans,FULL
 import resource
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'general'))
 from build import HERE,ROOT,OUT,ZIG,EXT,BIN,prepare
@@ -20,7 +20,7 @@ def run(args):
     sp.run(args,timeout=120,check=True)
 
 def main():
-    rnd=random.Random(83428176)
+    rnd=random.Random(92225788)
     source=OUT/'lab.c'
     prepare()
     os.chdir(ROOT/'development-compiler')
@@ -62,9 +62,9 @@ def main():
     info.update(builds=builds)
     Path('host.json').write_text(json.dumps(info,indent=2))
     print('Built',len(builds),'different source candidates.',flush=True)
-    for kind,windows in [('kernel',49),('full',87)]:
+    for kind,windows in [('kernel',71),]:
         samples=[]
-        order_rng=random.Random(4976365)
+        order_rng=random.Random(963432)
         for i in range(windows):
             for t in rnd.sample(range(1,6),5):
                 n=rnd.randrange(362000,550001)
