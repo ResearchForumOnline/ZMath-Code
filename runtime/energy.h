@@ -94,56 +94,37 @@ static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
     return parts[0]+parts[1]+parts[2]+parts[3];
 }
 #endif
-#if defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD) && defined(__ARM_NEON)
-/* Four columns of four-byte chunks. After the transpose, lane c of
- * result[k] is chunk k of column c. No packing or alignment contract
- * is imposed on the caller. */
-typedef struct { uint8x16_t y[4]; } zm_panel;
-static ZM_SHORT zm_panel zm_panel4(const uint8_t *p){
-    uint32x4_t a=vreinterpretq_u32_u8(vld1q_u8(p));
-    uint32x4_t b=vreinterpretq_u32_u8(vld1q_u8(p+64));
-    uint32x4_t c=vreinterpretq_u32_u8(vld1q_u8(p+128));
-    uint32x4_t d=vreinterpretq_u32_u8(vld1q_u8(p+192));
-    uint64x2_t ab=vreinterpretq_u64_u32(vzip1q_u32(a,b));
-    uint64x2_t cd=vreinterpretq_u64_u32(vzip1q_u32(c,d));
-    uint64x2_t ef=vreinterpretq_u64_u32(vzip2q_u32(a,b));
-    uint64x2_t gh=vreinterpretq_u64_u32(vzip2q_u32(c,d));
-    zm_panel panel={{
-        vreinterpretq_u8_u64(vzip1q_u64(ab,cd)), vreinterpretq_u8_u64(vzip2q_u64(ab,cd)),
-        vreinterpretq_u8_u64(vzip1q_u64(ef,gh)), vreinterpretq_u8_u64(vzip2q_u64(ef,gh))}};
-    return panel;
+#if defined(__aarch64__) && defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_NEON) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+#define ZM_I8MM 1
+/* Pack two 8-byte fragments. UMMLA forms four unsigned dot products:
+ * two rows of the left grid against two rows of the transposed right.
+ * Two independent 4-by-8 blocks give a small live register set. */
+static ZM_SHORT uint8x16_t zm_pairrows(const uint8_t *p){
+    return vcombine_u8(vld1_u8(p),vld1_u8(p+64));
 }
-static ZM_SHORT uint32x4_t zm_panel_add(uint32x4_t acc,zm_panel p,uint8x16_t x){
-    acc=vdotq_laneq_u32(acc,p.y[0],x,0);
-    acc=vdotq_laneq_u32(acc,p.y[1],x,1);
-    acc=vdotq_laneq_u32(acc,p.y[2],x,2);
-    return vdotq_laneq_u32(acc,p.y[3],x,3);
-}
-/* 16 independent accumulators produce 64 complete values. An 8-by-8
- * tile uses 256 vector dots and no horizontal reductions per product. */
-static ZM_SHORT U zm_arm_grid(const uint8_t *x,const uint8_t *y){
-    uint32x4_t s[8][2]={0};
+static ZM_SHORT U zm_i8mm_grid(const uint8_t *x,const uint8_t *y){
+    uint64x2_t lo=vdupq_n_u64(0),hi=lo;
+    for(int r=0;r<8;r+=4){
+        uint32x4_t acc[2][4]={0};
 #ifdef __clang__
-#pragma clang loop unroll(disable)
+#pragma clang loop unroll_count(2)
 #endif
-    for(int k=0;k<64;k+=16){
-        zm_panel a=zm_panel4(y+k),b=zm_panel4(y+k+256);
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-        for(int i=0;i<8;i++){
-            uint8x16_t v=vld1q_u8(x+64*i+k);
-            s[i][0]=zm_panel_add(s[i][0],a,v);
-            s[i][1]=zm_panel_add(s[i][1],b,v);
+        for(int k=0;k<64;k+=8){
+            uint8x16_t a=zm_pairrows(x+64*r+k);
+            uint8x16_t b=zm_pairrows(x+64*r+k+128);
+            for(int j=0;j<4;j++){
+                uint8x16_t c=zm_pairrows(y+128*j+k);
+                acc[0][j]=vmmlaq_u32(acc[0][j],a,c);
+                acc[1][j]=vmmlaq_u32(acc[1][j],b,c);
+            }
+        }
+        for(int i=0;i<2;i++)for(int j=0;j<4;j++){
+            uint32x4_t v=acc[i][j];
+            lo=vmlal_u32(lo,vget_low_u32(v),vget_low_u32(v));
+            hi=vmlal_high_u32(hi,v,v);
         }
     }
-    uint64x2_t sums[2]={0};
-    for(int i=0;i<8;i++)for(int j=0;j<2;j++){
-        uint32x4_t v=s[i][j];
-        sums[0]=vmlal_u32(sums[0],vget_low_u32(v),vget_low_u32(v));
-        sums[1]=vmlal_high_u32(sums[1],v,v);
-    }
-    return vaddvq_u64(vaddq_u64(sums[0],sums[1]));
+    return vaddvq_u64(vaddq_u64(lo,hi));
 }
 #endif
 static inline U zm_energy(V v,I a,I b,I rows,I cols){
@@ -152,8 +133,8 @@ static inline U zm_energy(V v,I a,I b,I rows,I cols){
 #if defined(__AVX512VNNI__) && defined(__AVX512BW__)
     if(cols==8) return zm_energy8(v.p+a,v.p+b,rows);
 #elif defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD)
-#if defined(__ARM_NEON)
-    if(rows==8 && cols==8)return zm_arm_grid(v.p+a,v.p+b);
+#if defined(ZM_I8MM)
+    if(rows==8 && cols==8)return zm_i8mm_grid(v.p+a,v.p+b);
 #endif
     if(cols%4==0){
         uint64x2_t energy=vdupq_n_u64(0);

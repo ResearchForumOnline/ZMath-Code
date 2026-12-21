@@ -37,6 +37,17 @@ static void verify(const unsigned char *p,int n){
 }
 int main(void){
     int cases=0;
+#if defined(ZM_I8MM) && defined(__ARM_FEATURE_DOTPROD)
+    puts("Matrix backend ARM I8MM");
+#elif defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD)
+    puts("Matrix backend ARM dot");
+#elif defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    puts("Matrix backend VNNI");
+#elif defined(__AVX2__)
+    puts("Matrix backend AVX2");
+#else
+    puts("Matrix backend portable");
+#endif
     for(int n=0;n<256;n++)storage[n]=(uint8_t)n;
     /* Cover the whole alphabet including NUL, high bits, duplicates and
      * pairs that cannot use a single low-nibble lookup. */

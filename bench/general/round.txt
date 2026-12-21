@@ -1,2 +1,2 @@
-07
-Compute Arm dot products directly in output lanes, restore AVX2 paired columns, narrow the outlining rule and overlap independent mask groups. Same .zm source and protocol. Score the first complete correct run.
+08
+Accumulate bitmap bits in binary carry planes, use I8MM when available with a dot fallback on older Arm, and preformat byte error messages. Same .zm source and protocol. Score the first complete correct run.

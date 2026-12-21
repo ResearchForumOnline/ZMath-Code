@@ -1,0 +1,23 @@
+[
+  {
+    "id": 17417056706,
+    "digest": "sha256:67d1a6721d578be573da73077dfd4d65bce13d2f5a76f47a90288d467b5fea45",
+    "name": "general-ubuntu-24.04",
+    "size": 55594,
+    "run_id": 50751209261
+  },
+  {
+    "id": 17416636351,
+    "digest": "sha256:52feade31fdaba844fd5460837bfaa220d7228adf216f1ace2e2cab7156f6228",
+    "name": "general-macos-15",
+    "size": 55940,
+    "run_id": 50751209261
+  },
+  {
+    "id": 17416344375,
+    "digest": "sha256:74535dd598ca1405d542c0333bbda711bc5a50903e22c49c9f41d62dd9ce5e39",
+    "name": "general-windows-2025",
+    "size": 55273,
+    "run_id": 50751209261
+  }
+]

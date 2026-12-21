@@ -424,6 +424,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		put("if(n>1048576 || (n && !data))stop(\"invalid byte input\");")
 		put("I fuel=50000000-(I)n;")
 		put("V input={data,(I)n}; return f%d(&fuel,input,arg);}", entry)
+		put("#undef stop")
 		return []byte(out.String()), nil
 	}
 	put("int main(int argc,char **argv){if(argc!=%d)stop(\"wrong argument count\");for(int i=0;i<32;i++)rev[W[i]]=i+1;", f.Params+1)

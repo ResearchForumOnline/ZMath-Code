@@ -36,7 +36,14 @@ static uint8_t rev[16384];
 #if defined(__clang__) || defined(__GNUC__)
 __attribute__((cold,noreturn))
 #endif
+#ifdef ZM_BYTES
+static void zm_fail(const char *msg){fputs(msg,stderr);exit(1);}
+/* Byte-mode diagnostics are all literals. Form the complete line at
+ * translation time instead of depending on variadic formatting. */
+#define stop(msg) zm_fail("zmath: " msg "\n")
+#else
 static void stop(const char *msg){fprintf(stderr,"zmath: %s\n",msg);exit(1);}
+#endif
 static inline void zm_charge(ZM_FUEL I n){if(n<0||budget<n)stop("execution budget exceeded");budget-=n;}
 #define charge(n) zm_charge(ZM_PASS (n))
 static inline I word(I x){if((U)x>=32)stop("z5 out of range");return W[x];}

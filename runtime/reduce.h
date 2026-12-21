@@ -209,6 +209,24 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     for(;i<n;i++){I d=zm_octet(v.p[a+i])-zm_octet(v.p[b+i]);total+=d<0?-d:d;}
     return total;
 }
+#if defined(ZM_BYTES) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+/* Per bit, the low output has odd parity and the high output is the
+ * majority. Thus pop(a)+pop(b)+pop(c)=pop(low)+2*pop(high). */
+static ZM_SHORT __m256i zm_carry(__m256i *a,__m256i b,__m256i c){
+    __m256i x=_mm256_xor_si256(*a,b);
+    __m256i carry=_mm256_or_si256(_mm256_and_si256(*a,b),_mm256_and_si256(x,c));
+    *a=_mm256_xor_si256(x,c);
+    return carry;
+}
+static ZM_SHORT __m256i zm_lane_bits(__m256i x,__m256i table,__m256i mask){
+    __m256i lo=_mm256_shuffle_epi8(table,_mm256_and_si256(x,mask));
+    __m256i hi=_mm256_shuffle_epi8(table,_mm256_and_si256(_mm256_srli_epi16(x,4),mask));
+    return _mm256_add_epi8(lo,hi);
+}
+static ZM_SHORT __m256i zm_count_lanes(__m256i x,__m256i table,__m256i mask){
+    return _mm256_sad_epu8(zm_lane_bits(x,table,mask),_mm256_setzero_si256());
+}
+#endif
 static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     zm_byte_bounds(ZM_PASS v,a,a,n);
     I total=0,i=0;
@@ -252,23 +270,46 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
                                          0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4);
     const __m256i mask=_mm256_set1_epi8(15);
     __m256i sum=_mm256_setzero_si256();
+    /* Count the sixteens while retaining four binary carry planes.
+     * Consume every byte exactly once and flush all residual planes. */
+    if(n>=2048){
+        __m256i one=sum,two=sum,four=sum,eight=sum;
+        for(;i+512<=n;i+=512){
+            __m256i c8[2];
+            for(int h=0;h<2;h++){
+                __m256i c4[2];
+                for(int q=0;q<2;q++){
+                    const uint8_t *p=v.p+a+i+h*256+128*q;
+                    __m256i x=zm_carry(&one,_mm256_loadu_si256((const __m256i*)p),
+                                            _mm256_loadu_si256((const __m256i*)(p+32)));
+                    __m256i y=zm_carry(&one,_mm256_loadu_si256((const __m256i*)(p+64)),
+                                            _mm256_loadu_si256((const __m256i*)(p+96)));
+                    c4[q]=zm_carry(&two,x,y);
+                }
+                c8[h]=zm_carry(&four,c4[0],c4[1]);
+            }
+            __m256i carry=zm_carry(&eight,c8[0],c8[1]);
+            sum=_mm256_add_epi64(sum,zm_count_lanes(carry,table,mask));
+        }
+        sum=_mm256_add_epi64(_mm256_slli_epi64(sum,4),
+                             _mm256_slli_epi64(zm_count_lanes(eight,table,mask),3));
+        sum=_mm256_add_epi64(sum,_mm256_slli_epi64(zm_count_lanes(four,table,mask),2));
+        sum=_mm256_add_epi64(sum,_mm256_slli_epi64(zm_count_lanes(two,table,mask),1));
+        sum=_mm256_add_epi64(sum,zm_count_lanes(one,table,mask));
+    }
     /* Keep independent byte counters until widening. At most 8*8 set
      * bits per lane, including an all-ones input. */
     for(;i+256<=n;i+=256){
         __m256i lane=_mm256_setzero_si256();
         for(int j=0;j<256;j+=32){
             __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+j));
-            __m256i lo=_mm256_shuffle_epi8(table,_mm256_and_si256(x,mask));
-            __m256i hi=_mm256_shuffle_epi8(table,_mm256_and_si256(_mm256_srli_epi16(x,4),mask));
-            lane=_mm256_add_epi8(lane,_mm256_add_epi8(lo,hi));
+            lane=_mm256_add_epi8(lane,zm_lane_bits(x,table,mask));
         }
         sum=_mm256_add_epi64(sum,_mm256_sad_epu8(lane,_mm256_setzero_si256()));
     }
     for(;i+32<=n;i+=32){
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
-        __m256i lo=_mm256_shuffle_epi8(table,_mm256_and_si256(x,mask));
-        __m256i hi=_mm256_shuffle_epi8(table,_mm256_and_si256(_mm256_srli_epi16(x,4),mask));
-        sum=_mm256_add_epi64(sum,_mm256_sad_epu8(_mm256_add_epi8(lo,hi),_mm256_setzero_si256()));
+        sum=_mm256_add_epi64(sum,zm_count_lanes(x,table,mask));
     }
     __m128i h=_mm_add_epi64(_mm256_castsi256_si128(sum),_mm256_extracti128_si256(sum,1));
     total=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
