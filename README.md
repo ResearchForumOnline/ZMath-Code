@@ -62,8 +62,10 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 
 **macOS or Linux**
 
+The shell installer below recognises existing ZMath links from 0.1.0 through 0.1.4. It preserves the previous version folder and leaves unrelated executables alone.
+
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.5/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/f2435f0eb0afa3ac56d7371fc62783426b046c82/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**
