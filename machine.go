@@ -271,10 +271,11 @@ func (m *machine) expect(mask int) int64 {
 // Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
 // The first character describes the result.
 var intrinsic = map[string]string{
-	"u64le": "ivi",
-	"u16le": "ivi",
-	"pair":  "wii",
-	"v14":   "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
+	"decimal_pair": "iii",
+	"u64le":        "ivi",
+	"u16le":        "ivi",
+	"pair":         "wii",
+	"v14":          "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
 	"pack5": "ii", "signed5": "ii", "mac": "-iii", "lane": "ii", "sync": "i", "macs": "i", "clear": "-",
 	"zeros": "vi", "len": "iv", "dot": "ivv",
 	"eqmask": "iviii", "diffmask": "iviii", "popcount": "ii", "ctz": "ii",
@@ -386,6 +387,28 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 			word |= uint64(value) << (8 * j)
 		}
 		return int64(word)
+	case "decimal_pair":
+		w, sep := uint64(a[0]), a[1]
+		if uint64(sep) > 255 || (sep >= 48 && sep <= 57) {
+			return -1
+		}
+		var packed int64
+		for k := 0; k < 2; k++ {
+			var field int64
+			for count := 0; ; count++ {
+				b := int64(w & 255)
+				w >>= 8
+				if b == sep && count > 0 {
+					break
+				}
+				if count >= 3 || b < 48 || b > 57 {
+					return -1
+				}
+				field = 10*field + b - 48
+			}
+			packed |= field << (16 * k)
+		}
+		return packed
 	case "ctz":
 		return int64(bits.TrailingZeros64(uint64(a[0])))
 	case "eqmask", "diffmask":

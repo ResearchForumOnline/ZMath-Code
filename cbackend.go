@@ -141,6 +141,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		put("#define ZM_SIGNAL %d", mask)
 	}
 	put("%s", cRuntime)
+	if bytesMode && usesPairDecode(p) && os.Getenv("ZMATH_SCALAR") != "1" {
+		put("%s", pairShuffleTable())
+	}
 	put("%s", cBlocks)
 	put("%s", cSignals)
 	ty := func(t string) string {
@@ -171,7 +174,11 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		if len(params) == 0 {
 			params = []string{"void"}
 		}
-		put("static %s f%d(%s){", ty(g.Result), n, strings.Join(params, ","))
+		qualifier := ""
+		if bytesMode && inlineByteHelper(g.Code) && os.Getenv("ZMATH_SCALAR") != "1" {
+			qualifier = "ZM_SHORT "
+		}
+		put("static %s%s f%d(%s){", qualifier, ty(g.Result), n, strings.Join(params, ","))
 		for j := g.Params; j < len(g.Types); j++ {
 			put("%s r%d={0};", ty(g.Types[j]), j)
 		}
@@ -284,7 +291,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					emit("vec(" + joined + ")")
 				case "len":
 					emit(joined + ".n")
-				case "popcount", "ctz", "eqmask", "diffmask", "u16le", "u64le":
+				case "popcount", "ctz", "eqmask", "diffmask", "u16le", "u64le", "decimal_pair":
 					emit("zm_" + i.S + "(" + joined + ")")
 				case "raw14":
 					emit(joined)
@@ -330,6 +337,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		for j, line := range lines {
 			if start[j] && os.Getenv("ZMATH_SCALAR") != "1" {
 				if bytesMode {
+					out.WriteString(sparseSum(g.Code, j))
 					out.WriteString(byteLoop(g.Code, j, lines))
 				} else {
 					out.WriteString(unrollSeries(g.Code, j, lines))

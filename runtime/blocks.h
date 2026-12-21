@@ -1,4 +1,9 @@
 /* Bounded comparison masks for byte slices and integer vectors. Apache-2.0. */
+#if defined(__GNUC__) || defined(__clang__)
+#define ZM_SHORT inline __attribute__((always_inline))
+#else
+#define ZM_SHORT inline
+#endif
 static inline int zm_span(V v,U first,U delta){
     return first<(U)v.n && delta<(U)v.n-first;
 }
@@ -81,6 +86,45 @@ static inline I zm_compare(V v,I a,I b,I n,int diff){
 }
 static inline I zm_eqmask(V v,I a,I value,I n){return zm_compare(v,a,value,n,0);}
 static inline I zm_diffmask(V v,I a,I b,I n){return zm_compare(v,a,b,n,1);}
+
+/* Decode two 1-3 digit fields, each terminated by the chosen separator.
+ * Invalid layouts select a high byte containing -48. Padding selects zero.
+ * The table contains only digit positions, never any parsed numbers. */
+static inline I zm_decimal_pair(I value,I sep){
+    if((U)sep>255 || (sep>=48 && sep<=57))return -1;
+#if defined(ZM_PAIR_TABLE) && defined(__SSSE3__)
+    __m128i input=_mm_cvtsi64_si128(value);
+    unsigned char key=(unsigned char)_mm_movemask_epi8(_mm_cmpeq_epi8(input,_mm_set1_epi8((char)sep)));
+    __m128i lanes=_mm_loadl_epi64((const __m128i*)zm_order[key]);
+    __m128i d=_mm_shuffle_epi8(_mm_sub_epi8(input,_mm_set1_epi8(48)),lanes);
+    if(_mm_cvtsi128_si64(_mm_subs_epu8(d,_mm_set1_epi8(9))))return -1;
+    __m128i sums=_mm_maddubs_epi16(d,_mm_set1_epi32(0x00010a64));
+    return (I)(uint32_t)_mm_cvtsi128_si32(_mm_hadd_epi16(sums,sums));
+#elif defined(ZM_PAIR_TABLE) && defined(__aarch64__) && defined(__ARM_NEON) && defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    uint8x8_t input=vreinterpret_u8_u64(vcreate_u64((U)value));
+    const uint8x8_t flags={1,2,4,8,16,32,64,128},weights={100,10,1,0,100,10,1,0};
+    unsigned key=vaddv_u8(vand_u8(flags,vceq_u8(input,vdup_n_u8((uint8_t)sep))));
+    uint8x16_t digits=vcombine_u8(vsub_u8(input,vdup_n_u8(48)),vdup_n_u8(208));
+    uint8x8_t d=vqtbl1_u8(digits,vld1_u8(zm_order[key]));
+    if(vmaxv_u8(d)>9)return -1;
+    uint16x4_t sums=vpadd_u16(vget_low_u16(vmull_u8(d,weights)),vget_high_u16(vmull_u8(d,weights)));
+    return (I)vget_lane_u32(vreinterpret_u32_u16(vpadd_u16(sums,sums)),0);
+#else
+    U w=(U)value;
+    I result=0;
+    for(int j=0;j<2;j++){
+        I field=0;
+        for(int count=0;;count++){
+            I b=w&255;w>>=8;
+            if(b==sep && count>0)break;
+            if(count>=3||b<48||b>57)return -1;
+            field=field*10+b-48;
+        }
+        result|=field<<(16*j);
+    }
+    return result;
+#endif
+}
 
 /* Clang vector expressions are an optional path for proven integer ranges. */
 #if defined(ZM_BYTES) && defined(__clang__) && __clang_major__ >= 16 && \

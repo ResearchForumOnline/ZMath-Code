@@ -40,40 +40,20 @@ fn wide_product(a: vec, i: i64) -> i64:
     return x*y
 
 fn product(a: vec, i: i64) -> i64:
-    let b = u64le(a,i)
-    let x = (b & 15)*10+((b>>8)&15)
-    let y = ((b>>24)&15)*10+((b>>32)&15)
-    # The first two columns are nonempty unsigned decimals. After
-    # shifting two bytes, test comma, digit tags and comma in parallel.
-    # A digit has bit 4 set. The comma does not.
-    let markers = b>>16
-    if (markers & 4279238911)==739246124:
-        return x*y
-    if (markers & 1095486144767)==189248045100:
-        return x*(10*y+((b>>40)&15))
-    # Also accept a single digit followed by two or three digits.
-    if ((b>>8)&255)==44:
-        let right = ((b>>16)&15)*10+((b>>24)&15)
-        if ((b>>24)&255)!=44:
-            if ((b>>32)&255)==44:
-                return (b&15)*right
-            if ((b>>40)&255)==44:
-                return (b&15)*(right*10+((b>>32)&15))
-    return wide_product(a,i)
+    let fields = decimal_pair(u64le(a,i),44)
+    if fields<0:
+        return wide_product(a,i)
+    return (fields & 65535)*(fields>>16)
 
 fn cells(a: vec) -> i64:
-    let n = len(a)
-    let total = 0
-    let last = n-1
+    let last = len(a)-1
     while last>=0 and a[last]!=10:
         last -= 1
-    let stop = max(0,(last-8)/64*64)
-    for base in range(0,stop,64):
-        let newlines = eqmask(a,base,10,64)
-        while newlines:
-            let start = base+ctz(newlines)+1
-            total += product(a,start)
-            newlines = newlines & (newlines-1)
+    let total = 0
+    let stop = max(0,last-7)
+    for i in range(stop):
+        if a[i]==10:
+            total += product(a,i+1)
     for j in range(stop,last):
         if a[j]==10:
             total += wide_product(a,j+1)

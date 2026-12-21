@@ -1,2 +1,2 @@
-05  Final candidate for this experiment. Use fixed spans, candidate filtering and a wider ASCII decimal fast path.
-Report all five candidates. Do not rerun or replace any timing for performance reasons.
+06  Follow-up after the five-round study. Sparse conditional sums, packed decimal pairs and short helper inlining.
+Use the first complete correct run. Report earlier rounds separately. Keep all timings and do not combine host results across versions.

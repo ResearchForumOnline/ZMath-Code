@@ -34,6 +34,8 @@ jobs:
         run: python bench/practical/check.py
       - name: Exercise additional loops and large carries outside the clock
         run: python bench/practical/vectors.py
+      - name: Compare sparse and ordinary loops outside the clock
+        run: python bench/practical/sparse.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
