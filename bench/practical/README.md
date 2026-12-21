@@ -1,5 +1,7 @@
 # Practical file tasks • frozen protocol 01
 
+The [five-round engineering report](RESULTS.md) contains the measured outcomes. The [native interface guide](../../docs/BYTE-KERNELS.md) explains how to use the experimental compiler.
+
 This is a development experiment on a separate branch. Use the first complete correct three-host result per compiler candidate. Retain every completed round and disclose technical retries. No reruns to chase timing variation, dropped outliers, or substitution of paired statistics for losses. Freeze the inputs, tasks, references, driver, flags and schedule before the first hosted timing. Development improvements may change ZMath source or compiler, with the same outputs and computational scope.
 
 Run `python bench/practical/host.py` from the repository with Python 3.12, ziglang 0.15.2, NumPy 2.2.6, Go 1.27.5, rustc and curl. The reference job definition is [practical.yml](../../.github/workflows/practical.yml). See [input credits](SOURCES.md).
