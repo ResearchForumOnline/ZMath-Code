@@ -135,20 +135,16 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-        /* Read eight aligned vectors before reusing an accumulator.
-         * The leading partial vector stays separate in s. */
-        __m512i sums[8]={0};
-#ifdef __clang__
-#pragma clang loop unroll(disable)
-#endif
-        for(;i+512<=n;i+=512){
-            for(int j=0;j<8;j++){
-                __m512i a=_mm512_load_si512(left+i+64*j);
-                __m512i b=_mm512_loadu_si512(right+i+64*j);
-                sums[j]=_mm512_add_epi64(sums[j],_mm512_sad_epu8(a,b));
+        __m512i sums[4]={0};
+        for(;i+256<=n;i+=256){
+            for(int k=0;k<4;k++){
+                __m512i x=_mm512_load_si512(left+i+64*k);
+                __m512i y=_mm512_loadu_si512(right+i+64*k);
+                sums[k]=_mm512_add_epi64(sums[k],_mm512_sad_epu8(x,y));
             }
         }
-        for(int j=0;j<8;j++)s=_mm512_add_epi64(s,sums[j]);
+        s=_mm512_add_epi64(s,_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
+                                               _mm512_add_epi64(sums[2],sums[3])));
     }
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);

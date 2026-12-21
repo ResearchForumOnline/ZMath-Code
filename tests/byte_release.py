@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix="zmath release ") as scratch:
     assert sp.check_output([count]).strip() == b"2"
     print("Packaged byte-buffer example returned 2", flush=True)
     runpy.run_path(str(root/"tests"/"fusion.py"),run_name="__main__")
+    runpy.run_path(str(root/"tests"/"window.py"),run_name="__main__")
     try:
         for test in ("check.py", "vectors.py", "sparse.py"):
             runpy.run_path(str(suite / test), run_name="__main__")

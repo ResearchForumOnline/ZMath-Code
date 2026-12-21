@@ -1,2 +1,2 @@
-19
-Use independent Arm population accumulators, tune mask and filter expansion, vectorize x86 panel selection and widen aligned distance walks. Frozen .zm and complete protocol. First correct complete result.
+20
+Pass checked vector lengths through terminal adapters, prove suffix upper bounds and keep a checked lower guard. Arm bit accumulation retained. Same frozen protocol and .zm. First correct complete result.

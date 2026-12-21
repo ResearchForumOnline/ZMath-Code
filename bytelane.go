@@ -132,17 +132,26 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	}
 	var out strings.Builder
 	w := func(f string, a ...any) { fmt.Fprintf(&out, f+"\n", a...) }
+	guardStart := false
 	if fixed {
 		entry := rangeEntry(code, at, start, spanVec)
 		left, right := entry[idx], entry[limit]
 		// The smallest possible address is left+lower. The largest
 		// is len(v)-margin-1+upper. A short slice can give zero trips.
-		fixed = left.kind == 'c' && left.n >= -lower && left.n <= maxCells &&
-			right.kind == 'n' && right.n >= upper && entry[step] == (rangeFact{'c', 1})
+		unit := right.kind == 'n' && right.n >= upper && entry[step] == (rangeFact{'c', 1})
+		fixed = unit && left.kind == 'c' && left.n >= -lower && left.n <= maxCells
+		// A dynamic lower bound needs only one check. The exclusive
+		// limit proves the rest, even if the initial index is past it.
+		// Negative or insufficient starts retain the checked slow path.
+		guardStart = unit && left.kind != 'c'
 	}
 	w("/* Checked byte spans with exact fuel. */")
-	if fixed {
-		w("{ /* Proven unit-stride window. */")
+	if fixed || guardStart {
+		if fixed {
+			w("{ /* Proven unit-stride window. */")
+		} else {
+			w("if(r%d>=%d){ /* Checked window start. */", idx, -lower)
+		}
 		w("I repeat=r%d>r%d?r%d-r%d:0;", limit, idx, limit, idx)
 	} else {
 		w("if(r%d>0 && r%d<=1048576 && r%d>=0 && r%d>r%d && r%d<=1048576){", step, step, idx, limit, idx, limit)
@@ -159,7 +168,15 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	} else {
 		w("charge(repeat*%d);", end-at)
 	}
-	out.WriteString(vectorReduction(body, loads, idx, step))
+	reduction := vectorReduction(body, loads, idx, step)
+	out.WriteString(reduction)
+	if guardStart && reduction == "" {
+		// The common case is a scalar suffix after a vector walk. Keep
+		// that body single-copy while still permitting vectorization.
+		w("#ifdef __clang__")
+		w("#pragma clang loop unroll(disable)")
+		w("#endif")
+	}
 	w("for(I it=0;it<repeat;it++){")
 	w("r%d=1;", test.D)
 	out.WriteString(bodyC.String())
@@ -168,7 +185,7 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	if end < len(code) {
 		w("r%d=0; goto L%d;", test.D, end)
 	}
-	if fixed {
+	if fixed || guardStart {
 		w("}")
 	} else {
 		w("}}")

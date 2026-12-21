@@ -121,8 +121,6 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     charge(2+chunks*%[3]d);
 #if defined(__clang__) && defined(__aarch64__) && defined(__ARM_NEON)
 #pragma clang loop unroll_count(%[9]d)
-#elif defined(__clang__) && defined(__AVX512BW__)
-#pragma clang loop unroll_count(2)
 #elif defined(__clang__) && defined(__AVX2__)
 #pragma clang loop unroll_count(%[8]d)
 #endif
