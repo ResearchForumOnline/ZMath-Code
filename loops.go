@@ -89,18 +89,23 @@ func unrollSeries(code []instruction, at int, lines []string) string {
 			// No reads from the output array are needed to compute a group.
 			if fold {
 				w("#if defined(ZM_NEON32)")
-				w("static const uint32_t more[24]={")
-				for lane := 8; lane < 32; lane++ {
+				w("static const uint32_t block[32]={")
+				power = 1
+				for lane := 0; lane < 32; lane++ {
 					power = power * k.Imm % mod.Imm
 					w("%d,", power)
 				}
 				w("};")
 				w("while(r%d+32<=stopat){U base=(U)r%d;Cell *out=r%d.p+r%d;", ctr, state, v, ctr)
-				w("signals8(out,base,coeff,%d,%d);", bits.Len64(uint64(mod.Imm)), mod.Imm)
-				for offset := 8; offset < 32; offset += 8 {
-					w("signals8(out+%d,base,more+%d,%d,%d);", offset, offset-8, bits.Len64(uint64(mod.Imm)), mod.Imm)
+				if mod.Imm == (1<<31)-1 {
+					w("signals16_31(out,base,block);")
+					w("signals16_31(out+16,base,block+16);")
+				} else {
+					for offset := 0; offset < 32; offset += 8 {
+						w("signals8(out+%d,base,block+%d,%d,%d);", offset, offset, bits.Len64(uint64(mod.Imm)), mod.Imm)
+					}
 				}
-				w("r%d=(I)((base*more[23])%%%d);r%d+=32;}", state, mod.Imm, ctr)
+				w("r%d=(I)((base*block[31])%%%d);r%d+=32;}", state, mod.Imm, ctr)
 				w("#endif")
 			}
 			w("while(r%d<stopat){U base=(U)r%d;Cell *out=r%d.p+r%d;", ctr, state, v, ctr)

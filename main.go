@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-const version = "0.1.1"
+const version = "0.1.2"
 const help = "ZMath Code " + version + `
 Start a project
   zmath studio                         Open the beginner workspace on this computer

@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp, ZMath(z) as lib:
     for fname,vs in [('zero',[[]]),('codebook',[[]]),('app',[[4,8],[89,2],[-3,2]]),('functions',[[5],[20],[50000]]),('distance',[[3],[8000]])]:
         test((base/'examples'/f'{fname}.zm').read_text(encoding='utf8'),vs)
     test('fn main(n:i64){print!("<b>",n,"</b>");print!(" ✓");print(n,n);print!("end");}',[[0],[1],[-42],[1234567]])
-    for k,m in [(48271,2147483647),(17,127),(3,65535),(1,9),(23,271),(2147483647,19999)]:
+    for k,m in [(48271,2147483647),(1,2147483647),(2147483646,2147483647),(2147483647,2147483647),(17,127),(3,65535),(1,9),(23,271),(2147483647,19999)]:
         src=f"""fn main(n:i64,seed:i64) -> i64:
     let a=zeros(n)
     for i in range(n):
@@ -46,6 +46,29 @@ with tempfile.TemporaryDirectory() as tmp, ZMath(z) as lib:
     return seed
 """
         test(src,[[n,rng.randrange(1,m)] for n in [*range(25),*range(30,35),47,63,64,65,127,128,129,1025,4099]]+[[17,-19],[19,m+3],[33,0],[34,9223372036854775807]],True)
+    test("fn main(x:i64)->i64 {print(x);return x;}",[[x] for x in (0,1,-1,10,-100,2**63-1,-2**63)])
+    # Check every word for non-benchmark recurrences. A dropped lane, swapped
+    # halves or use of a payload in place of full state must change the output.
+    test("""fn main(n:i64,seed:i64)->i64 {
+      let a=zeros(n);
+      for i in range(n){seed=(seed*16807)%2147483647;a[i]=v14(seed%32);}
+      for i in range(n){print(a[i]);}return seed;
+    }""",[[n,k] for n in (31,32,33,96,4097) for k in (0,1,2,2147483645,2147483646)],True)
+    # Exercise all-valid, all-invalid and mixed blocks, including a broken
+    # word in the scalar remainder and an invalid histogram input.
+    test("""fn main(n:i64,first:i64,step:i64)->i64 {
+      let a=zeros(n);
+      for i in range(n){a[i]=v14(i%32);}
+      for i in range(first,n,step){a[i]=a[i]^8;}
+      print(zinvalid(a));
+      if zinvalid(a)==0 {return zmirrors(a);}
+      return zinvalid(a);
+    }""",[[n,first,step] for n in (4095,4096,4097,8191,8192,8193,65539)
+          for first,step in ((n,1),(0,1),(0,3),(n-1,1),(15,29),(4095,4096))])
+    test("""fn main(n:i64,offset:i64)->i64 {
+      let a=zeros(n);for i in range(n){a[i]=v14(i%32);}
+      a[offset]=a[offset]^16; return zdist(a);
+    }""",[[8195,i] for i in (0,1,2,3,4095,4096,8191,8192,8194)])
     for transform in ("zdist(a)","zmirrors(a)","value5(zcenter(a))"):
         test("fn main(n:i64)->i64 {let a=zeros(n);for i in range(n){a[i]=v14(17);}return "+transform+";}",[[n] for n in (1,511,512,513,514,515,516,9999,65537)])
     test("fn main(a:i64,b:i64){print(a/b,a%b,a//b,a*b,a+b,a-b);}",[[x,y] for x in (0,-1,1,42,-42,-2**63,2**63-1) for y in (-19,-1,0,1,17)])

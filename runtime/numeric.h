@@ -65,7 +65,28 @@ static inline I dot(V v,V w,int coded){
  }
  return (I)total;
 }
-static I invalid(V v){charge(v.n);I count=0;for(I i=0;i<v.n;i++)count+=!good(v.p[i]);return count;}
+#if defined(ZM_SIGNAL) && defined(__aarch64__) && defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+static I invalid(V v){
+ charge(v.n); I i=0,count=0;
+#if defined(ZM_SIGNAL) && defined(__aarch64__) && defined(__ARM_NEON)
+ // Accumulate at most 128 comparisons per byte, then widen before summing.
+ const uint8x16_t mask=vdupq_n_u8(96),valid_tag=vdupq_n_u8(64);
+ for(;i+4096<=v.n;i+=4096){
+   uint8x16_t a=vdupq_n_u8(0),b=a;
+   for(int j=0;j<4096;j+=32){
+     uint8x16_t lo=vandq_u8(vld1q_u8(v.p+i+j),mask);
+     uint8x16_t hi=vandq_u8(vld1q_u8(v.p+i+j+16),mask);
+     a=vsubq_u8(a,vceqq_u8(lo,valid_tag));
+     b=vsubq_u8(b,vceqq_u8(hi,valid_tag));
+   }
+   count+=4096-vaddlvq_u8(a)-vaddlvq_u8(b);
+ }
+#endif
+ for(;i<v.n;i++)count+=!good(v.p[i]);
+ return count;
+}
 static void histogram(V v,I *h){
  charge(v.n);
 #ifdef ZM_SIGNAL
@@ -73,14 +94,20 @@ static void histogram(V v,I *h){
  I i=0;
 #if defined(__aarch64__) && defined(__ARM_NEON)
  // Separate bins prevent a stream of identical words from serializing every increment.
- if(v.n>=512){
-   uint32_t groups[4][32]={{0}};
+ if(v.n>=4096){
+   // Count raw tags directly, then check that every observation landed
+   // in a valid bin. No data-dependent branch or masking in the loop.
+   uint32_t groups[4][256]={{0}};
    for(;i+4<=v.n;i+=4){
-     for(int j=0;j<4;j++){
-       unsigned x=v.p[i+j];bad|=(x^64)&96;groups[j][x&31]++;
-     }
+     for(int j=0;j<4;j++)groups[j][v.p[i+j]]++;
    }
-   for(int j=0;j<4;j++)for(int b=0;b<32;b++)h[b]+=groups[j][b];
+   uint32_t valid_count=0;
+   for(int b=0;b<32;b++){
+     uint32_t total=0;
+     for(int j=0;j<4;j++)total+=groups[j][64+b];
+     h[b]+=total;valid_count+=total;
+   }
+   if(valid_count!=i)stop("invalid V14");
  }
 #endif
  for(;i<v.n;i++){unsigned x=v.p[i];bad|=(x^64)&96;h[x&31]++;}
@@ -120,9 +147,11 @@ static I scalar(const char *s,int coded){
 }
 static void text(const char *s,size_t n){if(n>1048576-written)stop("output limit");written+=(I)n;fwrite(s,1,n,stdout);}
 static void printnum(I x,int coded){
- char buf[160];int n;
- if(!coded)n=snprintf(buf,sizeof buf,"%" PRId64,x);
- else{I i=dec(x);n=snprintf(buf,sizeof buf,"%s",LABEL[i]);}
- if(n<0||n>=(int)sizeof buf)stop("format failed");
- text(buf,(size_t)n);
+ if(coded){const char *s=LABEL[dec(x)];text(s,strlen(s));return;}
+ // Nineteen digits and a sign. Unsigned subtraction also handles INT64_MIN.
+ char buf[20],*end=buf+sizeof buf,*p=end;
+ U magnitude=x<0?0-(U)x:(U)x;
+ do{*--p=(char)('0'+magnitude%10);magnitude/=10;}while(magnitude);
+ if(x<0)*--p='-';
+ text(p,(size_t)(end-p));
 }

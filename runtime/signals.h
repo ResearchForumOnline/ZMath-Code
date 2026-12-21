@@ -25,6 +25,27 @@ static inline void signals8(Cell *out,I x,const uint32_t *c,int k,uint32_t m){
 #include <arm_neon.h>
 #define ZM_SIMD8 1
 #define ZM_NEON32 1
+/* Low five residue bits for m = 2^31 - 1. A doubled 31-bit factor
+ * fits uint32_t. The two products thus have high parts p>>31 and
+ * low parts 2*(p&m). Their folded sum u lies in [0,2*m).
+ * Subtracting m when u>=m adds 1 modulo 32. (u+1)>>31 tests
+ * exactly this condition, even for a multiple of m. Only use the
+ * result as a tag payload. The loop keeps the full scalar state. */
+static inline uint32x4_t payload31(uint32_t twice_x,const uint32_t *c){
+    uint32x4_t w=vld1q_u32(c);
+    uint32x4_t a=vreinterpretq_u32_u64(vmull_n_u32(vget_low_u32(w),twice_x));
+    uint32x4_t b=vreinterpretq_u32_u64(vmull_high_n_u32(w,twice_x));
+    uint32x4_t u=vsraq_n_u32(vuzp2q_u32(a,b),vuzp1q_u32(a,b),1);
+    return vsraq_n_u32(u,vaddq_u32(u,vdupq_n_u32(1)),31);
+}
+static inline void signals16_31(Cell *out,uint32_t x,const uint32_t *c){
+    uint32x4_t a=payload31(2u*x,c),b=payload31(2u*x,c+4);
+    uint32x4_t d=payload31(2u*x,c+8),e=payload31(2u*x,c+12);
+    uint16x8_t ab=vuzp1q_u16(vreinterpretq_u16_u32(a),vreinterpretq_u16_u32(b));
+    uint16x8_t de=vuzp1q_u16(vreinterpretq_u16_u32(d),vreinterpretq_u16_u32(e));
+    uint8x16_t bytes=vuzp1q_u8(vreinterpretq_u8_u16(ab),vreinterpretq_u8_u16(de));
+    vst1q_u8(out,vorrq_u8(vandq_u8(bytes,vdupq_n_u8(31)),vdupq_n_u8(64)));
+}
 static inline uint32x2_t fold2(uint32_t x,const uint32_t *c,int k,uint32_t m){
     uint64x2_t v=vmull_u32(vdup_n_u32(x),vld1_u32(c));
     uint32x2_t u=vadd_u32(vand_u32(vmovn_u64(v),vdup_n_u32(m)),vmovn_u64(vshlq_u64(v,vdupq_n_s64(-k))));
