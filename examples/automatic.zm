@@ -1,0 +1,30 @@
+# A two-qubit feature and a four-input signed V14 classifier.
+# CPU simulation only. The weights below are chosen by hand.
+fn predict(a: i64, b: i64) -> i64:
+    assert((a == 0) | (a == 1))
+    assert((b == 0) | (b == 1))
+    qinit(2)
+    ry(0, pi*a)
+    ry(1, pi*b)
+    cx(0, 1)
+    let feature = i64(round(ez(1)))
+    let inputs = zeros(4)
+    let weights = zeros(4)
+    inputs[0] = pack5(a)
+    inputs[1] = pack5(b)
+    inputs[2] = pack5(feature)
+    inputs[3] = pack5(1)
+    weights[0] = pack5(1)
+    weights[1] = pack5(1)
+    weights[2] = pack5(-3)
+    weights[3] = pack5(-1)
+    let answer = zdot(inputs, weights) > 0
+    print(a, "XOR", b, "=", answer)
+    return answer
+
+fn main():
+    for row in range(4):
+        let a = row / 2
+        let b = row % 2
+        assert(predict(a,b) == (a ^ b))
+    print("All four answers checked.")

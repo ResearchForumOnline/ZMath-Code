@@ -1,0 +1,17 @@
+# Each image and center uses 64 signed V14 values, centered at 8.
+# Squared-distance scoring omits the image norm common to all classes.
+fn main(image: vec, centers: vec) -> i64:
+    assert(len(image) == 64)
+    assert(len(centers) == 5120)
+    let weights = zeros(64)
+    let best = -1000000
+    let answer = 10
+    for j in range(80):
+        for i in range(64):
+            weights[i] = centers[64*j+i]
+        let score = 2*zdot(image,weights) - zdot(weights,weights)
+        let digit = j % 10
+        if (score > best) | ((score == best) & (digit < answer)):
+            best = score
+            answer = digit
+    return answer

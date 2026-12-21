@@ -40,6 +40,8 @@ const shellHelp = `You are inside ZMath. Press Enter after each example.
   next                Show the next lesson
   help loops          Make something repeat
   help zba            Try the six-symbol system
+  :q                  Try automatic V14 lanes and two simulated qubits
+  :q digit            Recognize a digit with the built-in classifier
   show                See the .zm program you have built
   run                 Replay your program from the start
   undo                Take back the last successful entry
@@ -69,6 +71,62 @@ In the ZMath terminal type exit first. Then use PowerShell or a system shell.
 Use a different folder name if one already exists. Press Ctrl+C to stop Studio.
 `
 
+const qGuide = `ZMath Q | Local CPU simulator
+
+  zmath q           Check all four pairs of bits
+  zmath q 1 0       Predict whether two bits differ
+  zmath q --code    See the complete ZMath source
+  zmath q digit     Read a digit with trained V14 weights
+  zmath q digit --help    Draw your own digit
+  zmath profile FILE.zm   Inspect the simulation used by your own program
+
+Inside the ZMath terminal, use :q or :q 1 0. Your draft stays unchanged.
+The program maps two bits to a simulated circuit and uses hand-set weights.
+Ordinary dot and V14 zdot automatically use four private arithmetic lanes.
+`
+
+func runQ(out io.Writer, args []string) error {
+	if len(args) > 0 && args[0] == "digit" {
+		return runDigit(out, args[1:])
+	}
+	source := resource("examples/automatic.zm")
+	if len(args) == 1 {
+		switch args[0] {
+		case "--help", "help", "-h":
+			fmt.Fprint(out, qGuide)
+			return nil
+		case "--code":
+			fmt.Fprint(out, source)
+			return nil
+		}
+	}
+	entry := "main"
+	var values []int64
+	if len(args) != 0 {
+		if len(args) != 2 || (args[0] != "0" && args[0] != "1") || (args[1] != "0" && args[1] != "1") {
+			return errors.New("choose two bits, for example 1 0, or leave both out to try all four pairs")
+		}
+		entry = "predict"
+		values = []int64{int64(args[0][0] - '0'), int64(args[1][0] - '0')}
+	}
+	program, e := compile(source, "zm")
+	if e != nil {
+		return e
+	}
+	m, answer, e := execute(program, program.find(entry), values, DefaultBudget)
+	if e != nil {
+		return e
+	}
+	if len(values) == 2 && answer != values[0]^values[1] {
+		return errors.New("simulation disagrees with XOR")
+	}
+	fmt.Fprintln(out, "ZMath Q | CPU simulation | 2 qubits | 4 automatic lanes")
+	fmt.Fprint(out, m.out.String())
+	fmt.Fprintf(out, "%d V14 products | %d modeled cycles | %d simulated gates\n", m.auto.words, m.auto.cycles, m.gates)
+	fmt.Fprintln(out, "The hand-set classifier predicts 1 when the bits differ. Try the digit command for a trained example.")
+	return nil
+}
+
 func helpTopic(topic string) string {
 	switch strings.ToLower(topic) {
 	case "shell", "repl", "terminal", "":
@@ -83,6 +141,8 @@ func helpTopic(topic string) string {
 		return sshHelp
 	case "new", "studio", "projects", "website", "app", "chip":
 		return projectHelp
+	case "q", ":q":
+		return qGuide
 	case "zba", "words", "word":
 		return "ZBA means Zero Boundary Algebra. Try these in the ZMath terminal.\n  z5(1)              See the word for 1\n  ~z5(1)             See its mirror\n  value5(~z5(1))     Read the mirror as 30\nUse whole numbers from 0 to 31.\n"
 	case "loops", "for", "loop", "if":
@@ -259,6 +319,10 @@ func (s *shellState) line(input string) bool {
 	switch cmd {
 	case "exit", "quit", "bye":
 		return false
+	case ":q":
+		if e := runQ(s.out, strings.Fields(arg)); e != nil {
+			s.say(e.Error())
+		}
 	case "help", "?":
 		fmt.Fprint(s.out, helpTopic(arg))
 	case "guide":
@@ -338,7 +402,7 @@ func runShell(input io.Reader, output io.Writer, learn bool) error {
 	s := shellState{out: output}
 	fmt.Fprintf(output, "\n  ZMath Code  %s    |    Interactive terminal\n\n", version)
 	s.say("  Type 2 + 3 and press Enter. You can also try print(\"Hi!\").")
-	s.say("  learn   Five short lessons      help   More things to try")
+	s.say("  :q      Simulated qubits and :q digit for the trained classifier\n  learn   Five short lessons      help   More things to try")
 	s.say("  save    Keep your work          exit   Close without saving")
 	s.say("")
 	if learn {

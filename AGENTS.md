@@ -32,6 +32,11 @@ Use a separate JSON vectors field for integer arrays, in order of vec parameters
 The simulation uses qinit(n), h(q), ry(q, radians), cx(a,b), prob(index), ez(q), ezz(a,b).
 clear(), mac(lane,pack5(x),pack5(w)), sync() and lane(i) model four signed multiply-accumulate lanes.
 Use signed inputs -16..15. No physical processor or quantum service is contacted.
+In the VM and the Go native backend, dot and zdot schedule four lanes automatically.
+Use dot(x,w) for integer vectors. For signed V14, store pack5(value) in each vector cell and use zdot(x,w).
+Never pass raw five-bit payloads to zdot or pre-encode ordinary dot arguments.
+Use zmath q to try simulated gates and zmath q digit to try local digit recognition.
+The profiler separates automatic lane products from manual macs().
 Use zmath emit-bytes for read-only C17 host buffers. See docs/BYTE-KERNELS.md for entry types, memory limits and a complete example.
 On desktop, put use NAME on its own line before code to import a locked function library.
 Check zmath pkg list before writing imports. Use zmath pkg verify to check local content.

@@ -6,7 +6,7 @@ Shafaet Brady Hussain · 20 December 2026 · engineering review with OpenAI Code
 
 [Quantum Seal IV](https://talktoai.org/research/quantum-seal-iv/) introduced three mirrored phases and a four-lane controller. The entry, boundary and emergence pairs carry distinct labels. They are not six machine floating-point encodings of zero. [Quantum Seal V](https://doi.org/10.5281/zenodo.25464668) supplies a published [V14 table](https://github.com/ResearchForumOnline/research/blob/main/papers/quantum-seal-v-1.0/vocabulary.csv) for five-bit inputs. Complementing the input flips twelve stored positions, leaving a two-bit marker. Under the original scope, that table is CC BY 4.0. Attribute it separately. The new code is Apache-2.0 at the author's request. The [licence](https://www.apache.org/licenses/LICENSE-2.0) includes a contributor patent grant and redistribution conditions. Keep the independent ZMath vault's existing licence and repository intact.
 
-[Quantum Seal VI](https://doi.org/10.5281/zenodo.25465593) separates a policy for authorising a release from recovery using two conventional keys. Any discussion of the programming language must keep the same distinction. Use synthetic numeric challenges only. Do not include provider results, credentials, private correspondence, model weights or experimental key files in release materials.
+[Quantum Seal VI](https://doi.org/10.5281/zenodo.25465593) separates a policy for authorising a release from recovery using two conventional keys. Any discussion of the programming language must keep the same distinction. Use synthetic numeric challenges only. Do not include provider results, credentials, private correspondence, private model weights or experimental key files in release materials.
 
 ## Compiler options
 

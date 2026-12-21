@@ -263,6 +263,12 @@ func debugCLI(cmd string, a []string, input io.Reader, w io.Writer) error {
 			}
 			return x.name < y.name
 		})
+		if m.auto.cycles != 0 {
+			fmt.Fprintf(w, "Automatic four-lane simulation | %d V14 products | %d integer products | %d modeled cycles\n", m.auto.words, m.auto.integers, m.auto.cycles)
+		}
+		if m.gates != 0 || m.macs != 0 {
+			fmt.Fprintf(w, "Explicit simulation | %d MACs | %d quantum gates\n", m.macs, m.gates)
+		}
 		fmt.Fprintln(w, "VM instructions | function | source line")
 		for _, k := range keys {
 			fmt.Fprintln(w, counts[k], k.name, k.line)

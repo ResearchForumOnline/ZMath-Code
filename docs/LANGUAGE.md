@@ -71,6 +71,10 @@ zeros(n) returns a new vector. Assignment aliases the same storage. Use len, a[i
 
 The signal reductions other than zinvalid require valid words. pack5 accepts -16 through 15 and signed5 recovers the signed value. Four simulated lanes accept mac(lane, packedInput, packedWeight). Each issues one product per simulated cycle, retiring after two. Read lane(i), wait with sync(), inspect macs() and reset accumulators with clear(). No clock speed is implied.
 
+The VM and the Go native backend use a separate four-lane simulation for dot and zdot. Each request uses a fresh bank and retires after ceil(n/4)+1 modeled cycles for n>0. An empty dot product takes zero simulated cycles. Both calls keep their existing charge of one unit per vector element in addition to the instruction. They leave lane, sync and macs untouched. Ordinary dot preserves 64-bit integer arithmetic. Only zdot interprets its inputs as V14. No background process is started. Run zmath profile to inspect the modeled counts. The C17 export continues to use its own optimized integer reductions.
+
+Run zmath q to see an XOR example with simulated gates. Run zmath q digit to try a [trained digit classifier](../bench/automatic/README.md). It works offline and uses no quantum gates.
+
 Use qinit(n) for a new state with 1 to 14 qubits, initially all zero. Qubit 0 is the least significant index bit. Gates include h, x, z, ry, rz, cx and cz. Rotation angles use radians. prob(i), ez(q), ezz(a,b) and gates() return state statistics. Probabilities are computed by a classical statevector simulator. No measurement sampling, hardware access, speedup or trained language model is implied. Studio calls [rank.zm](../examples/rank.zm) to score three starter categories. This is an experimental keyword scorer with a circuit feature. It can defer. Use a coding assistant for open-ended requests.
 
 ## Build modes

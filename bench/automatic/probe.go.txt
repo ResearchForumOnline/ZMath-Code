@@ -1,0 +1,95 @@
+// Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+// Shared by the baseline and candidate. No code generation in measured regions.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/rand"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func TestAutomaticProbe(t *testing.T) {
+	rep, _ := strconv.Atoi(os.Getenv("PROBE_INDEX"))
+	rng := rand.New(rand.NewSource(int64(100257 + rep)))
+	result := map[string][3]int64{}
+	run := func(name string, iterations int, one func() int64) {
+		answer := one()
+		start := time.Now()
+		var sum int64
+		for j := 0; j < iterations; j++ {
+			sum += one()
+		}
+		elapsed := time.Since(start)
+		if sum != int64(iterations)*answer {
+			t.Fatal("non deterministic", name)
+		}
+		result[name] = [3]int64{elapsed.Nanoseconds(), int64(iterations), answer}
+	}
+	for _, pair := range []struct {
+		name      string
+		n, passes int
+	}{{"zdot", 31, 160000}, {"zdot", 8191, 850}, {"dot", 8191, 2500}} {
+		x, y := make([]int64, pair.n), make([]int64, pair.n)
+		var expect int64
+		m := &machine{fuel: DefaultBudget, ram: [][]int64{x, y}}
+		for i := range x {
+			a, b := int64(rng.Intn(32)-16), int64(rng.Intn(32)-16)
+			expect += a * b
+			x[i], y[i] = a, b
+			if pair.name == "zdot" {
+				x[i], y[i] = m.pack(a), m.pack(b)
+			}
+		}
+		fn := func() int64 { return m.callBuiltin(pair.name, 0, 1) }
+		if fn() != expect {
+			t.Fatal(pair, expect)
+		}
+		run(fmt.Sprintf("%s-%d", pair.name, pair.n), pair.passes, fn)
+	}
+	// End-to-end VM calls, including vector input copies and execution checks.
+	p := mustProgram(t, "fn main(a:vec,b:vec)->i64 { let y=0; for i in range(32) { y+=zdot(a,b); } return y; }")
+	x, y := make([]int64, 2049), make([]int64, 2049)
+	var expected int64
+	for i := range x {
+		a, b := rng.Intn(32), rng.Intn(32)
+		x[i], y[i] = codewords[a], codewords[b]
+		expected += int64((a+16)%32-16) * int64((b+16)%32-16)
+	}
+	run("vm-layer", 75, func() int64 {
+		_, z, e := executeWithVectors(p, p.find("main"), []int64{0, 1}, [][]int64{x, y}, DefaultBudget)
+		if e != nil || z != 32*expected {
+			t.Fatal(e, z)
+		}
+		return z
+	})
+	pm := mustProgram(t, resource("examples/rank.zm"))
+	prompts := []string{"a bakery website with a menu", "compare quantities in an app", "qubits and binary matrix learning", "unrelated"}
+	run("studio-recommend", 310, func() int64 {
+		var check int64
+		for _, p := range prompts {
+			key, scores := recommend(pm, p)
+			if len(scores) != 3 {
+				t.Fatal("scorer", key, scores)
+			}
+			check += int64(len(key)) + scores[0]*31 + scores[1]*7 + scores[2]
+		}
+		return check
+	})
+	circuit := mustProgram(t, "fn main()->i64 { let zsum=0; for j in range(20){ qinit(10); h(1); ry(3,0.75); cx(1,9); cz(9,3); rz(2,0.27); x(5); z(2); h(9); zsum+=i64(round(100000.0*ez(3))); } return zsum; }")
+	run("vm-circuit", 26, func() int64 {
+		m, v, e := execute(circuit, circuit.find("main"), nil, DefaultBudget)
+		if e != nil || m.gates != 160 {
+			t.Fatal(v, e)
+		}
+		return v
+	})
+	raw, e := json.Marshal(result)
+	if e != nil {
+		t.Fatal(e)
+	}
+	fmt.Println("ZMEASURE", string(raw))
+}

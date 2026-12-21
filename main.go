@@ -19,6 +19,7 @@ import (
 const help = "ZMath Code " + version + `
 Start here
   zmath shell                          Type code one line at a time
+  zmath q                              Try automatic V14 lanes and two simulated qubits
   zmath learn                          Take five tiny lessons in the terminal
   zmath guide                          Print a quick guide for beginners
   zmath help TOPIC                     Try help shell, help ssh or help projects
@@ -306,6 +307,8 @@ func cli(a []string) error {
 		return debugCLI(cmd, a, os.Stdin, os.Stdout)
 	case "pkg":
 		return packageCLI(".", a, os.Stdout)
+	case "q":
+		return runQ(os.Stdout, a)
 	case "shell", "repl", "learn":
 		if len(a) > 0 {
 			return fmt.Errorf("use zmath %s with no other words, then type help", cmd)

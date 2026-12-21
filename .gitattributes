@@ -2,5 +2,6 @@
 *.png binary
 *.csv -text
 *.msix binary
+*.v14 binary
 *.pdf binary
 *.jpg binary

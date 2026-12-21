@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -76,11 +77,19 @@ func wordsOf(s string) map[string]bool {
 	}
 	return set
 }
-func recommend(p *program, text string) (string, []int64) {
-	vocab := []map[string]bool{}
-	for _, row := range corpus {
-		vocab = append(vocab, wordsOf(row))
+
+// The built-in starter vocabularies are fixed. Build a read-only
+// index once on first use and share it between independent requests.
+var starterVocabulary = sync.OnceValue(func() [3]map[string]bool {
+	var v [3]map[string]bool
+	for i, row := range corpus {
+		v[i] = wordsOf(row)
 	}
+	return v
+})
+
+func recommend(p *program, text string) (string, []int64) {
+	vocab := starterVocabulary()
 	hits := [3]int64{}
 	only := [3]int64{}
 	for word := range wordsOf(text) {

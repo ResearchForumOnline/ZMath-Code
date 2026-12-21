@@ -39,6 +39,7 @@ type machine struct {
 	ready               [4]int64
 	issue               [4]int64
 	macs, gates, cycles int64
+	auto                vectorEngine
 }
 
 func (m *machine) stop(msg string) { panic(trap{m.line, msg}) }
@@ -192,12 +193,94 @@ func (m *machine) sync() int64 {
 	}
 	return m.cycles
 }
+
+// A private issue bank per invocation keeps dot products independent of
+// lane(), sync(), clear() and the explicit MAC counter. Each request starts
+// with four free lanes and retires its last bundle one cycle later.
+// These are model cycles, separate from the VM budget and elapsed time.
+type vectorEngine struct {
+	words, integers, cycles int64
+}
+
+func (e *vectorEngine) retire(n int, words bool) {
+	if n == 0 {
+		return
+	}
+	if words {
+		e.words += int64(n)
+	} else {
+		e.integers += int64(n)
+	}
+	e.cycles += int64((n+3)/4) + 1
+}
+
+// Set bit five on valid entries. The low five bits are a signed
+// value biased by 16, so a single AND checks both words, including
+// encoded zero. Unused entries (including unused phase pairs) stay 0.
+var laneTable = func() (table [1 << 14]uint8) {
+	for i, w := range codewords {
+		table[w] = uint8(48 + signed5(int64(i)))
+	}
+	return
+}()
+
+func (m *machine) laneProduct(x, y int64) int32 {
+	a, b := laneTable[x&16383], laneTable[y&16383]
+	if uint64(x)|uint64(y) >= 16384 || a&b == 0 {
+		m.stop("invalid V14 word")
+	}
+	return (int32(a) - 48) * (int32(b) - 48)
+}
+
+func (m *machine) vectorDot(v, w []int64, words bool) int64 {
+	if len(v) != len(w) {
+		if words {
+			m.stop("zdot requires equal lengths")
+		}
+		m.stop("dot needs equal lengths")
+	}
+	n := len(v)
+	m.charge(int64(n))
+	var a, b, c, d int64
+	if words {
+		for i := 3; i < n; i += 4 {
+			a += int64(m.laneProduct(v[i-3], w[i-3]))
+			b += int64(m.laneProduct(v[i-2], w[i-2]))
+			c += int64(m.laneProduct(v[i-1], w[i-1]))
+			d += int64(m.laneProduct(v[i], w[i]))
+		}
+		for i := n &^ 3; i < n; i++ {
+			a += int64(m.laneProduct(v[i], w[i]))
+		}
+	} else {
+		// Ordinary integer vectors always retain all 64 bits.
+		for i := 3; i < n; i += 4 {
+			a += v[i-3] * w[i-3]
+			b += v[i-2] * w[i-2]
+			c += v[i-1] * w[i-1]
+			d += v[i] * w[i]
+		}
+		for i := n &^ 3; i < n; i++ {
+			a += v[i] * w[i]
+		}
+	}
+	sum := a + b + c + d
+	m.auto.retire(n, words)
+	return sum
+}
+
 func (m *machine) resetQ(n int64) {
 	if n < 1 || n > maxQubits {
 		m.stop("qubit count must be 1 through 14")
 	}
 	m.charge(1 << n)
-	m.q = make([]complex128, 1<<n)
+	size := 1 << n
+	if cap(m.q) < size {
+		m.q = make([]complex128, size)
+	} else {
+		m.q = m.q[:size]
+		clear(m.q)
+	}
 	m.q[0] = 1
 }
 func (m *machine) mask(bit int64) int {
@@ -215,13 +298,16 @@ func (m *machine) gate(name string, a []int64) {
 		if mask == v {
 			m.stop("gate needs two different qubits")
 		}
-		for i := range m.q {
-			if i&mask != 0 && i&v != 0 {
-				if name == "cx" {
-					m.q[i], m.q[i^v] = m.q[i^v], m.q[i]
-				} else {
-					m.q[i] = -m.q[i]
-				}
+		// Enumerate exactly the states carrying both bits. For CX
+		// each swap touches a distinct partner with the target bit off.
+		both := mask | v
+		if name == "cx" {
+			for i := both; i < len(m.q); i = (i + 1) | both {
+				m.q[i], m.q[i^v] = m.q[i^v], m.q[i]
+			}
+		} else {
+			for i := both; i < len(m.q); i = (i + 1) | both {
+				m.q[i] = -m.q[i]
 			}
 		}
 		return
@@ -245,9 +331,10 @@ func (m *machine) gate(name string, a []int64) {
 	default:
 		m.stop("unknown gate")
 	}
-	for i := range m.q {
-		if i&mask == 0 {
-			j := i | mask
+	// Skip the upper half of each pair of contiguous amplitude runs.
+	for base := 0; base < len(m.q); base += 2 * mask {
+		for i := base; i < base+mask; i++ {
+			j := i + mask
 			u, v := m.q[i], m.q[j]
 			m.q[i] = p*u + r*v
 			m.q[j] = s*u + t*v
@@ -351,17 +438,8 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 		return m.zdist(m.vector(a[0]))
 	case "zmirrors", "zcenter", "zinvalid", "zhist":
 		return m.wordStats(name, m.vector(a[0]))
-	case "zdot":
-		v, w := m.vector(a[0]), m.vector(a[1])
-		if len(v) != len(w) {
-			m.stop("zdot requires equal lengths")
-		}
-		m.charge(int64(len(v)))
-		var total int64
-		for i, c := range v {
-			total += signed5(m.decode(c)) * signed5(m.decode(w[i]))
-		}
-		return total
+	case "zdot", "dot":
+		return m.vectorDot(m.vector(a[0]), m.vector(a[1]), name == "zdot")
 	case "len":
 		return int64(len(m.vector(a[0])))
 	case "popcount":
@@ -465,17 +543,6 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 			}
 		}
 		return int64(mask)
-	case "dot":
-		v, w := m.vector(a[0]), m.vector(a[1])
-		if len(v) != len(w) {
-			m.stop("dot needs equal lengths")
-		}
-		m.charge(int64(len(v)))
-		sum := int64(0)
-		for i, n := range v {
-			sum += n * w[i]
-		}
-		return sum
 	case "qinit":
 		m.resetQ(a[0])
 	case "h", "x", "z", "ry", "rz", "cx", "cz":
