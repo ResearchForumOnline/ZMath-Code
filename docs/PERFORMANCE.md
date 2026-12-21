@@ -67,6 +67,10 @@ The results cover deterministic synthetic data. The local development runs used 
 
 ## Reproduce and audit
 
+The [nine raw hosted archives](../bench/results/hosted/raw) preserve all three timed series beyond workflow retention. The two expanded schedules intentionally repeat the same inputs. From a checkout of main with Python 3.10+ and Zig 0.15.2 installed, run `python bench/replay.py`. It checks each artifact against its recorded GitHub digest, compares duplicate requests and compiles an [independent C replay](../bench/oracle.c). The verifier uses the quotient-and-remainder form of the recurrence, a 32 × 32 Hamming distance matrix, a complementary-word test and a histogram-based signed sum. It never uses ZMath output as its calculation. It reproduced all 8,020 unique task, length and seed combinations over 4,012,670,497 generated values. That covers 40,455 recorded requests when repeated hosts and runs are counted. It verifies answers, not timing accuracy.
+
+For a deployment example, [run a program on TalkToAI](https://talktoai.org/zmath-code/). The 0.1.1 web compiler generated 131 HTML pages. A separate WebAssembly worker handles the interactive editor on demand. The programming language, browser client and Cloudflare file serving have different roles.
+
 Start at the repository root. Set ZMATH to an absolute path to a freshly built CLI. Provide Zig, rustc, Node, TypeScript, Python 3.12 and PHP on PATH. ZIG, RUSTC, PHP and TSC can select tool paths. TSC points to the tsc JavaScript entry point. Each command below runs as a separate process.
 
 ~~~sh

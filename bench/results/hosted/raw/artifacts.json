@@ -1,0 +1,65 @@
+[
+  {
+    "run_id": 50703948694,
+    "id": 17397378000,
+    "name": "native-measurements-macos-15",
+    "digest": "sha256:5d8883679926f181bcfbecd2dad06cb57a2e746213570ce5cc63ce3bf709dc26",
+    "size": 18719
+  },
+  {
+    "run_id": 50703948694,
+    "id": 17397004178,
+    "name": "native-measurements-windows-2025",
+    "digest": "sha256:b2d922ba0de6666c0d76c7b5c92817d5e8f497bf8d764fe34560fed5f6207650",
+    "size": 18078
+  },
+  {
+    "run_id": 50703948694,
+    "id": 17396953498,
+    "name": "native-measurements-ubuntu-24.04",
+    "digest": "sha256:0ab5e23d909b053d0339f29b7c69a4c46b1f6c13cd16b0645fbc3257c56165e7",
+    "size": 18306
+  },
+  {
+    "run_id": 50704877371,
+    "id": 17397936589,
+    "name": "native-measurements-windows-2025",
+    "digest": "sha256:ae37280b9ad7098aee6ccf0cc1e26bd23b3bee8e80720860f3d8c6269cf7a089",
+    "size": 43668
+  },
+  {
+    "run_id": 50704877371,
+    "id": 17397821938,
+    "name": "native-measurements-macos-15",
+    "digest": "sha256:e75f6f4497d68f498f019a48d1e40a51e158f995ad5ba4bac144839522a772ff",
+    "size": 44845
+  },
+  {
+    "run_id": 50704877371,
+    "id": 17397768093,
+    "name": "native-measurements-ubuntu-24.04",
+    "digest": "sha256:b9f44b68c539a6b7c0167d31dc4fe9faa383b943f4a61f7b214128fd9e78878c",
+    "size": 44498
+  },
+  {
+    "run_id": 50706164929,
+    "id": 17398995432,
+    "name": "native-measurements-windows-2025",
+    "digest": "sha256:1f9503054ef0ae9fb189a7f6742a7d82909a61fe956a2f8b954421e9e2e8a08f",
+    "size": 43597
+  },
+  {
+    "run_id": 50706164929,
+    "id": 17398417829,
+    "name": "native-measurements-ubuntu-24.04",
+    "digest": "sha256:c00d8d77d8e05eeb1519d333a0b20d6d8d23aa77df70973c77b717f9e3b82914",
+    "size": 44835
+  },
+  {
+    "run_id": 50706164929,
+    "id": 17397499798,
+    "name": "native-measurements-macos-15",
+    "digest": "sha256:aa65aaa042cb0c844b5dd19f1b0ddca38d4534f643663e1d8a9a0d3d2f2c3f95",
+    "size": 45289
+  }
+]
