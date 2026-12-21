@@ -108,7 +108,7 @@ int main(int argc,char **argv){
     }
     puts("262144 union masks and 2232320 aligned and overlapping spans passed.");
     /* Vary alignment independently of length. Exercise every head and
-     * tail around the carry-plane threshold and a full unrolled pair. */
+     * tail around the Arm groups and successive AVX2 carry pairs. */
     int bit_checks=0;
     for(int pattern=0;pattern<3;pattern++){
         for(int i=0;i<8320;i++)
@@ -117,7 +117,8 @@ int main(int argc,char **argv){
         for(int off=0;off<64;off++){
             I bits=0;
             for(int n=0;n<=8192;n++){
-                if(n<160 || (n>=1920 && n<=3264) || n>=8128){
+                if(n<=640 || (n>=1920 && n<=3264) || (n>=3968 && n<=4224) ||
+                   (n>=6016 && n<=6272) || n>=8128){
                     I fuel=n;
                     if(zm_bits8(&fuel,v,off,n)!=bits || fuel!=0)return 7;
                     bit_checks++;

@@ -325,29 +325,34 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         I head=(I)((0-(uintptr_t)(input))&31);
         ZM_CLEANUP
         for(;i<head;i++)total+=zm_popcount(input[i]);
-        /* A multiple of two passes needs no second copy of the
-         * carry tree for an odd final block. */
-        I planeEnd=i+((n-i)/1024)*1024;
+        /* Process the carry tree in explicit pairs. An odd partial
+         * block remains in the word loop. This avoids cloning a
+         * separate 512-byte prologue before the 1024-byte loop. */
         __m256i one=sum,two=sum,four=sum,eight=sum;
 #ifdef __clang__
-#pragma clang loop unroll_count(2)
+#pragma clang loop unroll(disable)
 #endif
-        for(;i<planeEnd;i+=512){
-            __m256i c8[2];
-            for(int h=0;h<2;h++){
-                __m256i c4[2];
-                for(int q=0;q<2;q++){
-                    const uint8_t *p=input+i+h*256+128*q;
-                    __m256i x=zm_carry(&one,_mm256_loadu_si256((const __m256i*)p),
-                                            _mm256_loadu_si256((const __m256i*)(p+32)));
-                    __m256i y=zm_carry(&one,_mm256_loadu_si256((const __m256i*)(p+64)),
-                                            _mm256_loadu_si256((const __m256i*)(p+96)));
-                    c4[q]=zm_carry(&two,x,y);
+        for(;i+1024<=n;i+=1024){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+            for(int batch=0;batch<2;batch++){
+                __m256i c8[2];
+                for(int h=0;h<2;h++){
+                    __m256i c4[2];
+                    for(int q=0;q<2;q++){
+                        const uint8_t *p=input+i+batch*512+h*256+128*q;
+                        __m256i x=zm_carry(&one,_mm256_loadu_si256((const __m256i*)p),
+                                                _mm256_loadu_si256((const __m256i*)(p+32)));
+                        __m256i y=zm_carry(&one,_mm256_loadu_si256((const __m256i*)(p+64)),
+                                                _mm256_loadu_si256((const __m256i*)(p+96)));
+                        c4[q]=zm_carry(&two,x,y);
+                    }
+                    c8[h]=zm_carry(&four,c4[0],c4[1]);
                 }
-                c8[h]=zm_carry(&four,c4[0],c4[1]);
+                __m256i carry=zm_carry(&eight,c8[0],c8[1]);
+                sum=_mm256_add_epi64(sum,zm_count_lanes(carry,table,mask));
             }
-            __m256i carry=zm_carry(&eight,c8[0],c8[1]);
-            sum=_mm256_add_epi64(sum,zm_count_lanes(carry,table,mask));
         }
         sum=_mm256_add_epi64(_mm256_slli_epi64(sum,4),
                              _mm256_slli_epi64(zm_count_lanes(eight,table,mask),3));

@@ -33,6 +33,8 @@ func TestByteLoopSelection(t *testing.T) {
 		{"stop = len(a)/128*128", "stop = len(a)", "Complete mask blocks.", false},
 		{"", "", "Grouped mask spans.", true},
 		{"", "", "zm_filter5(r", true},
+		{"", "", "defined(ZM_FILTER) && defined(__clang__)", true},
+		{"range(2,len(a)-2)", "range(2,len(a)-2,2)", "defined(ZM_FILTER) && defined(__clang__)", false},
 		{"", "", "Proven unit-stride window.", true},
 		{"", "", "Checked window start.", true},
 		{"range(stop,len(a))", "range(stop,len(a),2)", "Checked window start.", false},

@@ -17,11 +17,7 @@ static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
     const zm_fblock c=ZF(set1_epi16)((short)(256*(m+1)-k)),d=ZF(set1_epi16)((short)(512-k));
     zm_fblock sum=ZF(set1_epi32)(0);
 #ifdef __clang__
-#if defined(__AVX512BW__)
 #pragma clang loop unroll_count(8)
-#else
-#pragma clang loop unroll_count(6)
-#endif
 #endif
     for(I j=0;j<blocks;j++){
         /* Both phases use exactly the same interior pairs. Given six

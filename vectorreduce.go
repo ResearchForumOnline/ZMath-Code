@@ -14,7 +14,7 @@ import (
 // no additional loop-carried dependencies, and at least one scalar tail
 // iteration to restore every observable temporary. byteLoop checks all addresses
 // and charges all iterations before entering either version.
-func vectorReduction(body []instruction, loads map[int]string, idx, step int) string {
+func vectorReduction(body []instruction, loads map[int]string, idx, step int, unit bool) string {
 	if len(body) < 5 {
 		return ""
 	}
@@ -145,7 +145,8 @@ func vectorReduction(body []instruction, loads map[int]string, idx, step int) st
 	if peak < 0 {
 		out.WriteString(fiveTap(body[:n-2], loads, idx, step, sum, add.B))
 	}
-	if out.Len() > 0 {
+	filtered := out.Len() > 0
+	if filtered {
 		w("#if defined(ZM_VECTOR) && !defined(ZM_FILTER)")
 	} else {
 		w("#ifdef ZM_VECTOR")
@@ -180,5 +181,12 @@ func vectorReduction(body []instruction, loads map[int]string, idx, step int) st
 		w("}}")
 	}
 	w("#endif")
+	if filtered && unit {
+		// A proved step of one leaves at most one filter width.
+		// Avoid emitting a second vector loop for that suffix.
+		w("#if defined(ZM_FILTER) && defined(__clang__)")
+		w("#pragma clang loop vectorize(disable) interleave(disable) unroll(disable)")
+		w("#endif")
+	}
 	return out.String()
 }

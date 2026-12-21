@@ -168,7 +168,7 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	} else {
 		w("charge(repeat*%d);", end-at)
 	}
-	reduction := vectorReduction(body, loads, idx, step)
+	reduction := vectorReduction(body, loads, idx, step, fixed || guardStart)
 	out.WriteString(reduction)
 	if guardStart && reduction == "" {
 		// The common case is a scalar suffix after a vector walk. Keep

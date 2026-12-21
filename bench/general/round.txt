@@ -1,2 +1,2 @@
-20
-Pass checked vector lengths through terminal adapters, prove suffix upper bounds and keep a checked lower guard. Arm bit accumulation retained. Same frozen protocol and .zm. First correct complete result.
+21
+Eliminate cloned AVX2 carry prologues and redundant vectorization of bounded unit-stride filter tails. Same frozen protocol and .zm. First correct complete result.
