@@ -20,8 +20,15 @@ typedef I Cell;
 #endif
 typedef struct {Cell *p; I n;} V;
 static Cell mem[1048576];
-static I used, allocations, budget=50000000, written;
+static I used, allocations, written;
+#ifdef ZM_BYTES
+/* Each native call owns a separate budget on its calling thread. The
+ * reverse map is emitted as constant data, never lazily initialized. */
+static _Thread_local I budget;
+#else
+static I budget=50000000;
 static uint8_t rev[16384];
+#endif
 static void stop(const char *msg){fprintf(stderr,"zmath: %s\n",msg);exit(1);}
 static inline void charge(I n){if(n<0||budget<n)stop("execution budget exceeded");budget-=n;}
 static inline I word(I x){if((U)x>=32)stop("z5 out of range");return W[x];}

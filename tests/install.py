@@ -4,7 +4,7 @@ import tempfile,sys,os,hashlib,subprocess as sp,tarfile,zipfile,platform
 base=Path(__file__).resolve().parents[1]
 system={'win32':'windows','linux':'linux','darwin':'darwin'}[sys.platform]
 cpu={'amd64':'amd64','x86_64':'amd64','arm64':'arm64','aarch64':'arm64'}[platform.machine().lower()]
-label=f'zmath-0.1.4-{system}-{cpu}'
+label=f'zmath-0.1.5-{system}-{cpu}'
 windows=system=='windows'
 with tempfile.TemporaryDirectory() as td:
     d=Path(td)

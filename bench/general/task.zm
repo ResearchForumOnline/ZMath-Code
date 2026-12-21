@@ -1,0 +1,59 @@
+# Each complete tile contains A (8x64) and B transposed (8x64).
+fn matrix(a: vec) -> i64:
+    let total = 0
+    for base in range(0,len(a)/1024*1024,1024):
+        for i in range(0,512,64):
+            let row = base+i
+            let c0 = dot8(a,row,base+512,64)
+            total += c0*c0
+            let c1 = dot8(a,row,base+576,64)
+            total += c1*c1
+            let c2 = dot8(a,row,base+640,64)
+            total += c2*c2
+            let c3 = dot8(a,row,base+704,64)
+            total += c3*c3
+            let c4 = dot8(a,row,base+768,64)
+            total += c4*c4
+            let c5 = dot8(a,row,base+832,64)
+            total += c5*c5
+            let c6 = dot8(a,row,base+896,64)
+            total += c6*c6
+            let c7 = dot8(a,row,base+960,64)
+            total += c7*c7
+    return total
+
+fn roughness(a: vec) -> i64:
+    let total = 0
+    for i in range(2,len(a)-2):
+        let d = a[i-2]+a[i+2]+6*a[i]-4*(a[i-1]+a[i+1])
+        total += max(d,-d)
+    return total
+
+# Inclusive prefix parity flips on both halves of an escaped quote.
+fn separators(a: vec) -> i64:
+    let inside = 0
+    let total = 0
+    let stop = len(a)/64*64
+    for i in range(0,stop,64):
+        let q = eqmask(a,i,34,64)
+        let delim = eqmask(a,i,44,64) | eqmask(a,i,10,64)
+        let mask = parity64(q) ^ inside
+        total += popcount(delim & ~mask)
+        inside = mask >> 63
+    for i in range(stop,len(a)):
+        let c = a[i]
+        inside = inside ^ -(c==34)
+        total += ((c==44) | (c==10)) & ~inside
+    return total
+
+fn main(a: vec, task: i64) -> i64:
+    if task==1:
+        return matrix(a)
+    if task==2:
+        let n = len(a)/2
+        return sad8(a,0,n,n)
+    if task==3:
+        return bits8(a,0,len(a))
+    if task==4:
+        return roughness(a)
+    return separators(a)

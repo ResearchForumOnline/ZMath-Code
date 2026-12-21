@@ -271,6 +271,7 @@ func (m *machine) expect(mask int) int64 {
 // Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
 // The first character describes the result.
 var intrinsic = map[string]string{
+	"dot8": "iviii", "sad8": "iviii", "bits8": "ivii", "parity64": "ii",
 	"decimal_pair": "iii",
 	"u64le":        "ivi",
 	"u16le":        "ivi",
@@ -365,6 +366,38 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 		return int64(len(m.vector(a[0])))
 	case "popcount":
 		return int64(bits.OnesCount64(uint64(a[0])))
+	case "parity64":
+		x := uint64(a[0])
+		for s := 1; s < 64; s *= 2 {
+			x ^= x << s
+		}
+		return int64(x)
+	case "dot8", "sad8", "bits8":
+		v := m.vector(a[0])
+		i, j, n := a[1], a[1], a[2]
+		if name != "bits8" {
+			j, n = a[2], a[3]
+		}
+		if n < 0 || i < 0 || j < 0 || i > int64(len(v))-n || j > int64(len(v))-n {
+			m.stop("invalid byte span")
+		}
+		m.charge(n)
+		var total int64
+		for k := int64(0); k < n; k++ {
+			x, y := v[i+k], v[j+k]
+			if uint64(x)|uint64(y) > 255 {
+				m.stop("byte out of range")
+			}
+			switch name {
+			case "dot8":
+				total += x * y
+			case "sad8":
+				total += max(x-y, y-x)
+			default:
+				total += int64(bits.OnesCount8(byte(x)))
+			}
+		}
+		return total
 	case "u16le":
 		v, off := m.vector(a[0]), a[1]
 		if off < 0 || off >= int64(len(v))-1 {

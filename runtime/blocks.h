@@ -71,7 +71,7 @@ static inline U zm_mask64(const uint8_t *a,const uint8_t *b,int diff,uint8_t val
 #endif
 
 /* Call only following a checked, charged span. */
-static inline I zm_compare_span(V v,I a,I b,I n,int diff){
+static ZM_SHORT I zm_compare_span(V v,I a,I b,I n,int diff){
     U out=0;
     I i=0;
 #ifdef ZM_BYTES
@@ -112,13 +112,13 @@ static inline I zm_compare_span(V v,I a,I b,I n,int diff){
     for(;i<n;i++)out|=(U)(raw(v.p[a+i])==(diff?raw(v.p[b+i]):b))<<i;
     return (I)(diff ? out^(n==64?UINT64_MAX:((U)1<<n)-1) : out);
 }
-static inline I zm_compare(V v,I a,I b,I n,int diff){
+static ZM_SHORT I zm_compare(V v,I a,I b,I n,int diff){
     if((U)n>64 || a<0 || a>v.n-n || (diff&&(b<0||b>v.n-n))) stop("invalid comparison span");
     charge(n);
     return zm_compare_span(v,a,b,n,diff);
 }
-static inline I zm_eqmask(V v,I a,I value,I n){return zm_compare(v,a,value,n,0);}
-static inline I zm_diffmask(V v,I a,I b,I n){return zm_compare(v,a,b,n,1);}
+static ZM_SHORT I zm_eqmask(V v,I a,I value,I n){return zm_compare(v,a,value,n,0);}
+static ZM_SHORT I zm_diffmask(V v,I a,I b,I n){return zm_compare(v,a,b,n,1);}
 
 /* Decode two 1-3 digit fields, each terminated by the chosen separator.
  * Invalid layouts select a high byte containing -48. Padding selects zero.

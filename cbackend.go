@@ -19,6 +19,9 @@ var cRuntime string
 //go:embed runtime/signals.h
 var cSignals string
 
+//go:embed runtime/reduce.h
+var cReduce string
+
 //go:embed runtime/blocks.h
 var cBlocks string
 
@@ -131,6 +134,11 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 	put("};")
 	if bytesMode {
 		put("#define ZM_BYTES 1")
+		put("static const unsigned char rev[16384]={")
+		for index, v := range codewords {
+			put("[%d]=%d,", v, index+1)
+		}
+		put("};")
 	}
 	if bytesMode || compactCells(p) {
 		put("#define ZM_COMPACT 1")
@@ -147,6 +155,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		put("%s", pairShuffleTable())
 	}
 	put("%s", cBlocks)
+	put("%s", cReduce)
 	put("%s", cSignals)
 	ty := func(t string) string {
 		if t == "vec" {
@@ -301,7 +310,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					emit("vec(" + joined + ")")
 				case "len":
 					emit(joined + ".n")
-				case "popcount", "ctz", "eqmask", "diffmask", "u16le", "u64le", "decimal_pair":
+				case "dot8", "sad8", "bits8", "parity64", "popcount", "ctz", "eqmask", "diffmask", "u16le", "u64le", "decimal_pair":
 					emit("zm_" + i.S + "(" + joined + ")")
 				case "raw14":
 					emit(joined)
@@ -361,7 +370,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 	if bytesMode {
 		put("int64_t zmath_bytes(const uint8_t *data,size_t n,int64_t arg){")
 		put("if(n>1048576 || (n && !data))stop(\"invalid byte input\");")
-		put("budget=50000000-(I)n; for(int i=0;i<32;i++)rev[W[i]]=i+1;")
+		put("budget=50000000-(I)n;")
 		put("V input={data,(I)n}; return f%d(input,arg);}", entry)
 		return []byte(out.String()), nil
 	}
