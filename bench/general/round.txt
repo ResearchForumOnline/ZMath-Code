@@ -1,2 +1,2 @@
-44
-Use six address bits to select full-byte comparison values on AVX-512 VBMI. Reject aliases and retain scalar paths, independent prefix carries and the original budget. Fixed protocol and first complete correct run.
+45
+Start from the Round 43 backend. Test one copy of a paired carry and popcount loop on x86 and Arm to reduce the cold path. Original common driver, references, fixtures and scoring. First complete correct run.
