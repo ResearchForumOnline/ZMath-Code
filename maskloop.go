@@ -112,6 +112,9 @@ func maskLoop(code []instruction, pc int, lines []string) string {
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){
     I chunks=(r%[4]d-r%[3]d)/%[2]d;
     charge(chunks*%[6]d);
+#if defined(__clang__) && defined(__AVX2__)
+#pragma clang loop unroll_count(2)
+#endif
     for(I k=0;k<chunks;k++){
         r%[7]d=1;
 %[8]s        r%[3]d+=%[2]d;

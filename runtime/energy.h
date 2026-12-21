@@ -48,37 +48,33 @@ static inline U zm_energy8(const uint8_t *x,const uint8_t *y,I rows){
 
 #if defined(__AVX2__) && !defined(__AVX512VNNI__)
 static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
-    /* Transpose two groups of eight pairs in parallel, one group per
-     * 128-bit lane. Unpack stages reverse the three-bit column index.
-     * Widen before multiply so 255 * 255 is exact for all inputs. */
+    /* Pair elements by column. Each eight-word transpose produces
+     * eight vectors whose adjacent halfwords share an output. */
     uint16_t left[512];
+    for(int i=0;i<512;i++)left[i]=x[i];
     __m256i cols[32];
-    for(int k=0;k<2;k++){
-        __m256i p[8],q[8],b[8];
+    for(int k=0;k<4;k++){
+        __m128i p[8],q[8],b[8];
         for(int j=0;j<8;j+=2){
-            __m256i a=_mm256_loadu_si256((const __m256i*)(y+64*j+k*32));
-            __m256i c=_mm256_loadu_si256((const __m256i*)(y+64*j+k*32+64));
-            p[j]=_mm256_unpacklo_epi16(a,c);
-            p[j+1]=_mm256_unpackhi_epi16(a,c);
+            __m128i a=_mm_loadu_si128((const __m128i*)(y+64*j+k*16));
+            __m128i c=_mm_loadu_si128((const __m128i*)(y+64*j+k*16+64));
+            p[j]=_mm_unpacklo_epi16(a,c);
+            p[j+1]=_mm_unpackhi_epi16(a,c);
         }
         for(int j=0;j<8;j+=4)for(int l=0;l<2;l++){
-            q[j+l]=_mm256_unpacklo_epi32(p[j+l],p[j+l+2]);
-            q[j+l+2]=_mm256_unpackhi_epi32(p[j+l],p[j+l+2]);
+            q[j+l]=_mm_unpacklo_epi32(p[j+l],p[j+l+2]);
+            q[j+l+2]=_mm_unpackhi_epi32(p[j+l],p[j+l+2]);
         }
         for(int l=0;l<4;l++){
-            b[l]=_mm256_unpacklo_epi64(q[l],q[l+4]);
-            b[l+4]=_mm256_unpackhi_epi64(q[l],q[l+4]);
+            b[l]=_mm_unpacklo_epi64(q[l],q[l+4]);
+            b[l+4]=_mm_unpackhi_epi64(q[l],q[l+4]);
         }
-        for(int l=0;l<8;l++){
-            __m256i v=b[(l>>2)|(l&2)|((l&1)<<2)];
-            cols[k*16+l]=_mm256_cvtepu8_epi16(_mm256_castsi256_si128(v));
-            cols[k*16+l+8]=_mm256_cvtepu8_epi16(_mm256_extracti128_si256(v,1));
-        }
+        for(int l=0;l<8;l++)
+            cols[k*8+l]=_mm256_cvtepu8_epi16(b[(l>>2)|(l&2)|((l&1)<<2)]);
     }
-    for(int i=0;i<512;i++)left[i]=x[i];
     __m256i sum[8]={0};
 #ifdef __clang__
-#pragma clang loop unroll_count(2)
+#pragma clang loop unroll_count(4)
 #endif
     for(int k=0;k<32;k++){
         for(int r=0;r<8;r++){
@@ -98,12 +94,67 @@ static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
     return parts[0]+parts[1]+parts[2]+parts[3];
 }
 #endif
+#if defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD) && defined(__ARM_NEON)
+/* Four columns of four-byte chunks. After the transpose, lane c of
+ * result[k] is chunk k of column c. No packing or alignment contract
+ * is imposed on the caller. */
+typedef struct { uint8x16_t y[4]; } zm_panel;
+static ZM_SHORT zm_panel zm_panel4(const uint8_t *p){
+    uint32x4_t a=vreinterpretq_u32_u8(vld1q_u8(p));
+    uint32x4_t b=vreinterpretq_u32_u8(vld1q_u8(p+64));
+    uint32x4_t c=vreinterpretq_u32_u8(vld1q_u8(p+128));
+    uint32x4_t d=vreinterpretq_u32_u8(vld1q_u8(p+192));
+    uint64x2_t ab=vreinterpretq_u64_u32(vzip1q_u32(a,b));
+    uint64x2_t cd=vreinterpretq_u64_u32(vzip1q_u32(c,d));
+    uint64x2_t ef=vreinterpretq_u64_u32(vzip2q_u32(a,b));
+    uint64x2_t gh=vreinterpretq_u64_u32(vzip2q_u32(c,d));
+    zm_panel panel={{
+        vreinterpretq_u8_u64(vzip1q_u64(ab,cd)), vreinterpretq_u8_u64(vzip2q_u64(ab,cd)),
+        vreinterpretq_u8_u64(vzip1q_u64(ef,gh)), vreinterpretq_u8_u64(vzip2q_u64(ef,gh))}};
+    return panel;
+}
+static ZM_SHORT uint32x4_t zm_panel_add(uint32x4_t acc,zm_panel p,uint8x16_t x){
+    acc=vdotq_laneq_u32(acc,p.y[0],x,0);
+    acc=vdotq_laneq_u32(acc,p.y[1],x,1);
+    acc=vdotq_laneq_u32(acc,p.y[2],x,2);
+    return vdotq_laneq_u32(acc,p.y[3],x,3);
+}
+/* 16 independent accumulators produce 64 complete values. An 8-by-8
+ * tile uses 256 vector dots and no horizontal reductions per product. */
+static ZM_SHORT U zm_arm_grid(const uint8_t *x,const uint8_t *y){
+    uint32x4_t s[8][2]={0};
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(int k=0;k<64;k+=16){
+        zm_panel a=zm_panel4(y+k),b=zm_panel4(y+k+256);
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+        for(int i=0;i<8;i++){
+            uint8x16_t v=vld1q_u8(x+64*i+k);
+            s[i][0]=zm_panel_add(s[i][0],a,v);
+            s[i][1]=zm_panel_add(s[i][1],b,v);
+        }
+    }
+    uint64x2_t sums[2]={0};
+    for(int i=0;i<8;i++)for(int j=0;j<2;j++){
+        uint32x4_t v=s[i][j];
+        sums[0]=vmlal_u32(sums[0],vget_low_u32(v),vget_low_u32(v));
+        sums[1]=vmlal_high_u32(sums[1],v,v);
+    }
+    return vaddvq_u64(vaddq_u64(sums[0],sums[1]));
+}
+#endif
 static inline U zm_energy(V v,I a,I b,I rows,I cols){
     I i=0;
     U total=0;
 #if defined(__AVX512VNNI__) && defined(__AVX512BW__)
     if(cols==8) return zm_energy8(v.p+a,v.p+b,rows);
 #elif defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD)
+#if defined(__ARM_NEON)
+    if(rows==8 && cols==8)return zm_arm_grid(v.p+a,v.p+b);
+#endif
     if(cols%4==0){
         uint64x2_t energy=vdupq_n_u64(0);
         for(;i+4<=rows;i+=4){

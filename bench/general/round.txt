@@ -1,2 +1,2 @@
-06
-Outline large loops, align byte-distance reads, pack independent column pairs and classify two ASCII alternatives with a shared lookup. Same .zm source and protocol. Score the first complete correct run.
+07
+Compute Arm dot products directly in output lanes, restore AVX2 paired columns, narrow the outlining rule and overlap independent mask groups. Same .zm source and protocol. Score the first complete correct run.

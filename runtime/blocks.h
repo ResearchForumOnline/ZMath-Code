@@ -6,6 +6,13 @@
 #define ZM_SHORT inline
 #define ZM_OUTLINE
 #endif
+/* On large-register targets separate the stack frames of loops.
+ * Leave smaller targets to the C inliner. */
+#if defined(__AVX512BW__) || defined(__aarch64__)
+#define ZM_LOOP_FN ZM_OUTLINE
+#else
+#define ZM_LOOP_FN
+#endif
 static inline int zm_span(V v,U first,U delta){
     return first<(U)v.n && delta<(U)v.n-first;
 }

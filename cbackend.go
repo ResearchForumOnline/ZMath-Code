@@ -208,7 +208,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			// every branch of a dispatcher to set up the heaviest stack frame.
 			for i, op := range g.Code {
 				if op.Op == "jmp" && op.D < i {
-					declaration = "ZM_OUTLINE "
+					declaration = "ZM_LOOP_FN "
 					break
 				}
 			}
