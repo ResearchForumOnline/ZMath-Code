@@ -147,24 +147,18 @@ static inline U zm_energy(V v,I a,I b,I rows,I cols){
     if(cols%4==0){
         /* Keep the two halves independent through the complete grid. */
         uint64x2_t low=vdupq_n_u64(0),high=low;
-        /* Retain four right columns and advance by a row pair. Eight
-         * live accumulators leave space for inputs on NEON. After the
-         * final panel i is the first row of the scalar remainder. */
-        for(I j=0;j<cols;j+=4){
-            for(i=0;i+2<=rows;i+=2){
-                uint32x4_t s[2][4]={0};
-#ifdef __clang__
-#pragma clang loop unroll_count(4)
-#endif
+        for(;i+4<=rows;i+=4){
+            for(I j=0;j<cols;j+=4){
+                uint32x4_t s[4][4]={0};
                 for(int k=0;k<64;k+=16){
                     uint8x16_t y[4];
                     for(int c=0;c<4;c++)y[c]=vld1q_u8(v.p+b+64*(j+c)+k);
-                    for(int r=0;r<2;r++){
+                    for(int r=0;r<4;r++){
                         uint8x16_t x=vld1q_u8(v.p+a+64*(i+r)+k);
                         for(int c=0;c<4;c++)s[r][c]=vdotq_u32(s[r][c],x,y[c]);
                     }
                 }
-                for(int r=0;r<2;r++){
+                for(int r=0;r<4;r++){
                     uint32x4_t z=vpaddq_u32(vpaddq_u32(s[r][0],s[r][1]),vpaddq_u32(s[r][2],s[r][3]));
                     low=vmlal_u32(low,vget_low_u32(z),vget_low_u32(z));
                     high=vmlal_high_u32(high,z,z);

@@ -106,33 +106,33 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
     zm_byte_bounds(ZM_PASS v,a,b,n);
     return zm_dot8_core(v,a,b,n);
 }
-/* The AVX2 heads and remainders have a small fixed upper bound. Avoid
- * generating another vector loop and cleanup loop to handle them. */
-#if defined(ZM_BYTES) && defined(__AVX2__) && defined(__clang__)
-#define ZM_SHORT_TAIL _Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+/* Only form pointers after checking spans and charging fuel. An empty
+ * vector may have a null data pointer. Keep bulky walks outside dispatch
+ * so unused reductions need no vector saves or spill area at entry. */
+#ifdef ZM_BYTES
+#define ZM_WALK ZM_OUTLINE
 #else
-#define ZM_SHORT_TAIL
+#define ZM_WALK ZM_SHORT
 #endif
-static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
-    zm_byte_bounds(ZM_PASS v,a,b,n);
+static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     I total=0,i=0;
 #if defined(ZM_BYTES) && defined(__AVX512BW__)
     __m512i s=_mm512_setzero_si512();
     /* Align the first stream. A masked leading chunk cannot read
      * outside the original span, and all skipped lanes contribute zero. */
     if(n>=256){
-        I lead=(I)((0-(uintptr_t)(v.p+a))&63);
+        I lead=(I)((0-(uintptr_t)(left))&63);
         if(lead){
             __mmask64 valid=(UINT64_C(1)<<lead)-1;
-            s=_mm512_sad_epu8(_mm512_maskz_loadu_epi8(valid,v.p+a),
-                              _mm512_maskz_loadu_epi8(valid,v.p+b));
+            s=_mm512_sad_epu8(_mm512_maskz_loadu_epi8(valid,left),
+                              _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
         __m512i sums[4]={0};
         for(;i+256<=n;i+=256){
             for(int k=0;k<4;k++){
-                __m512i x=_mm512_load_si512(v.p+a+i+64*k);
-                __m512i y=_mm512_loadu_si512(v.p+b+i+64*k);
+                __m512i x=_mm512_load_si512(left+i+64*k);
+                __m512i y=_mm512_loadu_si512(right+i+64*k);
                 sums[k]=_mm512_add_epi64(sums[k],_mm512_sad_epu8(x,y));
             }
         }
@@ -140,50 +140,50 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
                                                _mm512_add_epi64(sums[2],sums[3])));
     }
     for(;i+64<=n;i+=64) {
-        __m512i x=_mm512_loadu_si512(v.p+a+i);
-        __m512i y=_mm512_loadu_si512(v.p+b+i);
+        __m512i x=_mm512_loadu_si512(left+i);
+        __m512i y=_mm512_loadu_si512(right+i);
         s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
     }
     if(i<n){
         __mmask64 valid=(UINT64_C(1)<<(n-i))-1;
-        __m512i x=_mm512_maskz_loadu_epi8(valid,v.p+a+i);
-        __m512i y=_mm512_maskz_loadu_epi8(valid,v.p+b+i);
+        __m512i x=_mm512_maskz_loadu_epi8(valid,left+i);
+        __m512i y=_mm512_maskz_loadu_epi8(valid,right+i);
         s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
     }
     return _mm512_reduce_add_epi64(s);
 #elif defined(ZM_BYTES) && defined(__AVX2__)
     const __m256i pos=_mm256_setr_epi8(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
                                       16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31);
-    __m256i lanes[2]={0};
+    __m256i lanes[4]={0};
     if(n>=128){
-        I lead=(I)((0-(uintptr_t)(v.p+a))&31);
+        I lead=(I)((0-(uintptr_t)(left))&31);
         if(lead){
             __m256i keep=_mm256_cmpgt_epi8(_mm256_set1_epi8((char)lead),pos);
-            __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a));
-            __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b));
+            __m256i x=_mm256_loadu_si256((const __m256i*)(left));
+            __m256i y=_mm256_loadu_si256((const __m256i*)(right));
             lanes[0]=_mm256_sad_epu8(_mm256_and_si256(keep,x),_mm256_and_si256(keep,y));
             i=lead;
         }
     }
-    for(;i+64<=n;i+=64){
-        for(int j=0;j<2;j++){
-            __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+32*j));
-            __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i+32*j));
+    for(;i+128<=n;i+=128){
+        for(int j=0;j<4;j++){
+            __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
+            __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
             lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
         }
     }
-    __m256i s=_mm256_add_epi64(lanes[0],lanes[1]);
-    if(i+32<=n){
-        __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
-        __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i));
+    __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
+                               _mm256_add_epi64(lanes[2],lanes[3]));
+    for(;i+32<=n;i+=32) {
+        __m256i x=_mm256_loadu_si256((const __m256i*)(left+i));
+        __m256i y=_mm256_loadu_si256((const __m256i*)(right+i));
         s=_mm256_add_epi64(s,_mm256_sad_epu8(x,y));
-        i+=32;
     }
     if(i<n && n>=32){
         /* Reread the last in-bounds vector, zeroing prior lanes. */
         __m256i keep=_mm256_cmpgt_epi8(pos,_mm256_set1_epi8((char)(31-(n-i))));
-        __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+n-32));
-        __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+n-32));
+        __m256i x=_mm256_loadu_si256((const __m256i*)(left+n-32));
+        __m256i y=_mm256_loadu_si256((const __m256i*)(right+n-32));
         s=_mm256_add_epi64(s,_mm256_sad_epu8(_mm256_and_si256(keep,x),_mm256_and_si256(keep,y)));
         i=n;
     }
@@ -197,14 +197,14 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     uint32x4_t partial[4]={0};
     for(;i+64<=n;i+=64){
         for(int j=0;j<4;j++){
-            uint8x16_t x=vld1q_u8(v.p+a+i+16*j), y=vld1q_u8(v.p+b+i+16*j);
+            uint8x16_t x=vld1q_u8(left+i+16*j), y=vld1q_u8(right+i+16*j);
             partial[j]=vdotq_u32(partial[j],vabdq_u8(x,y),vdupq_n_u8(1));
         }
     }
     s=vaddq_u32(vaddq_u32(partial[0],partial[1]),vaddq_u32(partial[2],partial[3]));
 #endif
     for(;i+16<=n;i+=16) {
-        uint8x16_t x=vld1q_u8(v.p+a+i), y=vld1q_u8(v.p+b+i);
+        uint8x16_t x=vld1q_u8(left+i), y=vld1q_u8(right+i);
 #ifdef __ARM_FEATURE_DOTPROD
         s=vdotq_u32(s,vabdq_u8(x,y),vdupq_n_u8(1));
 #else
@@ -213,9 +213,13 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     }
     total=vaddvq_u32(s);
 #endif
-    ZM_SHORT_TAIL
-    for(;i<n;i++){I d=zm_octet(v.p[a+i])-zm_octet(v.p[b+i]);total+=d<0?-d:d;}
+    for(;i<n;i++){I d=zm_octet(left[i])-zm_octet(right[i]);total+=d<0?-d:d;}
     return total;
+}
+static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
+    zm_byte_bounds(ZM_PASS v,a,b,n);
+    if(!n)return 0;
+    return zm_sad8_walk(v.p+a,v.p+b,n);
 }
 #if defined(ZM_BYTES) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
 /* Per bit, the low output has odd parity and the high output is the
@@ -240,8 +244,7 @@ static ZM_SHORT __m256i zm_count_lanes(__m256i x,__m256i table,__m256i mask){
     return _mm256_sad_epu8(lo,hi);
 }
 #endif
-static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
-    zm_byte_bounds(ZM_PASS v,a,a,n);
+static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
     I total=0,i=0;
 #if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
@@ -251,7 +254,7 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     uint32x4_t lanes[4]={0};
     for(;i+128<=n;i+=128){
         for(int j=0;j<8;j++){
-            uint8x16_t bits=vcntq_u8(vld1q_u8(v.p+a+i+j*16));
+            uint8x16_t bits=vcntq_u8(vld1q_u8(input+i+j*16));
             lanes[j%4]=vdotq_u32(lanes[j%4],bits,vdupq_n_u8(1));
         }
     }
@@ -261,41 +264,41 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     for(;i+256<=n;i+=256){
         uint8x16_t a0=vdupq_n_u8(0),a1=a0;
         for(int j=0;j<256;j+=32){
-            a0=vaddq_u8(a0,vcntq_u8(vld1q_u8(v.p+a+i+j)));
-            a1=vaddq_u8(a1,vcntq_u8(vld1q_u8(v.p+a+i+j+16)));
+            a0=vaddq_u8(a0,vcntq_u8(vld1q_u8(input+i+j)));
+            a1=vaddq_u8(a1,vcntq_u8(vld1q_u8(input+i+j+16)));
         }
         sum=vpadalq_u16(sum,vpaddlq_u8(vaddq_u8(a0,a1)));
     }
 #endif
     for (;i+16<=n;i+=16)
-        sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(v.p+a+i))));
+        sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(input+i))));
     total=vaddvq_u32(sum);
 #elif defined(ZM_BYTES) && defined(__AVX512VPOPCNTDQ__)
     __m512i sums[4]={0};
 #if defined(__AVX512BW__)
     /* Align long scans without reading either side of the slice. */
     if(n>=512){
-        i=(I)((0-(uintptr_t)(v.p+a))&63);
+        i=(I)((0-(uintptr_t)(input))&63);
         if(i){
             __mmask64 valid=(UINT64_C(1)<<i)-1;
-            sums[0]=_mm512_popcnt_epi64(_mm512_maskz_loadu_epi8(valid,v.p+a));
+            sums[0]=_mm512_popcnt_epi64(_mm512_maskz_loadu_epi8(valid,input));
         }
     }
 #endif
     for(;i+256<=n;i+=256){
         for(int j=0;j<4;j++){
-            __m512i w=_mm512_loadu_si512(v.p+a+i+64*j);
+            __m512i w=_mm512_loadu_si512(input+i+64*j);
             sums[j]=_mm512_add_epi64(sums[j],_mm512_popcnt_epi64(w));
         }
     }
     __m512i count=_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
                                    _mm512_add_epi64(sums[2],sums[3]));
     for(;i+64<=n;i+=64)
-        count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_loadu_si512(v.p+a+i)));
+        count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_loadu_si512(input+i)));
 #if defined(__AVX512BW__)
     if(i<n){
         __mmask64 valid=(UINT64_C(1)<<(n-i))-1;
-        count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_maskz_loadu_epi8(valid,v.p+a+i)));
+        count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_maskz_loadu_epi8(valid,input+i)));
     }
     return _mm512_reduce_add_epi64(count);
 #else
@@ -311,9 +314,8 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     if(n>=2048){
         /* Peel at most 31 bytes, keeping their count separate from
          * the weighted binary planes. All vector loads now align. */
-        I head=(I)((0-(uintptr_t)(v.p+a))&31);
-        ZM_SHORT_TAIL
-        for(;i<head;i++)total+=zm_popcount(v.p[a+i]);
+        I head=(I)((0-(uintptr_t)(input))&31);
+        for(;i<head;i++)total+=zm_popcount(input[i]);
         __m256i one=sum,two=sum,four=sum,eight=sum;
 #ifdef __clang__
 #pragma clang loop unroll_count(2)
@@ -323,7 +325,7 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
             for(int h=0;h<2;h++){
                 __m256i c4[2];
                 for(int q=0;q<2;q++){
-                    const uint8_t *p=v.p+a+i+h*256+128*q;
+                    const uint8_t *p=input+i+h*256+128*q;
                     __m256i x=zm_carry(&one,_mm256_loadu_si256((const __m256i*)p),
                                             _mm256_loadu_si256((const __m256i*)(p+32)));
                     __m256i y=zm_carry(&one,_mm256_loadu_si256((const __m256i*)(p+64)),
@@ -341,33 +343,35 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
         sum=_mm256_add_epi64(sum,_mm256_slli_epi64(zm_count_lanes(two,table,mask),1));
         sum=_mm256_add_epi64(sum,zm_count_lanes(one,table,mask));
     }
-    /* Keep independent byte counters until widening. At most 4*8 set
+    /* Keep independent byte counters until widening. At most 8*8 set
      * bits per lane, including an all-ones input. */
-    for(;i+128<=n;i+=128){
+    for(;i+256<=n;i+=256){
         __m256i lane=_mm256_setzero_si256();
-        for(int j=0;j<128;j+=32){
-            __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+j));
+        for(int j=0;j<256;j+=32){
+            __m256i x=_mm256_loadu_si256((const __m256i*)(input+i+j));
             lane=_mm256_add_epi8(lane,zm_lane_bits(x,table,mask));
         }
         sum=_mm256_add_epi64(sum,_mm256_sad_epu8(lane,_mm256_setzero_si256()));
     }
-    ZM_SHORT_TAIL
     for(;i+32<=n;i+=32){
-        __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
+        __m256i x=_mm256_loadu_si256((const __m256i*)(input+i));
         sum=_mm256_add_epi64(sum,zm_count_lanes(x,table,mask));
     }
     __m128i h=_mm_add_epi64(_mm256_castsi256_si128(sum),_mm256_extracti128_si256(sum,1));
     total+=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
 #endif
 #ifdef ZM_BYTES
-    ZM_SHORT_TAIL
-    for(;i+8<=n;i+=8){U w;memcpy(&w,v.p+a+i,8);total+=zm_popcount((I)w);}
+    for(;i+8<=n;i+=8){U w;memcpy(&w,input+i,8);total+=zm_popcount((I)w);}
 #endif
-    ZM_SHORT_TAIL
-    for(;i<n;i++)total+=zm_popcount(zm_octet(v.p[a+i]));
+    for(;i<n;i++)total+=zm_popcount(zm_octet(input[i]));
     return total;
 }
-#undef ZM_SHORT_TAIL
+static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
+    zm_byte_bounds(ZM_PASS v,a,a,n);
+    if(!n)return 0;
+    return zm_bits8_walk(v.p+a,n);
+}
+#undef ZM_WALK
 
 #ifdef ZM_BYTES
 /* When a guarded loop cannot run, retain the input checks and exact

@@ -1,2 +1,2 @@
-16
-Finish partial filters with one overlapping in-bounds group. Mask out previously counted outputs and preserve the last scalar iteration. Same .zm source and protocol. Score the first complete correct run.
+17
+Start from round 13, move vector setup out of the byte entry and pass the remaining budget to single-use terminal loops by value. Identical .zm, driver, flags and scoring. First complete correct result.

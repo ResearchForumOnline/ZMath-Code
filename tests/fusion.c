@@ -40,6 +40,9 @@ static void verify(const unsigned char *p,int n){
     I matrix_fuel=17+4678*(n/1024);
     I stencil_fuel=13+31*(n>4?n-4:0);
     I masks_fuel=26+439*(n/128)+21*(n%128);
+    /* Verify the whole dispatch, including its return instruction. */
+    I limits[5]={6+matrix_fuel,14+n/2,14+n,15+stencil_fuel,15+masks_fuel};
+    for(int t=0;t<5;t++)if((U)f3(&limits[t],v,t+1)!=correct[t])exit(12);
     if((U)f0(&matrix_fuel,v)!=correct[0] || matrix_fuel ||
        (U)f1(&stencil_fuel,v)!=correct[3] || stencil_fuel ||
        (U)f2(&masks_fuel,v)!=correct[4] || masks_fuel){
@@ -48,6 +51,15 @@ static void verify(const unsigned char *p,int n){
     }
 }
 int main(int argc,char **argv){
+    if(argc==4){
+        int t=atoi(argv[1]),n=atoi(argv[2]);
+        if(n<0 || n>1048576 || t<1 || t>5)return 3;
+        I limits[5]={6+16+4678*(n/1024),13+n/2,13+n,
+                     15+12+31*(n>4?n-4:0),15+25+439*(n/128)+21*(n%128)};
+        V v={n?storage:NULL,n};
+        f3(&limits[t-1],v,t);
+        return 13;
+    }
     if(argc==3){
         /* Deliberately one instruction short on empty, partial and
          * complete vector groups. All paths must stop before returning. */
@@ -63,6 +75,7 @@ int main(int argc,char **argv){
         return 9;
     }
     int cases=0;
+    verify(NULL,0);
 #if defined(ZM_I8MM) && defined(__ARM_FEATURE_DOTPROD)
     puts("Matrix backend ARM I8MM");
 #elif defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD)
@@ -156,12 +169,11 @@ int main(int argc,char **argv){
         for(int i=0;i<4096;i++)storage[i]=(uint8_t)(pat==0?255:pat==1?255*(i%2):rnd());
         for(int k=1;k<=16;k++)for(int m=0;2*k+2+m<=64;m++){
             for(int groups=1;groups<=17;groups++){
-                int count=groups*ZM_FILTER+(int)(rnd()%ZM_FILTER);
                 const uint8_t *p=storage+(rnd()%64);
                 U want=0;
-                for(int i=0;i<count;i++)
+                for(int i=0;i<groups*ZM_FILTER;i++)
                     want+=abs(p[i]+p[i+4]+m*p[i+2]-k*(p[i+1]+p[i+3]));
-                if(zm_filter5(p,count,k,m)!=want)return 10;
+                if(zm_filter5(p,groups,k,m)!=want)return 10;
                 filters++;
             }
         }

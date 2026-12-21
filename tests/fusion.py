@@ -16,3 +16,8 @@ with tempfile.TemporaryDirectory(prefix='zmath grid ') as d:
             failed=sp.run([out,str(task),str(n)],capture_output=True,timeout=15)
             assert failed.returncode==1 and not failed.stdout and failed.stderr.strip()==b'zmath: execution budget exceeded', (task,n,failed)
     print('All 24 insufficient-budget cases stopped correctly.')
+    for task in range(1,6):
+        for n in (0,5,127,128,1023,1024,8193,1048576):
+            failed=sp.run([out,str(task),str(n),'entry'],capture_output=True,timeout=15)
+            assert failed.returncode==1 and not failed.stdout and failed.stderr.strip()==b'zmath: execution budget exceeded', (task,n,failed)
+    print('All 40 entry points one unit below their required budget stopped correctly.')

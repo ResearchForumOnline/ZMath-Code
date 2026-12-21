@@ -37,10 +37,10 @@ static uint8_t rev[16384];
 __attribute__((cold,noreturn))
 #endif
 #ifdef ZM_BYTES
-static void zm_fail(const char *msg){fputs(msg,stderr);exit(1);}
+static void zm_fail(const char *msg,size_t n){fwrite(msg,1,n,stderr);exit(1);}
 /* Byte-mode diagnostics are all literals. Form the complete line at
  * translation time instead of depending on variadic formatting. */
-#define stop(msg) zm_fail("zmath: " msg "\n")
+#define stop(msg) zm_fail("zmath: " msg "\n",sizeof("zmath: " msg "\n")-1)
 #else
 static void stop(const char *msg){fprintf(stderr,"zmath: %s\n",msg);exit(1);}
 #endif

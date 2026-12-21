@@ -174,6 +174,10 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		return "I"
 	}
 	reg := func(k int) string { return fmt.Sprintf("r%d", k) }
+	var terminal map[int]bool
+	if bytesMode && os.Getenv("ZMATH_SCALAR") != "1" {
+		terminal = terminalByteLoops(p, entry)
+	}
 	regs := 0
 	for n, g := range p.Funcs {
 		regs += len(g.Types)
@@ -212,6 +216,11 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					break
 				}
 			}
+		}
+		if terminal[n] {
+			// Inline once into a leaf with a scalar calling convention.
+			// Do not fold any of the original instruction charges.
+			declaration = "ZM_SHORT "
 		}
 		put("static %s%s f%d(%s){", declaration, ty(g.Result), n, strings.Join(params, ","))
 		for j := g.Params; j < len(g.Types); j++ {
@@ -316,6 +325,10 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				if i.A >= n {
 					return nil, fmt.Errorf("line %d: define helpers before callers and use native for recursion", i.Line)
 				}
+				if terminal[i.A] {
+					emit(fmt.Sprintf("zm_end%d(%s.p,%s.n,budget)", i.A, args[0], args[0]))
+					break
+				}
 				if bytesMode {
 					args = append([]string{"remaining"}, args...)
 				}
@@ -411,7 +424,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				if bytesMode {
 					out.WriteString(sparseSum(g.Code, j))
 					out.WriteString(fused[j])
-					out.WriteString(byteLoop(g.Code, j, lines, start))
+					out.WriteString(byteLoop(g.Code, j, lines))
 				} else {
 					out.WriteString(unrollSeries(g.Code, j, lines))
 				}
@@ -420,6 +433,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			out.WriteString(line)
 		}
 		put("}")
+		if terminal[n] {
+			put("static ZM_OUTLINE I zm_end%d(const uint8_t *p,I n,I left){V v={p,n};return f%d(&left,v);}", n, n)
+		}
 	}
 	if bytesMode {
 		put("int64_t zmath_bytes(const uint8_t *data,size_t n,int64_t arg){")
