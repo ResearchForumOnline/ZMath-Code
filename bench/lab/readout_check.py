@@ -19,7 +19,7 @@ exe='.exe' if os.name=='nt' else ''
 a,b=[root/'build'/(key+exe) for key in ('earlier','now')]
 for dest,path in ((a,before),(b,root)):
     run('go','build','-buildvcs=false','-trimpath','-ldflags=-s -w','-o',dest,'.',cwd=path)
-run(sys.executable,root/'bench/automatic/readout.py',a,b,out,31)
+run(sys.executable,root/'bench/automatic/readout.py',a,b,out,'31')
 checks={}
 for p in sorted((root/'circuits').glob('*.zq')):
     baseline=sp.check_output([b,'q',p],cwd=root)
