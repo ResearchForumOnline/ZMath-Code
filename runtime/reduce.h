@@ -135,16 +135,20 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-        __m512i sums[4]={0};
-        for(;i+256<=n;i+=256){
-            for(int k=0;k<4;k++){
-                __m512i x=_mm512_load_si512(left+i+64*k);
-                __m512i y=_mm512_loadu_si512(right+i+64*k);
-                sums[k]=_mm512_add_epi64(sums[k],_mm512_sad_epu8(x,y));
+        /* Read eight aligned vectors before reusing an accumulator.
+         * The leading partial vector stays separate in s. */
+        __m512i sums[8]={0};
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+        for(;i+512<=n;i+=512){
+            for(int j=0;j<8;j++){
+                __m512i a=_mm512_load_si512(left+i+64*j);
+                __m512i b=_mm512_loadu_si512(right+i+64*j);
+                sums[j]=_mm512_add_epi64(sums[j],_mm512_sad_epu8(a,b));
             }
         }
-        s=_mm512_add_epi64(s,_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
-                                               _mm512_add_epi64(sums[2],sums[3])));
+        for(int j=0;j<8;j++)s=_mm512_add_epi64(s,sums[j]);
     }
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);
@@ -255,14 +259,18 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(__ARM_FEATURE_DOTPROD)
     /* Sum the four byte counts in each word without a narrow carry
      * chain. Even an all-ones maximum input counts only 8,388,608. */
-    uint32x4_t lanes[4]={0};
-    for(;i+128<=n;i+=128){
-        for(int j=0;j<8;j++){
-            uint8x16_t bits=vcntq_u8(vld1q_u8(input+i+j*16));
-            lanes[j%4]=vdotq_u32(lanes[j%4],bits,vdupq_n_u8(1));
+    /* Independent accumulators for twelve 16-byte vectors of input. */
+    uint32x4_t lanes[12]={0};
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(;i+192<=n;i+=192){
+        for(int j=0;j<12;j++){
+            uint8x16_t counts=vcntq_u8(vld1q_u8(input+i+16*j));
+            lanes[j]=vdotq_u32(lanes[j],counts,vdupq_n_u8(1));
         }
     }
-    sum=vaddq_u32(vaddq_u32(lanes[0],lanes[1]),vaddq_u32(lanes[2],lanes[3]));
+    for(int j=0;j<12;j++)sum=vaddq_u32(sum,lanes[j]);
 #else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){

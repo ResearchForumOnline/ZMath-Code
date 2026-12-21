@@ -119,7 +119,11 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 {
     I chunks=r%[1]d.n/%[2]d;
     charge(2+chunks*%[3]d);
-#if defined(__clang__) && defined(__AVX2__)
+#if defined(__clang__) && defined(__aarch64__) && defined(__ARM_NEON)
+#pragma clang loop unroll_count(%[9]d)
+#elif defined(__clang__) && defined(__AVX512BW__)
+#pragma clang loop unroll_count(2)
+#elif defined(__clang__) && defined(__AVX2__)
 #pragma clang loop unroll_count(%[8]d)
 #endif
     for(I k=0;k<chunks;k++){
@@ -129,7 +133,7 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     r%[4]d=0;
     goto L%[7]d;
 }
-`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width)
+`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width, min(3, width))
 	}
 	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){

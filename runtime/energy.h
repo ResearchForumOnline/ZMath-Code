@@ -34,13 +34,12 @@ static inline U zm_energy8(const uint8_t *x,const uint8_t *y,I rows){
         _mm512_add_epi32(partial[0],partial[1]),_mm512_add_epi32(partial[2],partial[3])),7);
     for(I i=0;i<rows;i++){
         __m512i even=bias,odd=_mm512_setzero_si512();
+        /* Convert the complete row once, then select 8-byte groups
+         * from that register for both independent chains. */
+        __m512i v=_mm512_xor_si512(_mm512_loadu_si512(x+64*i),_mm512_set1_epi8(-128));
         for(int k=0;k<8;k+=2){
-            U a,c;
-            memcpy(&a,x+64*i+8*k,8);
-            memcpy(&c,x+64*i+8*k+8,8);
-            __m512i flip=_mm512_set1_epi8(-128);
-            even=_mm512_dpbusd_epi32(even,b[k],_mm512_xor_si512(_mm512_set1_epi64((I)a),flip));
-            odd=_mm512_dpbusd_epi32(odd,b[k+1],_mm512_xor_si512(_mm512_set1_epi64((I)c),flip));
+            even=_mm512_dpbusd_epi32(even,b[k],_mm512_permutexvar_epi64(_mm512_set1_epi64(k),v));
+            odd=_mm512_dpbusd_epi32(odd,b[k+1],_mm512_permutexvar_epi64(_mm512_set1_epi64(k+1),v));
         }
         __m512i t=_mm512_add_epi32(even,odd);
         t=_mm512_add_epi32(t,_mm512_srli_epi64(t,32));

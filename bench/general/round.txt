@@ -1,2 +1,2 @@
-18
-Prove unit-stride windows and shrink the remainder of byte scans without an extra carry tree. Same .zm source and frozen protocol. First correct complete result.
+19
+Use independent Arm population accumulators, tune mask and filter expansion, vectorize x86 panel selection and widen aligned distance walks. Frozen .zm and complete protocol. First correct complete result.
