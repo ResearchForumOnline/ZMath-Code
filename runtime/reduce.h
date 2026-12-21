@@ -115,8 +115,8 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
 #define ZM_WALK ZM_SHORT
 #endif
 /* Never clone short cleanup loops. The wide scan has already
- * consumed all but a bounded remainder on the AVX2 path. */
-#if defined(ZM_BYTES) && defined(__clang__) && defined(__AVX2__)
+ * consumed all but a bounded remainder on AVX2 and Arm NEON. */
+#if defined(ZM_BYTES) && defined(__clang__) && (defined(__AVX2__) || (defined(__aarch64__) && defined(__ARM_NEON)))
 #define ZM_CLEANUP _Pragma("clang loop unroll(disable) interleave(disable) vectorize(disable)")
 #else
 #define ZM_CLEANUP

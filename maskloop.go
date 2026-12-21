@@ -119,7 +119,9 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 		}
 		armWidth := min(3, width)
 		if pair {
-			armWidth = width
+			// A combined count already consumes two 64-byte masks.
+			// Keep two iterations in flight without cloning the body four times.
+			armWidth = min(2, width)
 		}
 		avxWidth := width
 		if carry && width == 4 {
@@ -143,7 +145,7 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     r%[4]d=0;
     goto L%[7]d;
 }
-`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width, armWidth, avxWidth)
+`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, min(width, 3), armWidth, avxWidth)
 	}
 	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){

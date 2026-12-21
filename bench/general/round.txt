@@ -1,2 +1,2 @@
-40
-Use short masked loads for independently aligned distance streams and bound bitmap tails on Arm and AVX-512. Retain round 39 matrix changes. Fixed protocol and first complete correct run.
+41
+Reduce cold instruction footprint by bounding Arm reduction cleanup and duplication of paired mask loops. Fixed protocol and first complete correct run.
