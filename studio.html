@@ -45,6 +45,9 @@ iframe.phone{width:min(100%,375px);margin:auto;height:600px}.work.wide{display:b
 #first .learn-panel{display:grid;grid-template-columns:1.25fr 1fr;gap:30px;margin:5px 0}
 #first ol{margin:10px 0 0;padding-left:20px}#first li{margin-bottom:6px}
 @media(max-width:800px){#first .learn-panel{display:block}#first{padding:12px}}
+#exportPanel{background:#112c36;border-bottom:1px solid #285557;padding:12px 15px;line-height:1.45;color:var(--muted);font-size:14px}
+#exportPanel a{display:inline-block;color:var(--teal);font-weight:650;padding:4px 0;margin-right:14px;overflow-wrap:anywhere}
+#exportPanel[hidden]{display:none}
 </style></head>
 <body><header><div class="brand"><svg class="logo" width="39" height="39" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="20" cy="20" rx="18" ry="6"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(120 20 20)"/></svg>ZMath Code <small>Studio</small></div><small id="ver"></small></header>
 <main><div class="hero"><div><h1>What will you <span>build?</span></h1><p>Pick a starter. Edit the code, run it and save your project.</p></div>
@@ -77,7 +80,7 @@ iframe.phone{width:min(100%,375px);margin:auto;height:600px}.work.wide{display:b
 <option value="rose">Six-petal website</option><option value="ledger">Wholesale calculator</option><option value="zero">Six-symbol arithmetic</option><option value="codebook">All 32 V14 words</option><option value="bell">Bell pair</option><option value="entangle">Angle sweep</option><option value="likeness">Four-lane inference</option><option value="hello">Hello world</option></select></label><button id="load">Load example</button></div>
 <div class="work">
 <section><div class="tools"><h2>main.zm</h2><div><button id="check">Check</button> <button class="main" id="run">▶ Run</button></div></div><textarea id="code" aria-label="ZMath source code" spellcheck="false" wrap="off"></textarea></section>
-<section><div class="tools"><h2 id="title">Preview</h2><button id="save">Save project ↓</button></div><form id="fields" hidden><label>Area in m²<input type="number" id="area" min="1" max="1000000" value="36" required></label><label>Coats<input type="number" id="coats" min="1" max="20" value="2" required></label><button>Calculate</button></form>
+<section><div class="tools"><h2 id="title">Preview</h2><button id="save">Save project ↓</button></div><div id="exportPanel" hidden><a id="exportFile" download></a><span>Use this link if the download did not start.</span></div><form id="fields" hidden><label>Area in m²<input type="number" id="area" min="1" max="1000000" value="36" required></label><label>Coats<input type="number" id="coats" min="1" max="20" value="2" required></label><button>Calculate</button></form>
 <div id="views" class="tools"><button id="phone">Phone width</button><button id="wide">Full width</button><button id="html">Save HTML</button></div>
 <iframe sandbox="" title="Website preview" hidden></iframe><pre aria-live="polite"></pre></section>
 </div>
@@ -145,6 +148,7 @@ async function run(action='run'){
  }catch(e){note(e.message,true)}
 }
 function select(name){
+ clearExport()
  find('#views').style.display=name==='website'?'flex':'none'
  if(!cfg.browser){find('#review').hidden=true;find('#undo').hidden=true;find('#agentmsg').textContent=''}
  find('#task').placeholder={website:'Build a bakery website with opening hours, prices and a green menu.',app:'Show the cost of each paint tin at £18 and the total.',chip:'Compare the parity result with a classical XOR and print a score.'}[name]
@@ -159,17 +163,45 @@ function select(name){
 find('#run').onclick=()=>run();find('#check').onclick=()=>run('check');
 find('#fields').onsubmit=e=>{e.preventDefault();run()}
 find('#intent').onsubmit=async e=>{e.preventDefault();try{let r=await request('suggest');if(r.project)select(r.project);else note('No clear match. Choose Website, App or AI chip above.')}catch(e){note(e.message,true)}}
-find('#save').onclick=async()=>{try{let r=await request('download');if(!(r instanceof Blob)){note(r.error,true);return}let a=document.createElement('a'),u=URL.createObjectURL(r);a.href=u;a.download='my-'+project+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);note('Project ZIP prepared. Extract it to work with your AI.')}catch(e){note(e.message,true)}}
+// Keep a visible, user-activated link for browsers which do not start a
+// download after asynchronous compilation. Never retain an obsolete draft.
+const exportPanel=find('#exportPanel'), exportFile=find('#exportFile')
+let exportID=0, exportURL=''
+function clearExport(){
+ exportID++
+ if(exportURL) URL.revokeObjectURL(exportURL)
+ exportURL=''
+ exportFile.removeAttribute('href')
+ exportFile.textContent=''
+ exportPanel.hidden=true
+}
+editor.addEventListener('input',clearExport)
+async function exportCurrent(html){
+ clearExport()
+ const ticket=exportID, kind=project, source=editor.value
+ note('Preparing your file…')
+ try{
+  const r=await request(html?'run':'download')
+  if(ticket!==exportID||kind!==project||source!==editor.value)return
+  if(html ? !r.ok : !(r instanceof Blob))throw Error(r.error||'Could not prepare this file.')
+  const file=html?new Blob([r.output],{type:'text/html;charset=utf-8'}):r
+  const name=html?'index.html':'my-'+kind+'.zip'
+  exportURL=URL.createObjectURL(file)
+  exportFile.href=exportURL
+  exportFile.download=name
+  exportFile.textContent='Download '+name
+  exportPanel.hidden=false
+  note(html?'HTML ready. Review it before publishing.':'Project ready. Extract the ZIP to work with your files.')
+  exportFile.click()
+ }catch(e){if(ticket===exportID)note(e.message,true)}
+}
+find('#save').onclick=()=>exportCurrent(false)
 editor.oninput=()=>{++seq;note('Edited in memory. Run to refresh the preview.')}
-editor.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end')}}
+editor.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();clearExport();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end')}}
 function isolated(html){return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">'+html}
 find('#phone').onclick=()=>{frame.classList.toggle('phone');find('#phone').textContent=frame.classList.contains('phone')?'Reset width':'Phone width'}
 find('#wide').onclick=()=>{find('.work').classList.toggle('wide');find('#wide').textContent=find('.work').classList.contains('wide')?'Side by side':'Full width'}
-find('#html').onclick=async()=>{try{
- const r=await request('run');if(!r.ok)throw Error(r.error)
- let a=document.createElement('a'),url=URL.createObjectURL(new Blob([r.output],{type:'text/html;charset=utf-8'}))
- a.href=url;a.download='index.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);note('HTML exported. Review the source before opening or publishing the file.')
-}catch(e){note(e.message,true)}}
+find('#html').onclick=()=>exportCurrent(true)
 const model=find('#model'),message=find('#agentmsg'),gen=find('#generate')
 for(const m of cfg.models) model.add(new Option(m.Name+' · '+m.ID,m.ID))
 model.onchange=()=>{const m=cfg.models[model.selectedIndex];find('#rates').textContent='Standard short input $'+m.Input.toFixed(2)+' / output $'+m.Output.toFixed(2)+' per million tokens, USD. Checked Dec 2026. Rates and access can change.'};model.onchange()
@@ -190,8 +222,8 @@ gen.onclick=async()=>{
  }catch(e){message.textContent=e.message}finally{gen.disabled=!cfg.connected}
 }
 find('#apply').onclick=()=>{if(project!==baseKind||editor.value!==baseSource){message.textContent='The original code changed. Generate a fresh draft.';return}
- previous=editor.value;editor.value=find('#draft').value;find('#undo').hidden=false;find('#review').hidden=true;run()}
-find('#undo').onclick=()=>{if(editor.value!==find('#draft').value&&!confirm('Discard changes since the AI edit?'))return;editor.value=previous;find('#undo').hidden=true;run()}
+ clearExport();previous=editor.value;editor.value=find('#draft').value;find('#undo').hidden=false;find('#review').hidden=true;run()}
+find('#undo').onclick=()=>{if(editor.value!==find('#draft').value&&!confirm('Discard changes since the AI edit?'))return;clearExport();editor.value=previous;find('#undo').hidden=true;run()}
 find('#load').onclick=()=>{
  const n=find('#gallery').value,k=n==='rose'?'website':n==='ledger'?'app':'chip'
  if(samples[k]!==cfg.samples[k]||project===k&&editor.value!==samples[k]){
