@@ -1,2 +1,2 @@
-33
-Retain Round 32 carry composition and AVX512BW. Stream AVX2 differences in six-vector groups onto two sums. Shorten AVX2 and ARM filter schedules. Package initialization, ZMF2 and CLI file handling are separate. Same tasks, driver, flags, fixtures, timing, oracle and first complete correct run.
+34
+Start with R22. Keep the wide difference reduction from R33. Use three-load phase pairs on x86 and guarded prefix composition on AVX2. Native V14 ring operations and CLI reader improvements are separate. Unchanged tasks, flags, fixtures, driver, oracle, timing and first complete correct run.

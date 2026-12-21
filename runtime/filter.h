@@ -17,29 +17,24 @@ static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
     const zm_fblock c=ZF(set1_epi16)((short)(256*(m+1)-k)),d=ZF(set1_epi16)((short)(512-k));
     zm_fblock sum=ZF(set1_epi32)(0);
 #ifdef __clang__
-#if defined(__AVX512BW__)
-#pragma clang loop unroll_count(8)
-#else
 #pragma clang loop unroll_count(2)
 #endif
-#endif
     for(I j=0;j<blocks;j++){
-        /* Both phases use exactly the same interior pairs. Given six
-         * bytes ABCDEF, even uses A + (-k,m)BC + (-k,1)DE and odd
-         * uses (1,-k)BC + (m,-k)DE + F. No load at offset two. */
+        /* Slide by pairs. For ABCDEF the even result uses (1,-k)AB,
+         * (m,-k)CD and E. The odd uses B, (-k,m)CD and (-k,1)EF.
+         * Reading offsets 0,2,4 covers every phase without a fourth load. */
         const uint8_t *s=p+j*ZM_FILTER;
-        zm_fblock first,bc,de,last;
-        memcpy(&first,s,ZM_FILTER);memcpy(&bc,s+1,ZM_FILTER);
-        memcpy(&de,s+3,ZM_FILTER);memcpy(&last,s+4,ZM_FILTER);
-        zm_fblock u=ZF(add_epi16)(ZF(maddubs_epi16)(bc,c),ZF(maddubs_epi16)(de,d));
-        zm_fblock v=ZF(add_epi16)(ZF(maddubs_epi16)(bc,a),ZF(maddubs_epi16)(de,b));
+        zm_fblock ab,cd,ef;
+        memcpy(&ab,s,ZM_FILTER);memcpy(&cd,s+2,ZM_FILTER);memcpy(&ef,s+4,ZM_FILTER);
+        zm_fblock u=ZF(add_epi16)(ZF(maddubs_epi16)(ab,a),ZF(maddubs_epi16)(cd,b));
+        zm_fblock v=ZF(add_epi16)(ZF(maddubs_epi16)(cd,c),ZF(maddubs_epi16)(ef,d));
 #if defined(__AVX512BW__)
-        first=_mm512_and_si512(first,ZF(set1_epi16)(255));
+        ef=_mm512_and_si512(ef,ZF(set1_epi16)(255));
 #else
-        first=_mm256_and_si256(first,ZF(set1_epi16)(255));
+        ef=_mm256_and_si256(ef,ZF(set1_epi16)(255));
 #endif
-        zm_fblock even=ZF(abs_epi16)(ZF(add_epi16)(u,first));
-        zm_fblock odd=ZF(abs_epi16)(ZF(add_epi16)(v,ZF(srli_epi16)(last,8)));
+        zm_fblock even=ZF(abs_epi16)(ZF(add_epi16)(u,ef));
+        zm_fblock odd=ZF(abs_epi16)(ZF(add_epi16)(v,ZF(srli_epi16)(ab,8)));
         sum=ZF(add_epi32)(sum,ZF(madd_epi16)(ZF(add_epi16)(even,odd),ZF(set1_epi16)(1)));
     }
     /* At most 32768 groups of four responses per lane. */
@@ -55,7 +50,7 @@ static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
     uint32x4_t sum=vdupq_n_u32(0);
     uint8x8_t center=vdup_n_u8((uint8_t)m);
 #ifdef __clang__
-#pragma clang loop unroll_count(2)
+#pragma clang loop unroll_count(4)
 #endif
     for(I j=0;j<blocks;j++){
         const uint8_t *s=p+j*16;

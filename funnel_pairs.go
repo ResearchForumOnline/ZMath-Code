@@ -58,6 +58,37 @@ func (s *pairBits) get(n int) uint64 {
 	return x
 }
 
+// On validated ranks, compute the exact number of pair bits before
+// encoding. Remaining pairs need at least five bits each. Stop when
+// this lower bound cannot beat the current whole-byte frame, even if
+// every remaining pair is a perfect mirror. Ties keep the old frame.
+func pairsFit(a []byte, limit int) bool {
+	if len(a) == 0 || len(a)%2 != 0 || limit <= 0 {
+		return false
+	}
+	used := len(a) / 2 * 5
+	budget := (limit - 1) * 8
+	if used > budget {
+		return false
+	}
+	c := pairCombinations()
+	for len(a) > 0 {
+		n := min(64, len(a)/2)
+		k := 0
+		for j := 0; j < n; j++ {
+			if a[2*j]^a[2*j+1] != 31 {
+				k++
+			}
+		}
+		used += bits.Len(uint(n)) + bits.Len64(c[n][k]-1) + 5*k
+		if used > budget {
+			return false
+		}
+		a = a[2*n:]
+	}
+	return true
+}
+
 // First ranks are free. The mismatches form a k-subset with colex rank
 // sum C(position[j],j+1). Store the actual second rank at each mismatch.
 func pairEncode(a []byte) []byte {

@@ -13,6 +13,9 @@ import (
 	"strings"
 )
 
+//go:embed runtime/ring.h
+var cRing string
+
 //go:embed runtime/numeric.h
 var cRuntime string
 
@@ -107,7 +110,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		for _, g := range p.Funcs {
 			for _, op := range g.Code {
 				if op.Op == "store" || op.Op == "text" || op.Op == "print" ||
-					(op.Op == "builtin" && (op.S == "zeros" || op.S == "zhist")) {
+					(op.Op == "builtin" && (op.S == "zeros" || op.S == "zhist" || op.S == "zfold5" || op.S == "zunfold5")) {
 					return nil, fmt.Errorf("line %d: byte functions require read-only input and a scalar result", op.Line)
 				}
 			}
@@ -157,6 +160,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		put("#define ZM_SIGNAL %d", mask)
 	}
 	put("%s", cRuntime)
+	if !bytesMode {
+		put("%s", cRing)
+	}
 	if bytesMode && usesPairDecode(p) && os.Getenv("ZMATH_SCALAR") != "1" {
 		put("%s", pairShuffleTable())
 	}
@@ -346,6 +352,8 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			case "builtin":
 				joined := strings.Join(args, ",")
 				switch i.S {
+				case "zfold5", "zunfold5":
+					emit(fmt.Sprintf("zm_ring_words(%s,%d)", joined, truth(i.S == "zunfold5")))
 				case "zeros":
 					emit("vec(" + joined + ")")
 				case "len":

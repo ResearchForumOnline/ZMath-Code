@@ -3,7 +3,36 @@
 // Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
 package main
 
-import "math/bits"
+import (
+	"encoding/binary"
+	"math/bits"
+)
+
+// Fast tiles always use groups of eight ranks in a stream. Pack a
+// whole group at the current bit offset. Eight w-bit ranks advance
+// exactly w bytes even when the preceding header ended mid-byte.
+func (s *pairBits) putGroup(v uint64, w int) {
+	pos := s.pos >> 3
+	if pos+8 > cap(s.data) {
+		s.put(v, 8*w)
+		return
+	}
+	p := s.data[:cap(s.data)][pos : pos+8]
+	offset := s.pos & 7
+	prior := uint64(p[0]) & ((1 << offset) - 1)
+	binary.LittleEndian.PutUint64(p, prior|v<<offset)
+	s.pos += 8 * w
+	s.data = s.data[:(s.pos+7)>>3]
+}
+func (s *pairBits) getGroup(w int) uint64 {
+	pos := s.pos >> 3
+	if s.bad || pos+8 > len(s.data) {
+		return s.get(8 * w)
+	}
+	v := binary.LittleEndian.Uint64(s.data[pos:]) >> (s.pos & 7)
+	s.pos += 8 * w
+	return v
+}
 
 // Fast moving funnel. A tile is at most 32 successive ranks. Store
 // its bit width, then the ranks or folded distances in that width.
@@ -25,14 +54,26 @@ func (f *flowState) widthBlock(a, encoded []byte, read bool) ([]byte, error) {
 				return nil, errFunnel
 			}
 			var used byte
-			for j := range tile {
-				v := byte(s.get(w))
-				used |= v
-				if fold {
-					v = (f.prev + byte(unfoldDistance(v))) & 31
+			mask := byte((1 << w) - 1)
+			for j := 0; j < len(tile); {
+				m := min(8, len(tile)-j)
+				var block uint64
+				if m == 8 {
+					block = s.getGroup(w)
+				} else {
+					block = s.get(m * w)
 				}
-				f.prev = v
-				tile[j] = v
+				for k := 0; k < m; k++ {
+					v := byte(block) & mask
+					block >>= w
+					used |= v
+					if fold {
+						v = (f.prev + byte(unfoldDistance(v))) & 31
+					}
+					f.prev = v
+					tile[j+k] = v
+				}
+				j += m
 			}
 			if s.bad || bits.Len8(used) != w {
 				return nil, errFunnel
@@ -52,7 +93,16 @@ func (f *flowState) widthBlock(a, encoded []byte, read bool) ([]byte, error) {
 			w := bits.Len8(used)
 			s.put(uint64(w), 3)
 			if w > 0 {
-				for _, x := range z[:len(tile)] {
+				j := 0
+				for ; j+8 <= len(tile); j += 8 {
+					p := z[j : j+8]
+					x := uint64(p[0]) | uint64(p[1])<<w
+					y := uint64(p[2]) | uint64(p[3])<<w
+					t := uint64(p[4]) | uint64(p[5])<<w
+					u := uint64(p[6]) | uint64(p[7])<<w
+					s.putGroup(x|y<<(2*w)|(t|u<<(2*w))<<(4*w), w)
+				}
+				for _, x := range z[j:len(tile)] {
 					s.put(uint64(x), w)
 				}
 			}

@@ -74,9 +74,9 @@ func flowExpand(b []byte) []byte {
 	a := make([]byte, len(b)/5*8)
 	for j := 0; j < len(a); j += 8 {
 		v := uint64(binary.BigEndian.Uint32(b))<<8 | uint64(b[4])
-		for i := 0; i < 8; i++ {
-			a[j+i] = byte(v>>(35-5*i)) & 31
-		}
+		group := a[j : j+8]
+		group[0], group[1], group[2], group[3] = byte(v>>35), byte(v>>30)&31, byte(v>>25)&31, byte(v>>20)&31
+		group[4], group[5], group[6], group[7] = byte(v>>15)&31, byte(v>>10)&31, byte(v>>5)&31, byte(v)&31
 		b = b[5:]
 	}
 	return a
@@ -84,10 +84,10 @@ func flowExpand(b []byte) []byte {
 func flowProject(a []byte) []byte {
 	b := make([]byte, len(a)/8*5)
 	for j := 0; j < len(b); j += 5 {
-		var v uint64
-		for _, r := range a[:8] {
-			v = v<<5 | uint64(r)
-		}
+		_ = a[7]
+		upper := uint64(a[0])<<15 | uint64(a[1])<<10 | uint64(a[2])<<5 | uint64(a[3])
+		lower := uint64(a[4])<<15 | uint64(a[5])<<10 | uint64(a[6])<<5 | uint64(a[7])
+		v := upper<<20 | lower
 		binary.BigEndian.PutUint32(b[j:], uint32(v>>8))
 		b[j+4] = byte(v)
 		a = a[8:]
@@ -172,8 +172,8 @@ func encodeFlow(in io.Reader, out io.Writer, flags byte) error {
 				payload = coded
 				mode = 1
 			}
-			if flags&flowInput != 0 {
-				if pairs := pairEncode(a); len(pairs) < len(payload) {
+			if flags&flowInput != 0 && pairsFit(a, len(payload)) {
+				if pairs := pairEncode(a); pairs != nil && len(pairs) < len(payload) {
 					payload = pairs
 					mode = 2
 				}

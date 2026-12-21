@@ -169,7 +169,7 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #elif defined(ZM_BYTES) && defined(__AVX2__)
     const __m256i pos=_mm256_setr_epi8(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
                                       16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31);
-    __m256i lanes[2]={0};
+    __m256i lanes[4]={0};
     if(n>=128){
         I lead=(I)((0-(uintptr_t)(left))&31);
         if(lead){
@@ -180,22 +180,15 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
     }
-    /* Six vectors per pass, two independent sums. Keep all reads
-     * inside the proven input and leave the bounded tail below. */
-#ifdef __clang__
-#pragma clang loop unroll(disable)
-#endif
-    for(;i+192<=n;i+=192){
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-        for(int j=0;j<6;j++){
+    for(;i+128<=n;i+=128){
+        for(int j=0;j<4;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
-            lanes[j%2]=_mm256_add_epi64(lanes[j%2],_mm256_sad_epu8(x,y));
+            lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
         }
     }
-    __m256i s=_mm256_add_epi64(lanes[0],lanes[1]);
+    __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
+                               _mm256_add_epi64(lanes[2],lanes[3]));
     ZM_CLEANUP
     for(;i+32<=n;i+=32) {
         __m256i x=_mm256_loadu_si256((const __m256i*)(left+i));

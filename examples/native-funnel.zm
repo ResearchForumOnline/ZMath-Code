@@ -1,0 +1,20 @@
+# A packet can start at any rank and end between groups of four.
+# Carry the last decoded rank into the next call.
+fn main():
+    let words = zeros(8193)
+    for i in range(len(words)):
+        words[i] = v14((i*i+7*i+31)&31)
+    let carry = zfold5(words, 0, 2027, 11)
+    let last = zfold5(words, 2027, len(words)-2027, carry)
+    let prev = 11
+    for i in range(len(words)):
+        let x = (i*i+7*i+31)&31
+        let d = ((x-prev+16)&31)-16
+        assert(words[i]==v14((d<<1)^(d>>63)))
+        prev = x
+    assert(prev==last)
+    let middle = zunfold5(words, 0, 503, 11)
+    assert(zunfold5(words, 503, len(words)-503, middle)==last)
+    for i in range(len(words)):
+        assert(unv14(words[i])==((i*i+7*i+31)&31))
+    print("Restored words",len(words),"last rank",last)

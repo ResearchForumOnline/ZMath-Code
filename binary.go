@@ -98,6 +98,46 @@ func (r *byteReader) str(max int) string {
 	*r = (*r)[l:]
 	return s
 }
+
+// Intern canonical type tokens without a string allocation per register.
+// Unrecognized encodings go through the full string and verifier checks.
+func (r *byteReader) regType() string {
+	p := *r
+	if len(p) >= 4 && p[0] == 6 {
+		switch string(p[1:4]) {
+		case "i64":
+			*r = p[4:]
+			return "i64"
+		case "f64":
+			*r = p[4:]
+			return "f64"
+		case "vec":
+			*r = p[4:]
+			return "vec"
+		}
+	}
+	if len(p) >= 3 && p[0] == 4 && p[1] == 'z' && p[2] == '5' {
+		*r = p[3:]
+		return "z5"
+	}
+	return r.str(4)
+}
+
+// Non-negative register IDs below 64 fit in one byte. The
+// grouped path requires three canonical unsigned zigzags in range.
+// Signed sentinels and uncommon encodings keep the checked reader.
+func (r *byteReader) operands(i *instruction) {
+	p := *r
+	if len(p) >= 3 && (p[0]|p[1]|p[2])&0x81 == 0 {
+		i.D, i.A, i.B = int(p[0]>>1), int(p[1]>>1), int(p[2]>>1)
+		*r = p[3:]
+		return
+	}
+	i.D = r.number(-1, maxInstructions)
+	i.A = r.number(-1, maxRegs)
+	i.B = r.number(0, maxRegs)
+}
+
 func decodeIR(raw []byte) (p *program, err error) {
 	defer catch(&err)
 	if len(raw) > maxRaw {
@@ -113,7 +153,7 @@ func decodeIR(raw []byte) (p *program, err error) {
 		f.Params = r.number(0, maxArity)
 		f.Types = make([]string, r.number(f.Params, maxRegs))
 		for b := range f.Types {
-			f.Types[b] = r.str(4)
+			f.Types[b] = r.regType()
 		}
 		n := r.number(1, remaining)
 		remaining -= n
@@ -139,12 +179,18 @@ func decodeIR(raw []byte) (p *program, err error) {
 			if i.Op == "" {
 				fail(0, "invalid V14 opcode")
 			}
-			i.D = r.number(-1, maxInstructions)
-			i.A = r.number(-1, maxRegs)
-			i.B = r.number(0, maxRegs)
+			r.operands(i)
 			i.Imm = r.integer()
-			i.S = r.str(8192)
+			if len(r) > 0 && r[0] == 0 {
+				r = r[1:]
+			} else {
+				i.S = r.str(8192)
+			}
 			i.Line = r.number(1, maxSource+1)
+			if len(r) > 0 && r[0] == 0 {
+				r = r[1:]
+				continue
+			}
 			na := r.number(0, maxArity)
 			if na != 0 {
 				i.Args = make([]int, na)

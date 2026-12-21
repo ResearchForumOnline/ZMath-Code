@@ -29,7 +29,8 @@ func verify(p *program) {
 		}
 	}
 	for _, f := range p.Funcs {
-		for pc, i := range f.Code {
+		for pc := range f.Code {
+			i := &f.Code[pc]
 			bad := func() { fail(i.Line, "malformed bytecode in %s at %d", f.Name, pc) }
 			typ := func(r int) string {
 				if r < 0 || r >= len(f.Types) {

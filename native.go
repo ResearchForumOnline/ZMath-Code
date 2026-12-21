@@ -242,6 +242,8 @@ func nativeSource(p *program) ([]byte, error) {
 						continue
 					}
 					switch i.S {
+					case "zfold5", "zunfold5":
+						put(fmt.Sprintf("m.ringWords(%s,%t)", args[1:], i.S == "zunfold5"))
 					case "zeros":
 						put("m.alloc(" + r(i.Args[0]) + ")")
 					case "len":

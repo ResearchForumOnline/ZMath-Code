@@ -518,6 +518,7 @@ func (m *machine) expect(mask int) int64 {
 // Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
 // The first character describes the result.
 var intrinsic = map[string]string{
+	"zfold5": "iviii", "zunfold5": "iviii",
 	"dot8": "iviii", "sad8": "iviii", "bits8": "ivii", "parity64": "ii",
 	"decimal_pair": "iii",
 	"u64le":        "ivi",
@@ -535,6 +536,57 @@ var intrinsic = map[string]string{
 	"sqrt": "ff", "sin": "ff", "cos": "ff", "exp": "ff", "tanh": "ff", "floor": "ff", "round": "ff",
 	"f64": "fi", "i64": "if", "assert": "-i", "min": "iii", "max": "iii",
 	"fabs": "ff", "tan": "ff", "log": "ff", "log2": "ff", "ceil": "ff", "pow": "fff", "hypot": "fff", "atan2": "fff", "pymod": "iii",
+}
+
+// ringWords transforms V14 words in place. The seed and returned carry
+// are decoded ranks. Check the whole range before changing an alias.
+func (m *machine) ringWords(id, first, n, seed int64, inverse bool) int64 {
+	all := m.vector(id)
+	if first < 0 || n < 0 || first > int64(len(all))-n || uint64(seed) > 31 {
+		m.stop("invalid V14 span or seed")
+	}
+	m.charge(2 * n)
+	v := all[first : first+n]
+	for _, word := range v {
+		if decodeWord(word) < 0 {
+			m.stop("invalid V14 word")
+		}
+	}
+	const ones uint64 = 0x0001000100010001
+	const mask = 31 * ones
+	prev := uint64(seed)
+	for len(v) >= 4 {
+		a := uint64(decodeWord(v[0])) | uint64(decodeWord(v[1]))<<16 |
+			uint64(decodeWord(v[2]))<<32 | uint64(decodeWord(v[3]))<<48
+		var z uint64
+		if inverse {
+			// Inclusive prefix in two shifts. Largest lane: 4*31+31.
+			d := (a >> 1 & (15 * ones)) ^ ((a & ones) * 31)
+			d += d << 16
+			d += d << 32
+			z = (d + prev*ones) & mask
+			prev = z >> 48
+		} else {
+			// Guard against borrowing between lanes before reducing mod 32.
+			d := (a + 32*ones - ((a << 16) | prev)) & mask
+			z = ((d << 1) & mask) ^ (((d >> 4) & ones) * 31)
+			prev = a >> 48
+		}
+		v[0], v[1], v[2], v[3] = codewords[z&31], codewords[(z>>16)&31], codewords[(z>>32)&31], codewords[z>>48]
+		v = v[4:]
+	}
+	for i, w := range v {
+		a := uint64(decodeWord(w))
+		if inverse {
+			prev = (prev + ((a >> 1) ^ -(a & 1))) & 31
+			v[i] = codewords[prev]
+		} else {
+			d := signed5(int64((a - prev) & 31))
+			v[i] = codewords[(d<<1)^(d>>63)]
+			prev = a
+		}
+	}
+	return int64(prev)
 }
 
 func (m *machine) callBuiltin(name string, a ...int64) int64 {
@@ -592,6 +644,8 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 	case "clear":
 		m.sync()
 		m.lanes = [4]int64{}
+	case "zfold5", "zunfold5":
+		return m.ringWords(a[0], a[1], a[2], a[3], name == "zunfold5")
 	case "zeros":
 		return m.alloc(a[0])
 	case "zdist":
