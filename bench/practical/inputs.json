@@ -1,0 +1,26 @@
+{
+  "pages.bin": {
+    "size": 682955,
+    "sha256": "2ed907561b68d8dfb73de502ed77168bd3148b0ca467b7fce71b55982de32d92"
+  },
+  "clock.csv": {
+    "size": 571060,
+    "sha256": "e114752a385c048a20fd0f4849505b54256b14fbfc8695b061153dee19f27664"
+  },
+  "blue.bin": {
+    "size": 756000,
+    "sha256": "277f0cde4b3892ba9c3a8b54df190dce2ce022e116f5498872085070cfd5b3eb"
+  },
+  "watts.bin": {
+    "size": 4150518,
+    "sha256": "0c1f39f7258afced92e785de557534baf7a5ee8b62f247e26d55fd60d754ffa7"
+  },
+  "v1.bin": {
+    "size": 9031680,
+    "sha256": "9733cf15be5eb97b693af38ef261674d0dec47f6e7b3a1fc13ee8857829e28a6"
+  },
+  "v2.bin": {
+    "size": 9034240,
+    "sha256": "09b06d5439d29112de0fc42fcb20f93a024e91050fb630faed6e21e35fa9f16c"
+  }
+}

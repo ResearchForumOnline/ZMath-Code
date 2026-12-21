@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.2'
+version='0.1.3'
 artifacts=[]
 for system in ['windows','linux','darwin']:
     for arch in ['amd64','arm64']:
@@ -19,7 +19,7 @@ for system in ['windows','linux','darwin']:
         for name in ['NOTICE','LICENSE','LICENSE-GO','LICENSE-SYS','LICENSE-TERM','README.md','PRIVACY.md','AGENTS.md']:
             files.append(base/name)
         for folder in ['examples','bindings','docs','data']:
-            files.extend(sorted(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts')))
+            files.extend(sorted(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts','.c')))
         items=[(p,str(Path(label)/(p.name if p==exe else p.relative_to(base))).replace('\\','/')) for p in files]
         if system=='windows':
             result=out/(label+'.zip')

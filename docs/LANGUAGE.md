@@ -1,5 +1,7 @@
 # ZMath Code 0.1 language reference
 
+See [native byte buffers](BYTE-KERNELS.md) for read-only byte inputs, comparison masks, little-endian reads, decimal pairs and the C17 host interface.
+
 Since 0.1.1, `print!("A", 42, "B")` emits exactly `A42B`. It joins arguments without spaces and adds no newline. Ordinary `print` keeps spaces and a trailing newline. This lets a static page combine trusted markup with numeric output or split a long document into chunks of up to 8,192 UTF-8 bytes each. It performs no HTML escaping. The usual output limit and instruction budget apply. A literal containing a path remains text. Nothing is read from disk by the program.
 
 A file contains one or more functions. Use a main function for a runnable program, or use zmath call to select another entry point. UTF-8 source supports spaces for indentation, braces, decimal, hexadecimal and binary integers, floating point literals and # comments. Keep variable names to ASCII letters, digits and underscores and begin with a letter or underscore. The compiler checks calls, type consistency, scope and return paths.

@@ -26,11 +26,11 @@ Want to see the checks? Run [the safety tests](safety_test.go) with `go test -ru
 
 **[Read the expanded 27-page working paper](https://doi.org/10.5281/zenodo.25470268)** · [Source and replay package](https://github.com/ResearchForumOnline/research/tree/main/papers/zmath-code-files/) · [Interactive results](https://talktoai.org/research/zmath-code/files/) · [Academia.edu](https://www.academia.edu/184475357/ZMath_Code_From_six_symbols_to_five_file_processing_tasks)
 
-The [experimental file-processing compiler](https://github.com/ResearchForumOnline/ZMath-Code/tree/449e69c28753c67c72adf35aa224b20336b35fbc/bench/practical) recorded lower medians in 45/45 batch and 45/45 single-launch comparisons across five tasks and three operating systems. Three single-launch intervals included a tie. The study compares specific implementations against C, C++ and Rust. This branch of the study postdates the released 0.1.2 binaries. [See all seven rounds](https://github.com/ResearchForumOnline/ZMath-Code/tree/449e69c28753c67c72adf35aa224b20336b35fbc/bench/practical/FOLLOWUP.md) or [read the original V14 study](https://doi.org/10.5281/zenodo.25468550).
+The [experimental file-processing compiler](https://github.com/ResearchForumOnline/ZMath-Code/tree/449e69c28753c67c72adf35aa224b20336b35fbc/bench/practical) recorded lower medians in 45/45 batch and 45/45 single-launch comparisons across five tasks and three operating systems. Three single-launch intervals included a tie. The study compares specific implementations against C, C++ and Rust. Version 0.1.3 includes the byte-processing compiler changes measured in round 07. The archived timings belong to that research build. [See all seven rounds](https://github.com/ResearchForumOnline/ZMath-Code/tree/449e69c28753c67c72adf35aa224b20336b35fbc/bench/practical/FOLLOWUP.md) or [read the original V14 study](https://doi.org/10.5281/zenodo.25468550).
 
 ZMath programs use [`.zm` source files](examples). Go implements the compiler and virtual machine in this repository. The native optimizing backend emits C17.
 
-[Try ZMath Code on TalkToAI](https://talktoai.org/zmath-code/). The 0.1.1 compiler generated all 131 pages. The interactive example runs in your browser on demand. Change the input to 31, run it, then try 32 to see the range check. [Inspect the separate replay of 8,020 inputs](bench/replay.py).
+[Try ZMath Code on TalkToAI](https://talktoai.org/zmath-code/). The expanded research site was built from 133 ZMath page programs with the 0.1.2 compiler. The interactive example runs in your browser on demand. Change the input to 31, run it, then try 32 to see the range check. [Inspect the separate replay of 8,020 inputs](bench/replay.py).
 
 ## Start in the browser
 
@@ -43,13 +43,13 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.2/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.3/install.ps1')))
 ~~~
 
 **macOS or Linux**
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.2/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.3/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**
@@ -97,6 +97,10 @@ zmath emit-c bench/task.zm -o kernel.c
 
 The benchmark file lives in the source checkout. Its first test should return 874999317000. See the [compile tests](tests/check.py) and the [optimized-backend tests](tests/fast.py). A VM regression test changes just an encoded instruction and checks that the result changes from 8 to 15, then rejects a damaged word.
 
+## Read bytes in a native program
+
+Use `zmath emit-bytes docs/byte-kernel/lines.zm -o lines.c` to turn a ZMath function into a C17 function that counts line feeds. The [complete example](docs/BYTE-KERNELS.md) includes a small C program that passes in the bytes. A host owns the data and controls file access. Rebuild existing native code to use the new compiler optimizations.
+
 ## Why use this alongside Python?
 
 - Use a first-class signal type and compact, validated operations for V14 data. Export ordinary bytes with zmath encode and recover them with zmath decode.
@@ -104,7 +108,7 @@ The benchmark file lives in the source checkout. Its first test should return 87
 - Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
 - Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **29.9% to 74.5% less median time per batched request** in the 0.1.2 run than the fastest of the tested C, C++ and Rust programs. The [first 0.1.2 run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50710426883) recorded lower medians in 45 of 45 batch and 45 of 45 single-launch comparisons. Two launch medians on the Mac had favored a reference in 0.1.1. [Compare the two releases on one Mac](bench/results/hosted/versions/results.csv). All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
 
-Version 0.1.2 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
+Version 0.1.3 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
 
 ## Security, licensing and credit
 

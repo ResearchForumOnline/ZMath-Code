@@ -1,0 +1,122 @@
+# Ordinary read-only byte tasks. Each result is an integer.
+fn links(a: vec) -> i64:
+    let total = 0
+    let end = len(a)-5
+    # Check two discriminating positions in parallel. Leave enough
+    # bytes for every eight-byte load, even at the last set bit.
+    let stop = max(0,(len(a)-7)/64*64)
+    for base in range(0,stop,64):
+        let hits = eqmask(a,base,104,64) & eqmask(a,base+4,61,64)
+        while hits:
+            let word = u64le(a,base+ctz(hits))
+            # Low 48 bits encode the six literal bytes of href="
+            total += (word & 281474976710655)==37647106273896
+            hits = hits & (hits-1)
+    for i in range(stop,end):
+        if a[i]==104 and a[i+1]==114 and a[i+2]==101 and a[i+3]==102 and a[i+4]==61 and a[i+5]==34:
+            total += 1
+    return total
+
+# First two unsigned integers on a validated record. Use pairs
+# of digits up front and a general loop for wider fields.
+fn wide_product(a: vec, i: i64) -> i64:
+    let firstpair = u16le(a,i)
+    let x = (firstpair & 255)-48
+    i += 2
+    if (firstpair>>8)!=44:
+        x = x*10+(firstpair>>8)-48
+        while a[i]!=44:
+            x = x*10+a[i]-48
+            i += 1
+        i += 1
+    let otherpair = u16le(a,i)
+    let y = (otherpair & 255)-48
+    if (otherpair>>8)!=44:
+        y = y*10+(otherpair>>8)-48
+        i += 2
+        while a[i]!=44:
+            y = y*10+a[i]-48
+            i += 1
+    return x*y
+
+fn product(a: vec, i: i64) -> i64:
+    let fields = decimal_pair(u64le(a,i),44)
+    if fields<0:
+        return wide_product(a,i)
+    return (fields & 65535)*(fields>>16)
+
+fn cells(a: vec) -> i64:
+    let last = len(a)-1
+    while last>=0 and a[last]!=10:
+        last -= 1
+    let total = 0
+    let stop = max(0,last-7)
+    for i in range(stop):
+        if a[i]==10:
+            total += product(a,i+1)
+    for j in range(stop,last):
+        if a[j]==10:
+            total += wide_product(a,j+1)
+    return total
+
+fn energy(a: vec) -> i64:
+    let w = 1200
+    let total = 0
+    for y in range(1,len(a)/w-1):
+        let j = w*y
+        for i in range(j+1,j+w-1):
+            let tl = a[i-w-1]
+            let tr = a[i-w+1]
+            let bl = a[i+w-1]
+            let br = a[i+w+1]
+            let gx = tr+br-tl-bl+2*(a[i+1]-a[i-1])
+            let gy = bl+br-tl-tr+2*(a[i+w]-a[i-w])
+            total += max(gx,-gx)+max(gy,-gy)
+    return total
+
+fn patch_cost(a: vec) -> i64:
+    let h = len(a)/2
+    let stop = h/64*64
+    let total = 0
+    let prev = 0
+    for i in range(0,stop,64):
+        let changed = diffmask(a,i,h+i,64)
+        let starts = changed & ~((changed<<1) | prev)
+        total += popcount(changed)+8*popcount(starts)
+        prev = (changed>>63) & 1
+    for j in range(stop,h):
+        let bit = a[j]!=a[h+j]
+        total += bit+8*(bit & (1-prev))
+        prev = bit
+    return total
+
+fn watts(a: vec, i: i64) -> i64:
+    let x = u16le(a,i)
+    return x-1065535*(x==65535)
+
+fn peak(a: vec) -> i64:
+    let n = len(a)/2
+    if n<15:
+        return -1
+    let total = 0
+    for i in range(0,30,2):
+        total += watts(a,i)
+    let best = max(total,-1)
+    for j in range(30,2*n,2):
+        let x = u16le(a,j)
+        let y = u16le(a,j-30)
+        let missing = (x==65535)-(y==65535)
+        total += x-y-missing*1065535
+        best = max(best,total)
+    return best
+
+fn main(a: vec, task: i64) -> i64:
+    if task==1:
+        return links(a)
+    if task==2:
+        return cells(a)
+    if task==3:
+        return energy(a)
+    if task==4:
+        return patch_cost(a)
+    return peak(a)

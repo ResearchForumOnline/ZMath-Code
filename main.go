@@ -15,7 +15,7 @@ import (
 	"strings"
 )
 
-const version = "0.1.2"
+const version = "0.1.3"
 const help = "ZMath Code " + version + `
 Start a project
   zmath studio                         Open the beginner workspace on this computer
@@ -32,6 +32,7 @@ Use the language
   zmath native FILE [-o OUT]           Make a standalone executable with Go 1.24+
   zmath fast FILE [-o OUT]             Compile an integer kernel via C17 and -O3
   zmath emit-c FILE [-o OUT.c]         Export standalone C17 for numeric kernels
+  zmath emit-bytes FILE [-o OUT.c]     Export a read-only C17 byte-buffer function
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset
   zmath web FILE [-o OUT]              Export a standalone, local HTML page
   zmath word 0..31                     Display a word and its ZBA mirror
@@ -307,6 +308,23 @@ func compileFile(cmd string, a []string) error {
 		return e
 	}
 	stem := strings.TrimSuffix(path, filepath.Ext(path))
+	if cmd == "emit-bytes" {
+		if out == "" {
+			out = stem + ".c"
+		}
+		if !strings.HasSuffix(out, ".c") {
+			return fmt.Errorf("use a new .c output")
+		}
+		src, err := cSource(p, true)
+		if err != nil {
+			return err
+		}
+		if err := writeNew(out, src, 0644); err != nil {
+			return err
+		}
+		fmt.Println("Built", out)
+		return nil
+	}
 	if cmd == "fast" || cmd == "emit-c" {
 		if out == "" {
 			out = stem + ".fast"
@@ -489,7 +507,7 @@ func cli(a []string) error {
 			a = a[1:]
 		}
 		return printResult(invoke(p, entry, a, DefaultBudget))
-	case "build", "native", "web", "import", "fast", "emit-c":
+	case "build", "native", "web", "import", "fast", "emit-c", "emit-bytes":
 		return compileFile(cmd, a)
 	}
 	return fmt.Errorf("unknown command %q. Try zmath help", cmd)

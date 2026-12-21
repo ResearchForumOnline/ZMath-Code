@@ -1,0 +1,5 @@
+fn main(a: vec, target: i64) -> i64:
+    let total = 0
+    for i in range(0,len(a),64):
+        total += popcount(eqmask(a,i,target,min(64,len(a)-i)))
+    return total

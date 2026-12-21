@@ -9,7 +9,9 @@
 #include <errno.h>
 typedef int64_t I;
 typedef uint64_t U;
-#ifdef ZM_SIGNAL
+#ifdef ZM_BYTES
+typedef const uint8_t Cell;
+#elif defined(ZM_SIGNAL)
 typedef uint8_t Cell;
 #elif defined(ZM_COMPACT)
 typedef uint16_t Cell;

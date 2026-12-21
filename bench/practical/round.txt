@@ -1,0 +1,2 @@
+07  Follow-up to 06. Combine four NEON masks, enable 64-byte AVX-512BW comparisons where available, shrink index scratch and consolidate metering.
+Use the first complete correct run. Report earlier rounds separately. Keep all timings and do not combine host results across versions.

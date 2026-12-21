@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"math/bits"
 	"os"
 	"strconv"
 	"strings"
@@ -270,10 +271,14 @@ func (m *machine) expect(mask int) int64 {
 // Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
 // The first character describes the result.
 var intrinsic = map[string]string{
-	"pair": "wii",
-	"v14":  "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
+	"decimal_pair": "iii",
+	"u64le":        "ivi",
+	"u16le":        "ivi",
+	"pair":         "wii",
+	"v14":          "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
 	"pack5": "ii", "signed5": "ii", "mac": "-iii", "lane": "ii", "sync": "i", "macs": "i", "clear": "-",
 	"zeros": "vi", "len": "iv", "dot": "ivv",
+	"eqmask": "iviii", "diffmask": "iviii", "popcount": "ii", "ctz": "ii",
 	"zdist":    "iv",
 	"zmirrors": "iv", "zcenter": "wv", "zinvalid": "iv", "zdot": "ivv", "zhist": "vv",
 	"z5": "wi", "from14": "wi", "raw14": "iw", "value5": "iw", "first": "iw", "second": "iw",
@@ -358,6 +363,75 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 		return total
 	case "len":
 		return int64(len(m.vector(a[0])))
+	case "popcount":
+		return int64(bits.OnesCount64(uint64(a[0])))
+	case "u16le":
+		v, off := m.vector(a[0]), a[1]
+		if off < 0 || off >= int64(len(v))-1 {
+			m.stop("invalid byte pair")
+		}
+		if (uint64(v[off]) | uint64(v[off+1])) > 255 {
+			m.stop("byte out of range")
+		}
+		return v[off] + 256*v[off+1]
+	case "u64le":
+		v, off := m.vector(a[0]), a[1]
+		if off < 0 || off > int64(len(v))-8 {
+			m.stop("invalid byte span")
+		}
+		var word uint64
+		for j, value := range v[off : off+8] {
+			if uint64(value) > 255 {
+				m.stop("byte out of range")
+			}
+			word |= uint64(value) << (8 * j)
+		}
+		return int64(word)
+	case "decimal_pair":
+		w, sep := uint64(a[0]), a[1]
+		if uint64(sep) > 255 || (sep >= 48 && sep <= 57) {
+			return -1
+		}
+		var packed int64
+		for k := 0; k < 2; k++ {
+			var field int64
+			for count := 0; ; count++ {
+				b := int64(w & 255)
+				w >>= 8
+				if b == sep && count > 0 {
+					break
+				}
+				if count >= 3 || b < 48 || b > 57 {
+					return -1
+				}
+				field = 10*field + b - 48
+			}
+			packed |= field << (16 * k)
+		}
+		return packed
+	case "ctz":
+		return int64(bits.TrailingZeros64(uint64(a[0])))
+	case "eqmask", "diffmask":
+		v := m.vector(a[0])
+		off, b, n := a[1], a[2], a[3]
+		if n < 0 || n > 64 || off < 0 || off > int64(len(v))-n ||
+			(name == "diffmask" && (b < 0 || b > int64(len(v))-n)) {
+			m.stop("invalid comparison span")
+		}
+		m.charge(n)
+		var mask uint64
+		for j := int64(0); j < n; j++ {
+			equal := false
+			if name == "eqmask" {
+				equal = v[off+j] == b
+			} else {
+				equal = v[off+j] != v[b+j]
+			}
+			if equal {
+				mask |= 1 << j
+			}
+		}
+		return int64(mask)
 	case "dot":
 		v, w := m.vector(a[0]), m.vector(a[1])
 		if len(v) != len(w) {

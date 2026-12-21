@@ -17,6 +17,9 @@ var cRuntime string
 //go:embed runtime/signals.h
 var cSignals string
 
+//go:embed runtime/blocks.h
+var cBlocks string
+
 func cQuote(s string) string {
 	var out strings.Builder
 	out.WriteByte('"')
@@ -80,15 +83,29 @@ func compactCells(p *program) bool {
 	}
 	return true
 }
-func cSource(p *program) ([]byte, error) {
+func cSource(p *program, bytesMode bool) ([]byte, error) {
 	entry := p.find("main")
 	if entry < 0 {
 		return nil, fmt.Errorf("missing main")
 	}
 	f := p.Funcs[entry]
-	for _, t := range f.Types[:f.Params] {
-		if t == "vec" {
-			return nil, fmt.Errorf("main must take scalar inputs")
+	if bytesMode {
+		if f.Params != 2 || f.Types[0] != "vec" || f.Types[1] != "i64" || f.Result != "i64" {
+			return nil, fmt.Errorf("use fn main(data: vec, arg: i64) -> i64")
+		}
+		for _, g := range p.Funcs {
+			for _, op := range g.Code {
+				if op.Op == "store" || op.Op == "text" || op.Op == "print" ||
+					(op.Op == "builtin" && (op.S == "zeros" || op.S == "zhist")) {
+					return nil, fmt.Errorf("line %d: byte functions require read-only input and a scalar result", op.Line)
+				}
+			}
+		}
+	} else {
+		for _, t := range f.Types[:f.Params] {
+			if t == "vec" {
+				return nil, fmt.Errorf("main must take scalar inputs")
+			}
 		}
 	}
 	if f.Result == "vec" {
@@ -110,17 +127,24 @@ func cSource(p *program) ([]byte, error) {
 		put("%s,", cQuote(fmt.Sprintf("%05b [%s, %s] %014b", i, phaseNames[q[0]], phaseNames[q[1]], codewords[i])))
 	}
 	put("};")
-	if compactCells(p) {
+	if bytesMode {
+		put("#define ZM_BYTES 1")
+	}
+	if bytesMode || compactCells(p) {
 		put("#define ZM_COMPACT 1")
 	}
 	mask, tags := signalCells(p)
-	if os.Getenv("ZMATH_FULL_WORDS") == "1" || !compactCells(p) {
+	if bytesMode || os.Getenv("ZMATH_FULL_WORDS") == "1" || !compactCells(p) {
 		tags = nil
 	}
 	if tags != nil {
 		put("#define ZM_SIGNAL %d", mask)
 	}
 	put("%s", cRuntime)
+	if bytesMode && usesPairDecode(p) && os.Getenv("ZMATH_SCALAR") != "1" {
+		put("%s", pairShuffleTable())
+	}
+	put("%s", cBlocks)
 	put("%s", cSignals)
 	ty := func(t string) string {
 		if t == "vec" {
@@ -150,11 +174,17 @@ func cSource(p *program) ([]byte, error) {
 		if len(params) == 0 {
 			params = []string{"void"}
 		}
-		put("static %s f%d(%s){", ty(g.Result), n, strings.Join(params, ","))
+		qualifier := ""
+		if bytesMode && inlineByteHelper(g.Code) && os.Getenv("ZMATH_SCALAR") != "1" {
+			qualifier = "ZM_SHORT "
+		}
+		put("static %s%s f%d(%s){", qualifier, ty(g.Result), n, strings.Join(params, ","))
 		for j := g.Params; j < len(g.Types); j++ {
 			put("%s r%d={0};", ty(g.Types[j]), j)
 		}
-		put("charge(1);")
+		if qualifier == "" {
+			put("charge(1);")
+		}
 		start := map[int]bool{0: true}
 		for j, x := range g.Code {
 			switch x.Op {
@@ -175,7 +205,13 @@ func cSource(p *program) ([]byte, error) {
 				for end < len(g.Code) && !start[end] {
 					end++
 				}
-				put("L%d: charge(%d);", pc, end-pc)
+				cost := end - pc
+				// Short helpers have no back edge. Their entry cost can
+				// be accounted for together with their first block.
+				if pc == 0 && qualifier != "" {
+					cost++
+				}
+				put("L%d: charge(%d);", pc, cost)
 			}
 			prefix[pc] = out.String()[prev:]
 			prev = out.Len()
@@ -263,6 +299,8 @@ func cSource(p *program) ([]byte, error) {
 					emit("vec(" + joined + ")")
 				case "len":
 					emit(joined + ".n")
+				case "popcount", "ctz", "eqmask", "diffmask", "u16le", "u64le", "decimal_pair":
+					emit("zm_" + i.S + "(" + joined + ")")
 				case "raw14":
 					emit(joined)
 				case "from14":
@@ -306,12 +344,24 @@ func cSource(p *program) ([]byte, error) {
 		out.WriteString(header)
 		for j, line := range lines {
 			if start[j] && os.Getenv("ZMATH_SCALAR") != "1" {
-				out.WriteString(unrollSeries(g.Code, j, lines))
+				if bytesMode {
+					out.WriteString(sparseSum(g.Code, j))
+					out.WriteString(byteLoop(g.Code, j, lines))
+				} else {
+					out.WriteString(unrollSeries(g.Code, j, lines))
+				}
 			}
 			out.WriteString(prefix[j])
 			out.WriteString(line)
 		}
 		put("}")
+	}
+	if bytesMode {
+		put("int64_t zmath_bytes(const uint8_t *data,size_t n,int64_t arg){")
+		put("if(n>1048576 || (n && !data))stop(\"invalid byte input\");")
+		put("budget=50000000-(I)n; for(int i=0;i<32;i++)rev[W[i]]=i+1;")
+		put("V input={data,(I)n}; return f%d(input,arg);}", entry)
+		return []byte(out.String()), nil
 	}
 	put("int main(int argc,char **argv){if(argc!=%d)stop(\"wrong argument count\");for(int i=0;i<32;i++)rev[W[i]]=i+1;", f.Params+1)
 	var args []string
@@ -326,7 +376,7 @@ func cSource(p *program) ([]byte, error) {
 	return []byte(out.String()), nil
 }
 func cBuild(p *program, out string, emit bool) error {
-	src, e := cSource(p)
+	src, e := cSource(p, false)
 	if e != nil {
 		return e
 	}
