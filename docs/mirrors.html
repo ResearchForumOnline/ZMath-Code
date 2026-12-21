@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Three mirrors • ZMath Code</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f6f7fc;--dim:#b0b6ce;--line:#293244;--a:#69f1d5;--b:#c3a5ff;--alert:#ffb389;--panel:#101724;--mono:Consolas,ui-monospace,monospace}
+body{margin:0;background:radial-gradient(ellipse at 18% 32%,#0e2533,transparent 45%),#080c14;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1150px,92%);margin:auto}
+header,footer,.row,.actions,.title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:25px 0 18px;border-bottom:1px solid var(--line)}
+header strong{font-size:20px;letter-spacing:-.04em}
+.logo{color:var(--a);font-size:24px;margin-right:10px}
+.meta,small{font:600 12px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.meta{color:var(--a)}
+h1{font-size:clamp(44px,5.4vw,72px);margin:0;line-height:1.05;letter-spacing:-.063em}
+h1 span{color:var(--a)}
+h2{font-size:21px;margin:0;letter-spacing:-.03em}
+p{margin:0;color:var(--dim)}
+.title{padding:34px 0 26px;align-items:end}
+.title p{max-width:40ch;font-size:16px;line-height:1.6}
+.grid{display:grid;grid-template-columns: 0.92fr 1.32fr;gap:18px}
+.panel{border:1px solid var(--line);border-radius:22px;min-width:0;padding:clamp(16px,2vw,28px);background:linear-gradient(135deg,#131b2bd9,#0d1420d9)}
+.orbit{background:radial-gradient(ellipse at 48% 46%,#18374a99,#0d1420a8 68%);display:flex;flex-direction:column;justify-content:space-between}
+svg{display:block;width:100%;max-height:400px;font-family:var(--mono);overflow:visible}
+.dash{animation:travel 14s linear infinite}
+@keyframes travel{to{stroke-dashoffset:-144}}
+@media(prefers-reduced-motion:reduce){.dash{animation:none}}
+.legend{font-size:14px;line-height:1.55}
+button{color:var(--ink);border:1px solid #374053;background:#192233;border-radius:10px;font:600 14px/1.2 system-ui;min-height:40px;padding:9px 14px;cursor:pointer;transition:background .15s}
+button:hover:enabled{background:#2c3951}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+button:disabled{opacity:.38;cursor:default}
+.primary,.primary:hover:enabled{background:var(--a);color:#071620;border-color:transparent}
+.pick{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.pick button{padding:0;font:600 clamp(15px,1.7vw,21px)/1 var(--mono)}
+.control{margin-top:15px}
+.control small{display:block;margin:0 0 6px;color:var(--t)}
+.pick button[aria-pressed=true]{border-color:var(--t);color:var(--t);background:color-mix(in srgb,var(--t) 11%,#141e2e)}
+.readout{margin-top:20px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;align-items:center;padding:13px 16px;background:#080e1ae3;border-radius:12px}
+.readout strong{font:600 clamp(16px,1.9vw,23px)/1.5 var(--mono);display:block}
+#bits{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin:10px 0 14px}
+#bits button{padding:0;min-height:46px;font:600 clamp(14px,1.7vw,20px)/1 var(--mono);border-radius:7px;color:#a9b4c8}
+#bits .on{color:var(--a);background:#12302f;border-color:#317c70}
+#bits .changed{border-color:var(--alert);background:#38251e;color:var(--alert)}
+#status{color:var(--a);font-weight:650;font-size:15px}
+#explain{font-size:14px;max-width:66ch;min-height:48px;margin:3px 0 12px}
+.actions{justify-content:flex-start;gap:8px}
+.actions button{font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:25px;padding:23px 6px 26px}
+.stats b{font:600 22px/1.5 var(--mono);letter-spacing:-.03em}
+.stats p{font-size:14px}
+footer{border-top:1px solid var(--line);padding:22px 0 28px;font-size:13px;color:var(--dim)}
+a{color:var(--a)}
+@media(max-width:865px){.title p{max-width:none}.grid{grid-template-columns:1fr}.orbit{display:grid;grid-template-columns:1.2fr 1fr;gap:5px 15px}.orbit .row{grid-column:1/-1}.stats{gap:15px}.stats b{font-size:18px}}
+@media(max-width:580px){.stats{grid-template-columns:1fr}.orbit{display:flex;gap:5px}.orbit svg{max-height:265px}.title{padding:24px 0 18px}.title p{font-size:14px}.readout{padding:11px;gap:6px}.readout small{font-size:10px}.control{margin-top:12px}.pick{gap:4px}#bits{gap:2px}#bits button{min-height:42px;font-size:15px}.actions button{padding:8px;font-size:12px}.row h2{font-size:18px}.row button{padding:8px 10px}.legend{font-size:13px}}
+</style></head>
+<body><main>
+<header><strong><span class="logo" aria-hidden="true">⟐</span>ZMath Code</strong><span class="meta">Zero Boundary Algebra · V14</span></header>
+<div class="title"><h1>Six symbols.<br><span>Three mirrors.</span></h1>
+<p>Choose a pair and trace its reflection. Then change one of the 14 stored bits to see what the receiver can detect.</p></div>
+<div class="grid">
+<section class="panel orbit"><div class="row"><h2>The mirror map</h2><small>01 / Pair</small></div>
+<svg id="map" viewBox="0 0 400 375" role="img" aria-label="A six-point diagram with opposite symbols across each diameter"></svg>
+<p class="legend" id="caption"></p></section>
+<section class="panel">
+<div class="row"><h2>Build a word</h2><button id="mirror" class="primary">Mirror pair ↔</button></div>
+<div class="control" style="--t:var(--a)"><small>First symbol</small><div class="pick" id="first"></div></div>
+<div class="control" style="--t:var(--b)"><small>Second symbol</small><div class="pick" id="second"></div></div>
+<div class="readout"><div><small>Pair</small><strong id="pair"></strong></div><div><small>Five bits</small><strong id="value"></strong></div><div><small>Decimal</small><strong id="number"></strong></div></div>
+<div class="row" style="margin-top:18px"><h2>Flip a bit</h2><small id="changes">0 changed</small></div>
+<div id="bits"></div>
+<div aria-live="polite"><div id="status"></div><p id="explain"></p></div>
+<div class="actions"><button id="two">Flip two</button><button id="six">Show a six-bit miss</button><button id="reset">Reset</button></div>
+</section></div>
+<div class="stats">
+<div><b>32 / 36</b><p>Ordered pairs carry a value. Four combinations are unused. Every mirror keeps both axes and reverses both directions.</p></div>
+<div><b>111,104 / 111,104</b><p>Changes of one through five bits detected across all 32 words. Every stored word has seven ones and seven zeros.</p></div>
+<div><b>672 / 96,096</b><p>Six-bit changes land on another valid word. The receiver alone cannot recognise those changes. This check cannot authenticate a sender.</p></div>
+</div>
+<footer><span>Shafaet Brady Hussain · Generated from ZMath Code · V14 table under CC BY 4.0</span><a href="https://doi.org/10.5281/zenodo.25464668" rel="noopener">Source research ↗</a></footer>
+</main><script>
+const words = [
+[0,1,3629,31],[0,2,7257,30],[0,3,6325,29],[0,4,4461,28],[0,5,733,27],[2,0,1465,26],[2,1,2929,25],[2,3,5857,24],[2,4,6458,23],[2,5,2894,22],[4,0,4002,21],[4,1,1658,20],[4,2,5578,19],[4,3,4782,18],[4,4,7270,17],[4,5,502,16],[5,4,15882,15],[5,5,9114,14],[5,2,11602,13],[5,3,10806,12],[5,0,14726,11],[5,1,12382,10],[3,4,13490,9],[3,5,9926,8],[3,2,10525,7],[3,0,13453,6],[3,1,14917,5],[1,4,15649,4],[1,5,11921,3],[1,2,10057,2],[1,3,9125,1],[1,0,12753,0],];
+const names=['−0','−-0','0','+.0','+0','++0'];
+const el=id=>document.getElementById(id);
+const bits=(x,n)=>x.toString(2).padStart(n,'0');
+const weight=x=>bits(x,14).split('1').length-1;
+const labels=(x,y)=>names[x]+' '+names[y];
+const polar=(angle,r)=>[200+r*Math.cos(angle*Math.PI/180),187+r*Math.sin(angle*Math.PI/180)];
+const angles=[-90,90,30,210,150,330];
+const points=angles.map(a=>polar(a,130));
+let a=0,b=4,mask=0;
+const get=()=>words.findIndex(v=>v[0]===a&&v[1]===b);
+const [mint,lilac]=['#69f1d5','#c3a5ff'];
+function graph(){
+    let s='<defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="'+points[a][0]+'" y1="'+points[a][1]+'" x2="'+points[b][0]+'" y2="'+(points[b][1]+(a===b?24:0))+'"><stop stop-color="'+mint+'"/><stop offset="1" stop-color="'+lilac+'"/></linearGradient></defs>';
+    for(let r of [56,95,130,151])s+='<circle cx="200" cy="187" r="'+r+'" stroke="#33455b" fill="none" stroke-dasharray="'+(r===151?'1 5':'0')+'"/>';
+    for(let i=0;i<60;i++){
+        s+='<path d="M'+polar(i*6,143)+'L'+polar(i*6,i%5?146:151)+'" stroke="#7896ae" opacity=".6"/>';
+    }
+    for(let i=0;i<6;i+=2)s+='<path d="M'+points[i]+'L'+points[i+1]+'" stroke="#7395aa" stroke-dasharray="3 5"/>';
+    for(let ghost of [1,0]){
+        const x=points[a^ghost],y=points[b^ghost];
+        const q=a===b?'C'+polar(angles[a^ghost]+38,95)+' '+polar(angles[a^ghost]-38,95):'Q'+[(x[0]+y[0])/2+(y[1]-x[1])*.35,(x[1]+y[1])/2+(x[0]-y[0])*.35];
+        s+='<path d="M'+x+q+' '+y+'" fill="none" stroke="'+(ghost?'#9cabc1':'url(#flow)')+'" stroke-width="'+(ghost?2:4)+'" stroke-linecap="round" '+(ghost?'stroke-dasharray="5 7" class="dash"':'')+'/>';
+    }
+    for(let i=0;i<6;i++){
+        const color=i===a?mint:i===b?lilac:'#aebbd0';
+        s+='<g transform="translate('+points[i]+')"><circle r="29" fill="#0c1522" stroke="'+color+'" stroke-width="'+(i===a||i===b?2.5:1)+'"/><text y="6" text-anchor="middle" font-weight="bold" font-size="19" fill="'+color+'">'+names[i]+'</text></g>';
+        if(i===a&&i===b)s+='<circle cx="'+points[i][0]+'" cy="'+points[i][1]+'" r="34" fill="none" stroke="'+lilac+'" stroke-width="2"/>';
+    }
+    el('map').innerHTML=s;
+    el('caption').textContent='The solid curve joins '+labels(a,b)+'. The dashed curve joins '+labels(a^1,b^1)+', the opposite pair. Each diameter connects two directions on one axis.';
+}
+for(let which of ['first','second']){
+    names.forEach((name,i)=>{
+        const btn=document.createElement('button');
+        btn.textContent=name;
+        btn.setAttribute('aria-label',which+' symbol '+name);
+        btn.onclick=()=>{if(which==='first')a=i;else b=i;mask=0;paint();};
+        el(which).append(btn);
+    });
+}
+for(let i=0;i<14;i++){
+    const btn=document.createElement('button');
+    btn.onclick=()=>{mask^=1<<(13-i);paint();};
+    el('bits').append(btn);
+}
+function paint(){
+    const n=get(),valid=n>=0,w=valid?words[n][2]:0,r=w^mask;
+    graph();
+    for(let which of ['first','second']){
+        Array.from(el(which).children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===(which==='first'?a:b))));
+    }
+    el('pair').textContent=labels(a,b);
+    el('value').textContent=valid?bits(n,5):'—';
+    el('number').textContent=valid?n:'—';
+    el('changes').textContent=valid?weight(mask)+' changed':'Unused pair';
+    for(let k of ['two','six','mirror'])el(k).disabled=!valid;
+    Array.from(el('bits').children).forEach((btn,i)=>{
+        const flip=Boolean(mask&(1<<(13-i)));
+        const val=valid?bits(r,14)[i]:'–';
+        btn.className=(val==='1'?'on ':'')+(flip?'changed':'');
+        btn.setAttribute('aria-pressed',String(flip));
+        btn.setAttribute('aria-label','Bit '+(13-i)+', value '+val);
+        btn.textContent=val;btn.disabled=!valid;
+    });
+    const found=words.findIndex(t=>t[2]===r);
+    const near=words.findIndex(t=>weight(t[2]^r)<=2);
+    const status=el('status'),desc=el('explain');
+    status.style.color=mask||!valid?'var(--alert)':'var(--a)';
+    if(!valid){status.textContent='This pair is reserved';desc.textContent='Five bits encode 32 values. Choose a different symbol to return to the table.';}
+    else if(!mask){
+        status.textContent='Valid word · 7 ones and 7 zeros';
+        desc.textContent='Mirror both symbols to change '+n+' to '+words[n][3]+'. Twelve bits flip together. Mirroring a second time returns you to '+n+'.';
+    }else if(found>=0){
+        status.textContent='Undetected change · '+n+' became '+found;
+        desc.textContent='We know the original. The receiver sees a valid word for '+labels(words[found][0],words[found][1])+' and would accept '+found+'.';
+    }else{
+        status.textContent='Detected · this pattern is outside the table';
+        desc.textContent=weight(mask)<=2?'The only word within two flips is '+near+'. Recovery is guaranteed if at most two bits changed.':near>=0?'The nearest word within two bits is '+near+'. Assuming only two flips would give the wrong answer.':'No word is within two flips. Request another copy.';
+    }
+}
+el('mirror').onclick=()=>{const next=words[words[get()][3]];a=next[0];b=next[1];mask=0;paint();};
+el('two').onclick=()=>{mask=33;paint();};
+el('six').onclick=()=>{const w=words[get()][2];mask=w^words.find(t=>weight(w^t[2])===6)[2];paint();};
+el('reset').onclick=()=>{if(get()<0){a=0;b=4;}mask=0;paint();};
+paint();
+</script></body></html>

@@ -16,6 +16,14 @@ fn main():
 
 The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
 
+## New in 0.1.5
+
+**[Explore the six symbols](https://researchforumonline.github.io/ZMath-Code/mirrors.html)** or run `zmath lab` for an offline copy. Select a pair, reverse both directions and see which errors the 14-bit table can detect. [What the symbols do](docs/SYMBOLS.md).
+
+Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.5/zmath-code-0.1.5.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
+
+The [new five-workload suite](bench/general/RESULTS.md) includes matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Round three recorded 27/45 lower batch medians and 29/45 lower single-launch medians against tuned C, C++ and Rust implementations. In 26 batch and 41 single-launch comparisons the paired intervals included parity. The earlier file study below used different tasks and references.
+
 ## New to coding?
 
 Start with **[your first five minutes](docs/FIRST-STEPS.md)**. In Studio, open **New here? Try one line of code** and press **Try it**. The practice box leaves your project alone.
@@ -49,13 +57,13 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.4/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.5/install.ps1')))
 ~~~
 
 **macOS or Linux**
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.4/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.5/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**
@@ -118,7 +126,7 @@ Use `zmath emit-bytes docs/byte-kernel/lines.zm -o lines.c` to turn a ZMath func
 - Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
 - Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **29.9% to 74.5% less median time per batched request** in the 0.1.2 run than the fastest of the tested C, C++ and Rust programs. The [first 0.1.2 run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50710426883) recorded lower medians in 45 of 45 batch and 45 of 45 single-launch comparisons. Two launch medians on the Mac had favored a reference in 0.1.1. [Compare the two releases on one Mac](bench/results/hosted/versions/results.csv). All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
 
-Version 0.1.4 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
+Version 0.1.5 supports pinned ZMath function libraries. Use a host for asynchronous services, file I/O and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
 
 ## Security, licensing and credit
 

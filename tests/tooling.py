@@ -9,9 +9,15 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
         p=sp.run([exe,*args],capture_output=True,input=stdin.encode(),cwd=root,timeout=30)
         assert bool(p.returncode)==fail,(args,p.stdout,p.stderr)
         return (p.stdout+p.stderr).decode().replace('\r\n','\n')
+    import hashlib
+    task=Path(__file__).resolve().parents[1]/'bench/general/task.zm'
+    run('emit-bytes',task,'-o','generated.c')
+    assert hashlib.sha256((root/'generated.c').read_bytes()).hexdigest()=='e7fb5a0ad737a5e36714cae6573d81625ab419e491b9d5e6ce63cfe4787979f1'
     run('pkg','add','std:stats')
     assert 'stats 1.0.0' in run('pkg','list')
     run('pkg','verify')
+    run('pkg','add',Path(__file__).resolve().parents[1]/'examples/ramps')
+    run('pkg','remove','ramps')
     file=root/'main.zm'
     src=('use stats\nfn twice(n:i64) -> i64:\n    let y = n*2\n    return y\n'
          'fn main(x:i64) -> i64:\n    let v = twice(x)\n    return clamp(v,0,50)\n')
@@ -59,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
     assert [x['name'] for x in messages[4]]==['twice','main']
     assert messages[5] is None
     assert list(map(len,diags))==[0,1,0,0],diags
-    lib,=(root/'.zmath/packages').glob('*.zm')
+    lib,=(root/'.zmath/packages').glob('stats-*.zm')
     lib.write_text('print(123)')
     assert 'SHA-256' in run('run',file,'21',fail=True)
     run('pkg','remove','stats')

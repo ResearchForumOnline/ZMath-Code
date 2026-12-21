@@ -33,6 +33,11 @@ The simulation uses qinit(n), h(q), ry(q, radians), cx(a,b), prob(index), ez(q),
 clear(), mac(lane,pack5(x),pack5(w)), sync() and lane(i) model four signed multiply-accumulate lanes.
 Use signed inputs -16..15. No physical processor or quantum service is contacted.
 Use zmath emit-bytes for read-only C17 host buffers. See docs/BYTE-KERNELS.md for entry types, memory limits and a complete example.
-Do not invent package imports, classes or file APIs. Call from a host language for external libraries.
+On desktop, put use NAME on its own line before code to import a locked function library.
+Check zmath pkg list before writing imports. Use zmath pkg verify to check local content.
+Ask before any external download. Never invent package names, classes or file APIs.
+Use zmath debug FILE and zmath profile FILE with numeric arguments for source diagnostics.
+Use zmath lab FILE.html to generate the offline mirror diagram or zmath demo symbols to check the mapping.
+The VM and in-browser playground cannot import local packages. Call from a host language for external APIs.
 Keep data validation at the boundary. Test normal inputs and at least one invalid input.
 Never claim a run passed unless the compiler and tests returned the expected results.

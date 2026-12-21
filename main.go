@@ -25,6 +25,7 @@ Start here
 
 Start a project
   zmath studio                         Open the beginner workspace on this computer
+  zmath lab [FILE.html]                Make an interactive six-symbol diagram
   zmath demo symbols                   Test mirrors and V14 error detection
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
@@ -279,6 +280,23 @@ func cli(a []string) error {
 	cmd := a[0]
 	a = a[1:]
 	switch cmd {
+	case "lab":
+		out := "zmath-symbols.html"
+		if len(a) > 1 {
+			return errors.New("use zmath lab [new-file.html]")
+		}
+		if len(a) == 1 {
+			out = a[0]
+		}
+		p, e := compile(resource("examples/mirrors.zm"), "zm")
+		if e != nil {
+			return e
+		}
+		if e = exportSite(p, out); e != nil {
+			return e
+		}
+		fmt.Println("Open", out, "in your browser to explore the six symbols.")
+		return nil
 	case "lsp":
 		if len(a) != 0 {
 			return errors.New("use zmath lsp on standard input and output")

@@ -42,4 +42,13 @@ An eligible loop over byte positions may collect matches for a constant byte bef
 
 The compiler can move a range check before certain read-only loops, with a checked fallback. It computes bounds before narrowing vector values. On supported Clang targets it can execute independent byte reductions in parallel or combine a running sum with a prefix maximum using a vector scan. The latter preserves the incoming sum and falls back when the next block might overflow. The source remains ordinary integer code. `ZMATH_SCALAR=1` disables loop transformations for comparison. Explicit comparison masks may still use the CPU's vector instructions.
 
+## Byte reductions in 0.1.5
+
+- `dot8(v,a,b,n)` multiplies n corresponding unsigned bytes at offsets a and b, then sums the products.
+- `sad8(v,a,b,n)` sums absolute byte differences over the same spans.
+- `bits8(v,a,n)` counts set bits in n bytes at offset a.
+- `parity64(x)` returns an inclusive prefix XOR, starting at the least significant bit. It is useful for tracking quote state across a separator mask.
+
+The indices are zero-based. Spans may overlap. Empty spans are valid at the end of a vector. The three byte reductions charge n units and reject negative or out-of-bounds spans. Ordinary VM vectors must contain byte values wherever read. The byte backend can group four checked 64-byte dot products when their right spans are adjacent and the left input stays fixed. Unsupported layouts retain checked single operations.
+
 See [the five applications](../bench/practical/task.zm), [the shared C host](../bench/practical/driver.c), [bounds tests](../bench/practical/check.py) and [additional compiler checks](../bench/practical/vectors.py).

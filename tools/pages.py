@@ -18,6 +18,7 @@ shutil.copyfile(sdk/'lib/wasm/wasm_exec.js',dest/'wasm_exec.js')
 for f in ('LICENSE','LICENSE-GO','LICENSE-TERM','LICENSE-SYS','NOTICE'):
     shutil.copyfile(f,dest/(f+'.txt'))
 (dest/'.nojekyll').touch()
+shutil.copyfile(root/'docs/mirrors.html',dest/'mirrors.html')
 def sample(name):
     return (root/'examples'/f'{name}.zm').read_text(encoding='utf8')
 kinds=['website','app','chip']
@@ -40,7 +41,7 @@ for name in ("wasm_exec.js", "zmath.wasm"):
         raise RuntimeError(f"unexpected loader reference for {name}")
     head = head.replace(name, asset_url(name))
 html=html.replace('</head>',head+'</head>').replace('Stop Studio with Ctrl+C in its terminal.','The compiler runs in your browser. For the optional OpenAI agent install the desktop version.').replace('ZMath Code Studio</title>','ZMath Code • Browser playground</title>')
-footer="""<p style="margin-bottom:45px">Runs locally in WebAssembly · <a style="color:#8cefd9" href="https://github.com/ResearchForumOnline/ZMath-Code">Code &amp; install</a> · <a style="color:#8cefd9" href="https://github.dev/ResearchForumOnline/ZMath-Code">Edit on github.dev</a> · <a style="color:#8cefd9" href="NOTICE.txt">Attribution</a></p>"""
+footer="""<p style="margin-bottom:45px"><a style="color:#8cefd9" href="mirrors.html">Explore the six symbols</a> · Runs locally in WebAssembly · <a style="color:#8cefd9" href="https://github.com/ResearchForumOnline/ZMath-Code">Code &amp; install</a> · <a style="color:#8cefd9" href="https://github.dev/ResearchForumOnline/ZMath-Code">Edit on github.dev</a> · <a style="color:#8cefd9" href="NOTICE.txt">Attribution</a></p>"""
 scripts=[]
 def external(match):
     name=f"playground-{len(scripts)}.js"

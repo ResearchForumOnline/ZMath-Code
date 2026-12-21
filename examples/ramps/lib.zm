@@ -1,0 +1,5 @@
+# Integer ramp between two values. Use small values to stay within i64.
+fn ramp(start: i64, end: i64, position: i64, steps: i64) -> i64:
+    assert(steps > 0)
+    let t = max(0,min(position,steps))
+    return start+(end-start)*t/steps

@@ -6,7 +6,10 @@ os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
 version='0.1.5'
-artifacts=[]
+subprocess.run([sys.executable,'tools/vsix.py'],check=True)
+extension=out/f'zmath-code-{version}.vsix'
+shutil.copyfile(base/'dist'/extension.name,extension)
+artifacts=[extension]
 for system in ['windows','linux','darwin']:
     for arch in ['amd64','arm64']:
         label=f'zmath-{version}-{system}-{arch}'
@@ -20,6 +23,7 @@ for system in ['windows','linux','darwin']:
             files.append(base/name)
         for folder in ['examples','bindings','docs','data']:
             files.extend(sorted(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts','.c')))
+        files.extend([base/'examples/ramps/zmath.json',base/'docs/mirrors.html'])
         items=[(p,str(Path(label)/(p.name if p==exe else p.relative_to(base))).replace('\\','/')) for p in files]
         if system=='windows':
             result=out/(label+'.zip')

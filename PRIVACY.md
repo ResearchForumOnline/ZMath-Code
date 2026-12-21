@@ -8,9 +8,15 @@ The desktop compiler and local Studio process the files, text and inputs you cho
 
 Any ZIP, HTML export and unsealed bytecode can be read by others with access to the file. If you explicitly seal a bytecode build, ZMath stores two key files locally. Run zmath keys to see their paths. Keep secure backups. Deleting either key can make every matching sealed build unrecoverable. Remove saved files through your operating system when no longer needed.
 
+## Packages and editors
+
+The desktop package manager stores the lock file and cached library sources beside your project. Local library paths are omitted from the lock. Adding or updating a pinned GitHub package, or explicitly restoring a missing GitHub dependency with pkg install, requests its metadata and source from raw.githubusercontent.com. GitHub receives the requested repository, path, revision and ordinary network information. Check, run, build, the debugger and the local language server read locked packages offline.
+
+The VS Code extension passes open ZMath text over local pipes to a compiler process. Source, numeric inputs and output may be visible in your terminal. Debugger output can include variable values. The optional symbols lab works offline. Following its research link opens an external site.
+
 ## Optional remote runs
 
-The desktop command `zmath ssh` uses your OpenSSH client to send a selected .zm source file, including comments, and numeric arguments to a server you specify. That server receives and processes the request under its own policies. Your SSH client manages authentication and connection settings. Use only trusted hosts and configuration files. Keep secrets out of source and arguments. The publisher receives no copy from this operation. The interpreter, browser playground and Studio editor cannot initiate this command.
+The desktop command `zmath ssh` uses your OpenSSH client to send a selected .zm source file, including comments, resolved package sources and numeric arguments, to a server you specify. That server receives and processes the request under its own policies. Your SSH client manages authentication and connection settings. Use only trusted hosts and configuration files. Keep secrets out of source and arguments. The publisher receives no copy from this operation. The interpreter, browser playground and Studio editor cannot initiate this command.
 
 ## Optional OpenAI agent
 

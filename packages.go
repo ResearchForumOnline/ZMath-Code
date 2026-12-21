@@ -22,9 +22,10 @@ import (
 const pkgGuide = `ZMath packages | run commands in your project folder
 
   zmath pkg add std:stats          Install a bundled maths library offline
-  zmath pkg add ./my_library       Copy zmath.json and lib.zm from a local library
+  zmath pkg add ./my_library       Pin a local library using zmath.json and lib.zm
   zmath pkg add github:OWNER/REPO@COMMIT
                                   Read a public package at a full 40-digit commit
+                                  A subdirectory can follow REPO before @
   zmath pkg init NAME [1.0.0]      Create a library in the current directory
   zmath pkg list                   List names, versions and origins
   zmath pkg show NAME              Print the checked source for review
@@ -77,7 +78,7 @@ var (
 	pkgName    = regexp.MustCompile("^[a-z][a-z0-9_]{0,47}$")
 	pkgVersion = regexp.MustCompile("^(0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})$")
 	pkgHash    = regexp.MustCompile("^[0-9a-f]{64}$")
-	pinnedRepo = regexp.MustCompile("^github:([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})@([a-f0-9]{40})$")
+	pinnedRepo = regexp.MustCompile("^github:([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})((/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,6})@([a-f0-9]{40})$")
 )
 
 func (m pkgMeta) valid() bool {
@@ -245,7 +246,7 @@ func getLibrary(origin string) (pkgRecord, []byte, error) {
 	} else {
 		read := func(file string) ([]byte, error) { return pkgRead(origin, file, maxSource) }
 		if m := pinnedRepo.FindStringSubmatch(origin); m != nil {
-			url := "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[3] + "/"
+			url := "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[5] + m[3] + "/"
 			read = func(file string) ([]byte, error) { return fetchPackageFile(url + file) }
 		} else if strings.HasPrefix(origin, "github:") || strings.HasPrefix(origin, "std:") || strings.Contains(origin, "://") {
 			return p, nil, errors.New("use std:stats, a local directory or github:OWNER/REPO@40-lowercase-hex-commit")

@@ -37,6 +37,12 @@ with tempfile.TemporaryDirectory() as td:
         return sp.check_output([exe,*args],cwd=d,timeout=60).decode().replace('\r\n','\n')
     demo=cli('demo','symbols')
     assert '111104' in demo and '3360' in demo and '672' in demo
+    cli('lab','interactive.html')
+    page=(d/'interactive.html').read_text(encoding='utf8')
+    assert page==(root/'docs/mirrors.html').read_text(encoding='utf8')
+    for i,w in enumerate(valid):
+        a,b=pairs[i]
+        assert f'[{a},{b},{w},{31-i}]' in page
     hashes=[]
     for numeric in [False,True]:
         body=['fn main():']
