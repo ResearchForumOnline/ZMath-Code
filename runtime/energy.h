@@ -25,9 +25,13 @@ static inline U zm_energy8(const uint8_t *x,const uint8_t *y,I rows){
     }
     /* Subtract 128 per left byte to fit the signed multiplier.
      * Add back 128 times each right-column sum exactly once. */
-    __m512i bias=_mm512_setzero_si512(), total=bias;
-    for(int k=0;k<8;k++)bias=_mm512_dpbusd_epi32(bias,b[k],_mm512_set1_epi8(1));
-    bias=_mm512_slli_epi32(bias,7);
+    /* Four independent partials avoid an eight-dot-product dependency
+     * before any output row can begin. */
+    __m512i partial[4]={0},total=_mm512_setzero_si512();
+    for(int k=0;k<8;k++)
+        partial[k%4]=_mm512_dpbusd_epi32(partial[k%4],b[k],_mm512_set1_epi8(1));
+    __m512i bias=_mm512_slli_epi32(_mm512_add_epi32(
+        _mm512_add_epi32(partial[0],partial[1]),_mm512_add_epi32(partial[2],partial[3])),7);
     for(I i=0;i<rows;i++){
         __m512i even=bias,odd=_mm512_setzero_si512();
         for(int k=0;k<8;k+=2){
@@ -48,33 +52,37 @@ static inline U zm_energy8(const uint8_t *x,const uint8_t *y,I rows){
 
 #if defined(__AVX2__) && !defined(__AVX512VNNI__)
 static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
-    /* Pair elements by column. Each eight-word transpose produces
-     * eight vectors whose adjacent halfwords share an output. */
+    /* Transpose two independent eight-by-eight panels together in the
+     * two 128-bit lanes. The three interleaves reverse the three bits
+     * of the pair index. Widen the panels into adjacent column pairs. */
     uint16_t left[512];
     for(int i=0;i<512;i++)left[i]=x[i];
     __m256i cols[32];
-    for(int k=0;k<4;k++){
-        __m128i p[8],q[8],b[8];
+    for(int k=0;k<2;k++){
+        __m256i p[8],q[8],b[8];
         for(int j=0;j<8;j+=2){
-            __m128i a=_mm_loadu_si128((const __m128i*)(y+64*j+k*16));
-            __m128i c=_mm_loadu_si128((const __m128i*)(y+64*j+k*16+64));
-            p[j]=_mm_unpacklo_epi16(a,c);
-            p[j+1]=_mm_unpackhi_epi16(a,c);
+            __m256i a=_mm256_loadu_si256((const __m256i*)(y+64*j+k*32));
+            __m256i c=_mm256_loadu_si256((const __m256i*)(y+64*j+k*32+64));
+            p[j]=_mm256_unpacklo_epi16(a,c);
+            p[j+1]=_mm256_unpackhi_epi16(a,c);
         }
         for(int j=0;j<8;j+=4)for(int l=0;l<2;l++){
-            q[j+l]=_mm_unpacklo_epi32(p[j+l],p[j+l+2]);
-            q[j+l+2]=_mm_unpackhi_epi32(p[j+l],p[j+l+2]);
+            q[j+l]=_mm256_unpacklo_epi32(p[j+l],p[j+l+2]);
+            q[j+l+2]=_mm256_unpackhi_epi32(p[j+l],p[j+l+2]);
         }
         for(int l=0;l<4;l++){
-            b[l]=_mm_unpacklo_epi64(q[l],q[l+4]);
-            b[l+4]=_mm_unpackhi_epi64(q[l],q[l+4]);
+            b[l]=_mm256_unpacklo_epi64(q[l],q[l+4]);
+            b[l+4]=_mm256_unpackhi_epi64(q[l],q[l+4]);
         }
-        for(int l=0;l<8;l++)
-            cols[k*8+l]=_mm256_cvtepu8_epi16(b[(l>>2)|(l&2)|((l&1)<<2)]);
+        for(int l=0;l<8;l++){
+            __m256i f=b[(l>>2)|(l&2)|((l&1)<<2)];
+            cols[k*16+l]=_mm256_cvtepu8_epi16(_mm256_castsi256_si128(f));
+            cols[k*16+l+8]=_mm256_cvtepu8_epi16(_mm256_extracti128_si256(f,1));
+        }
     }
     __m256i sum[8]={0};
 #ifdef __clang__
-#pragma clang loop unroll_count(4)
+#pragma clang loop unroll_count(2)
 #endif
     for(int k=0;k<32;k++){
         for(int r=0;r<8;r++){
@@ -137,7 +145,8 @@ static inline U zm_energy(V v,I a,I b,I rows,I cols){
     if(rows==8 && cols==8)return zm_i8mm_grid(v.p+a,v.p+b);
 #endif
     if(cols%4==0){
-        uint64x2_t energy=vdupq_n_u64(0);
+        /* Keep the two halves independent through the complete grid. */
+        uint64x2_t low=vdupq_n_u64(0),high=low;
         for(;i+4<=rows;i+=4){
             for(I j=0;j<cols;j+=4){
                 uint32x4_t s[4][4]={0};
@@ -151,12 +160,12 @@ static inline U zm_energy(V v,I a,I b,I rows,I cols){
                 }
                 for(int r=0;r<4;r++){
                     uint32x4_t z=vpaddq_u32(vpaddq_u32(s[r][0],s[r][1]),vpaddq_u32(s[r][2],s[r][3]));
-                    energy=vmlal_u32(energy,vget_low_u32(z),vget_low_u32(z));
-                    energy=vmlal_high_u32(energy,z,z);
+                    low=vmlal_u32(low,vget_low_u32(z),vget_low_u32(z));
+                    high=vmlal_high_u32(high,z,z);
                 }
             }
         }
-        total=vaddvq_u64(energy);
+        total=vaddvq_u64(vaddq_u64(low,high));
     }
 #elif defined(__AVX2__) && !defined(__AVX512VNNI__)
     if(rows==8 && cols==8)return zm_paired8(v.p+a,v.p+b);

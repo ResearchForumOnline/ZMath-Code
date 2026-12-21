@@ -135,6 +135,19 @@ int main(int argc,char **argv){
         }
     }
     printf("%d quote-boundary scans passed.\n",scans);
+    /* Probe equal and unequal inner coordinates across both 128-bit
+     * lanes. Place one nonzero in each matrix and offset the tile. */
+    int grid_checks=0;
+    for(int i=0;i<64;i++)for(int j=0;j<64;j++){
+        uint8_t *p=storage+((i*13+j*9)%64);
+        memset(p,0,1024);
+        p[64*(j%8)+i]=255;
+        p[512+64*(i%8)+j]=253;
+        I dot=i==j?255*253:0;
+        if(zmath_bytes(p,1024,1)!=dot*dot)return 11;
+        grid_checks++;
+    }
+    printf("%d matrix coordinate checks passed.\n",grid_checks);
 #ifdef ZM_FILTER
     /* Exhaust all accepted coefficient pairs with signed responses
      * at the extremes and with independent source alignments. */

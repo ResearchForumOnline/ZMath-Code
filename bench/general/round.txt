@@ -1,2 +1,2 @@
-12
-Share interior byte pairs across adjacent filter outputs and charge proven read-only walks through the final test. Same .zm source and protocol. Score the first complete correct run.
+13
+Transpose adjacent matrix panels together on AVX2 and split independent dot and energy sums on VNNI and Arm. Same .zm source and protocol. Score the first complete correct run.
