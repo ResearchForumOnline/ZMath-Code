@@ -1,0 +1,133 @@
+{
+  "name": "zmath-code",
+  "displayName": "ZMath Code",
+  "description": "Write .zm programs with compiler diagnostics, completion, function navigation, a debugger and a profiler.",
+  "publisher": "ResearchForumOnline",
+  "license": "Apache-2.0",
+  "version": "0.1.5",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ResearchForumOnline/ZMath-Code.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:zmath"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "zmath",
+        "aliases": [
+          "ZMath Code",
+          "ZMath"
+        ],
+        "extensions": [
+          ".zm"
+        ],
+        "configuration": "./language.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "zmath",
+        "scopeName": "source.zmath",
+        "path": "./syntax.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "zmath",
+        "path": "./snippets.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "zmath.run",
+        "category": "ZMath Code",
+        "title": "Run File",
+        "enablement": "editorLangId == zmath && resourceScheme == file",
+        "icon": "$(play)"
+      },
+      {
+        "command": "zmath.check",
+        "category": "ZMath Code",
+        "title": "Check File",
+        "enablement": "editorLangId == zmath && resourceScheme == file"
+      },
+      {
+        "command": "zmath.debug",
+        "category": "ZMath Code",
+        "title": "Debug File",
+        "enablement": "editorLangId == zmath && resourceScheme == file"
+      },
+      {
+        "command": "zmath.profile",
+        "category": "ZMath Code",
+        "title": "Profile File",
+        "enablement": "editorLangId == zmath && resourceScheme == file"
+      },
+      {
+        "command": "zmath.restart",
+        "category": "ZMath Code",
+        "title": "Restart Language Server"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "zmath.run",
+          "when": "resourceLangId == zmath",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "zmath.check",
+          "when": "editorLangId == zmath",
+          "group": "zmath@0"
+        },
+        {
+          "command": "zmath.run",
+          "when": "editorLangId == zmath",
+          "group": "zmath@1"
+        },
+        {
+          "command": "zmath.debug",
+          "when": "editorLangId == zmath",
+          "group": "zmath@2"
+        },
+        {
+          "command": "zmath.profile",
+          "when": "editorLangId == zmath",
+          "group": "zmath@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ZMath Code",
+      "properties": {
+        "zmath.executable": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to the trusted zmath executable. If empty, use the executable on PATH."
+        }
+      }
+    }
+  }
+}

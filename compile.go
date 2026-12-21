@@ -37,7 +37,16 @@ func (p *program) find(name string) int {
 }
 
 type loopState struct{ breaks, next []int }
+
+// Source-only scope data. It is never serialized into executable artifacts.
+type localBinding struct {
+	name             string
+	reg, from, until int
+}
+type debugSymbols map[*function][]localBinding
 type builder struct {
+	symbols debugSymbols
+	marks   []map[int]int
 	p       *program
 	f       *function
 	scopes  []map[string]int
@@ -53,7 +62,8 @@ func compile(src, lang string) (p *program, err error) {
 	}
 	return lower(tree, lang)
 }
-func lower(tree *tree, lang string) (p *program, err error) {
+func lower(tree *tree, lang string) (*program, error) { return lowerWithSymbols(tree, lang, nil) }
+func lowerWithSymbols(tree *tree, lang string, symbols debugSymbols) (p *program, err error) {
 	defer catch(&err)
 	p = &program{}
 	if len(tree.fns) > maxFns {
@@ -74,7 +84,7 @@ func lower(tree *tree, lang string) (p *program, err error) {
 	}
 	total := 0
 	for i, f := range tree.fns {
-		b := &builder{p: p, f: &p.Funcs[i], line: f.line, dialect: lang}
+		b := &builder{symbols: symbols, p: p, f: &p.Funcs[i], line: f.line, dialect: lang}
 		b.open()
 		for j, a := range f.args {
 			b.define(a.name, j)
@@ -86,6 +96,7 @@ func lower(tree *tree, lang string) (p *program, err error) {
 			}
 			b.emit(instruction{Op: "ret", A: -1})
 		}
+		b.close()
 		total += len(b.f.Code)
 		if total > maxInstructions {
 			fail(f.line, "program too large")
@@ -97,8 +108,22 @@ func lower(tree *tree, lang string) (p *program, err error) {
 
 var reserved = map[string]bool{"let": true, "var": true, "fn": true, "def": true, "return": true, "if": true, "else": true, "elif": true, "while": true, "for": true, "print": true, "println": true, "true": true, "false": true, "True": true, "False": true, "pi": true, "continue": true, "break": true, "and": true, "or": true, "not": true, "pass": true, "function": true}
 
-func (b *builder) open()  { b.scopes = append(b.scopes, map[string]int{}) }
-func (b *builder) close() { b.scopes = b.scopes[:len(b.scopes)-1] }
+func (b *builder) open() {
+	b.scopes = append(b.scopes, map[string]int{})
+	if b.symbols != nil {
+		b.marks = append(b.marks, map[int]int{})
+	}
+}
+func (b *builder) close() {
+	j := len(b.scopes) - 1
+	if b.symbols != nil {
+		for _, n := range b.marks[j] {
+			b.symbols[b.f][n].until = b.pc()
+		}
+		b.marks = b.marks[:j]
+	}
+	b.scopes = b.scopes[:j]
+}
 func (b *builder) lookup(n string) int {
 	for j := len(b.scopes) - 1; j >= 0; j-- {
 		if r, ok := b.scopes[j][n]; ok {
@@ -113,6 +138,10 @@ func (b *builder) define(n string, r int) {
 		fail(b.line, "duplicate or reserved variable %s", n)
 	}
 	scope[n] = r
+	if b.symbols != nil {
+		b.marks[len(b.marks)-1][r] = len(b.symbols[b.f])
+		b.symbols[b.f] = append(b.symbols[b.f], localBinding{n, r, b.pc(), 0})
+	}
 }
 func (b *builder) reg(ty string) int {
 	if ty == "void" {

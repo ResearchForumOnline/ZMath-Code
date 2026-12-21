@@ -1,7 +1,7 @@
 name: Compile and verify
 on:
   push:
-    branches: [main]
+    branches: [main, 'bench/native-tools-015']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -42,6 +42,13 @@ jobs:
           exe,=Path(os.environ['RUNNER_TEMP'],'zmath-bin').glob('*')
           with open(os.environ['GITHUB_ENV'],'a') as f:print('ZMATH='+str(exe),file=f)
           PY
+      - name: Test packages, CLI debugger and the language server
+        run: python tests/tooling.py
+      - name: Build the editor extension
+        run: python tools/vsix.py
+      - name: Install and test the VSIX in a fresh VS Code instance
+        if: runner.os == 'Linux'
+        run: xvfb-run -a bash tests/editor.sh
       - name: Compare bytecode, sealed and native executables
         run: python tests/check.py
       - name: Check JavaScript and TypeScript bindings
@@ -90,7 +97,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deploy
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.4'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.5'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -108,8 +115,8 @@ jobs:
         run: |
           cd dist/release
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.4" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz SHA256SUMS.txt
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.4") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.5" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz SHA256SUMS.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.5") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
           while read -r digest name; do
             grep -Fx "$(printf 'sha256:%s\t%s' "$digest" "$name")" uploaded.tsv
           done < <(cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt)

@@ -1,0 +1,37 @@
+{
+  "name": "ZMath Code",
+  "scopeName": "source.zmath",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.zmath",
+      "match": "#.*$"
+    },
+    {
+      "name": "string.quoted.double.zmath",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.zmath",
+          "match": "\\\\."
+        }
+      ]
+    },
+    {
+      "name": "keyword.control.zmath",
+      "match": "\\b(fn|let|var|def|for|in|range|if|else|elif|while|return|break|continue|use|and|or|not)\\b"
+    },
+    {
+      "name": "storage.type.zmath",
+      "match": "\\b(i64|f64|z5|vec|void)\\b"
+    },
+    {
+      "name": "constant.numeric.zmath",
+      "match": "\\b(0x[0-9a-fA-F]+|0b[01]+|[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?)\\b"
+    },
+    {
+      "name": "entity.name.function.zmath",
+      "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?=!?\\s*\\()"
+    }
+  ]
+}

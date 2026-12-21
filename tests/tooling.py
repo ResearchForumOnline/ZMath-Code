@@ -1,0 +1,68 @@
+"""Run the built CLI, including the debugger, packages and real LSP frames."""
+import json,os,subprocess as sp,tempfile
+from pathlib import Path
+from io import BytesIO
+exe=Path(os.environ['ZMATH']).resolve(strict=True)
+with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
+    root=Path(td)
+    def run(*args,stdin='',fail=False):
+        p=sp.run([exe,*args],capture_output=True,input=stdin.encode(),cwd=root,timeout=30)
+        assert bool(p.returncode)==fail,(args,p.stdout,p.stderr)
+        return (p.stdout+p.stderr).decode().replace('\r\n','\n')
+    run('pkg','add','std:stats')
+    assert 'stats 1.0.0' in run('pkg','list')
+    run('pkg','verify')
+    file=root/'main.zm'
+    src=('use stats\nfn twice(n:i64) -> i64:\n    let y = n*2\n    return y\n'
+         'fn main(x:i64) -> i64:\n    let v = twice(x)\n    return clamp(v,0,50)\n')
+    file.write_text(src)
+    assert run('run',file,'21').strip()=='42'
+    run('build',file,'-o','main.zmb')
+    assert run('run','main.zmb','55').strip()=='50'
+    transcript=run('debug',file,'21',stdin='b 4\ns\nstack\nc\nlocals\nprint y\nout\nlocals\nc\n')
+    for expected in ['#0 twice','#1 main','y (i64) = 42','v (i64) = 42','Result 42']:
+        assert expected in transcript,transcript
+    assert 'twice |' not in run('debug',file,'21',stdin='next\nc\n')
+    assert 'Result' not in run('debug',file,'21',stdin='q\n')
+    assert 'VM instructions' in run('profile',file,'21')
+    uri=file.as_uri()
+    frames=bytearray()
+    def send(method,params=None,mid=None):
+        request=dict(jsonrpc='2.0',method=method,params=params or {})
+        if mid is not None:request['id']=mid
+        b=json.dumps(request,ensure_ascii=False).encode()
+        frames.extend(f'Content-Length: {len(b)}\r\n\r\n'.encode()+b)
+    send('initialize',mid=0)
+    doc=dict(uri=uri,version=1)
+    send('textDocument/didOpen',dict(textDocument=dict(doc,text=src)))
+    query=dict(textDocument=doc,position=dict(line=5,character=14))
+    for n,name in enumerate(['hover','definition','completion','documentSymbol'],1):
+        send('textDocument/'+name,query,n)
+    for version,source in [(2,'fn main():\n    print(missing)\n'),(3,src)]:
+        send('textDocument/didChange',dict(textDocument=dict(doc,version=version),contentChanges=[dict(text=source)]))
+    send('textDocument/didClose',dict(textDocument=doc))
+    send('shutdown',mid=5)
+    send('exit')
+    buf=BytesIO(sp.check_output([exe,'lsp'],input=bytes(frames),timeout=25,cwd=root))
+    messages={}
+    diags=[]
+    while line:=buf.readline():
+        n=int(line.split(b':')[1])
+        assert buf.readline()==b'\r\n'
+        row=json.loads(buf.read(n))
+        if 'id' in row:messages[row['id']]=row['result']
+        else:diags.append(row['params']['diagnostics'])
+    assert messages[0]['capabilities']['textDocumentSync']==1
+    assert 'twice' in messages[1]['contents']['value']
+    assert messages[2]['range']['start']['line']==1
+    assert {'clamp','dot8','twice'}.issubset({x['label'] for x in messages[3]})
+    assert [x['name'] for x in messages[4]]==['twice','main']
+    assert messages[5] is None
+    assert list(map(len,diags))==[0,1,0,0],diags
+    lib,=(root/'.zmath/packages').glob('*.zm')
+    lib.write_text('print(123)')
+    assert 'SHA-256' in run('run',file,'21',fail=True)
+    run('pkg','remove','stats')
+    assert 'missing' in run('check',file,fail=True)
+    assert run('run','main.zmb','1').strip()=='2'
+    print('Passed package pinning, compiled portability, stepping, stack, locals, profiler and LSP checks.')

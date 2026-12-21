@@ -1,0 +1,34 @@
+{
+  "Start a ZMath file": {
+    "prefix": "zmstart",
+    "body": [
+      "fn main():",
+      "    print(\"${1:Hello from ZMath Code}\")",
+      "$0"
+    ]
+  },
+  "Create a typed function": {
+    "prefix": "zmfn",
+    "body": [
+      "fn ${1:twice}(${2:x}: i64) -> i64:",
+      "    return ${2:x} * ${3:2}",
+      "$0"
+    ]
+  },
+  "Loop over a range": {
+    "prefix": "zmfor",
+    "body": [
+      "for ${1:i} in range(${2:10}):",
+      "    ${0:print(i)}"
+    ]
+  },
+  "Explore a ZBA word": {
+    "prefix": "zmword",
+    "body": [
+      "let a: z5 = z5(${1:7})",
+      "showword(raw14(a))",
+      "showword(raw14(~a))",
+      "$0"
+    ]
+  }
+}

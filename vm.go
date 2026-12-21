@@ -201,7 +201,12 @@ func executeWithVectors(p *program, index int, args []int64, vectors [][]int64, 
 	return
 }
 
+type vmObserver func(*machine, *function, int, []int64)
+
 func interpret(m *machine, p *program, index int, args []int64) int64 {
+	return interpretObserved(m, p, index, args, nil)
+}
+func interpretObserved(m *machine, p *program, index int, args []int64, watch vmObserver) int64 {
 	m.enter()
 	f := &p.Funcs[index]
 	reg := make([]int64, len(f.Types))
@@ -210,6 +215,9 @@ func interpret(m *machine, p *program, index int, args []int64) int64 {
 	for pc := 0; ; pc++ {
 		i := &f.Code[pc]
 		m.line = i.Line
+		if watch != nil {
+			watch(m, f, pc, reg)
+		}
 		m.charge(1)
 		d, a, b := i.D, i.A, i.B
 		op := nameFor(i.Word, i.Ext)
@@ -269,7 +277,7 @@ func interpret(m *machine, p *program, index int, args []int64) int64 {
 			}
 			var v int64
 			if op == "call" {
-				v = interpret(m, p, a, params[:len(i.Args)])
+				v = interpretObserved(m, p, a, params[:len(i.Args)], watch)
 			} else {
 				v = m.callBuiltin(i.S, params[:len(i.Args)]...)
 			}

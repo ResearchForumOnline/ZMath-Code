@@ -31,6 +31,9 @@ Start a project
   zmath preview FILE [--no-open]       View .zm, .html or a site folder on loopback
 
 Use the language
+  zmath lsp                            Start a language server for your editor
+  zmath debug FILE [ARG ...]           Step through source and inspect values
+  zmath profile FILE [ARG ...]         Count executed VM instructions by line
   zmath pkg                            Add, pin and verify function libraries
   zmath check FILE                     Check source or bytecode
   zmath run FILE [ARG ...]             Run source, translated code or a build
@@ -275,6 +278,13 @@ func cli(a []string) error {
 	cmd := a[0]
 	a = a[1:]
 	switch cmd {
+	case "lsp":
+		if len(a) != 0 {
+			return errors.New("use zmath lsp on standard input and output")
+		}
+		return languageServer(os.Stdin, os.Stdout)
+	case "debug", "profile":
+		return debugCLI(cmd, a, os.Stdin, os.Stdout)
 	case "pkg":
 		return packageCLI(".", a, os.Stdout)
 	case "shell", "repl", "learn":
