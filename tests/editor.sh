@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run only in an isolated Linux CI job under Xvfb.
 set -eu
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
 root="$(pwd)"
 tmp="$(mktemp -d)"
 mkdir -p "$tmp/code" "$tmp/probe" "$tmp/demo"
@@ -13,4 +14,4 @@ tar -xzf "$tmp/code.tgz" -C "$tmp/code" --strip-components=1
 opts=("--user-data-dir=$tmp/user" "--extensions-dir=$tmp/extensions")
 "$tmp/code/bin/code" "${opts[@]}" --install-extension "$root/dist/zmath-code-0.1.5.vsix"
 export PATH="$(dirname "$ZMATH"):$PATH"
-timeout 120 "$tmp/code/code" "${opts[@]}" --disable-gpu --disable-workspace-trust --skip-welcome --skip-release-notes --disable-updates --extensionDevelopmentPath="$tmp/probe" --extensionTestsPath="$root/tests/editor.cjs" "$tmp/demo"
+timeout 120 "$tmp/code/code" "${opts[@]}" --no-sandbox --disable-gpu --disable-workspace-trust --skip-welcome --skip-release-notes --disable-updates --extensionDevelopmentPath="$tmp/probe" --extensionTestsPath="$root/tests/editor.cjs" "$tmp/demo"
