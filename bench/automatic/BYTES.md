@@ -25,3 +25,9 @@ python bench/automatic/byte_compare.py build/byte-probe 31
 ~~~
 
 This checks two vector lengths for three operations with the same answers and execution budgets. It excludes file reads, application startup and setup. Only the separate general protocol reports C, C++ and Rust comparisons.
+
+## Automatic signal filters
+
+For ordinary VM execution, four adjacent outputs can share an eight-sample input window. The compiler and VM share the coefficient check for symmetric five-tap filters with weights (1, −k, m, −k, 1). The VM checks that there is just one read-only source, a unit step, a single running sum and no observable operations in the skipped span. At least 256 positions must remain. Groups of four execute on private lanes using modular i64 arithmetic. One to four final iterations execute normally to restore every visible register. Each output costs two modeled products. The program pays exactly the original instruction budget.
+
+When the proof fails or fuel is insufficient the interpreter follows the original instructions. Debug and profile modes always visit each instruction and therefore do not use this shortcut. The C backend already recognized this filter. Check the standalone VM separately from the scored native program.

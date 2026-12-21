@@ -212,6 +212,7 @@ func interpretObserved(m *machine, p *program, index int, args []int64, watch vm
 	reg := make([]int64, len(f.Types))
 	copy(reg, args)
 	var params [maxArity]int64
+	lastWindow := -1
 	for pc := 0; ; pc++ {
 		i := &f.Code[pc]
 		m.line = i.Line
@@ -349,6 +350,11 @@ func interpretObserved(m *machine, p *program, index int, args []int64, watch vm
 				reg[d] = x & y
 			case "<":
 				reg[d] = truth(x < y)
+				// Try once per long run. Observers visit every instruction.
+				if watch == nil && lastWindow != pc && x >= 2 && x < y && y <= maxCells && y-x >= 256 {
+					lastWindow = pc
+					m.window(f, pc, reg)
+				}
 			case ">":
 				reg[d] = truth(x > y)
 			case "==":
