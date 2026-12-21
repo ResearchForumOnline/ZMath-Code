@@ -60,12 +60,12 @@ func sparseSum(code []instruction, pc int) string {
 if(r%[1]d==1 && r%[2]d>=0 && r%[3]d<=r%[4]d.n && r%[3]d>r%[2]d){
     while(r%[3]d-r%[2]d>64){
         I sz=(r%[3]d-r%[2]d-1)&~(I)63;
-        if(sz>2048)sz=2048;
+        if(sz>1024)sz=1024;
         if(budget<sz*14)break;
-        uint16_t where[2048]; I hits=0;
-        charge(sz*8);
+        uint16_t where[1024]; I hits=0;
+        charge(sz*9);
         for(I k=0;k<sz;k+=64){
-            U bits=(U)zm_eqmask(r%[4]d,r%[2]d+k,%[5]d,64);
+            U bits=(U)zm_compare_span(r%[4]d,r%[2]d+k,%[5]d,64,0);
             I n=zm_popcount((I)bits);
             where[hits]=(uint16_t)(k+zm_ctz((I)bits));
             bits&=bits-1;

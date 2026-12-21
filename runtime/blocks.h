@@ -52,15 +52,43 @@ static inline U zm_mask16(uint8x16_t cmp){
     uint8x16_t v=vandq_u8(cmp,weights);
     return vaddv_u8(vget_low_u8(v))|((U)vaddv_u8(vget_high_u8(v))<<8);
 }
+#if __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+/* Four independent byte comparisons, one 64-bit mask. Each pairwise
+ * addition combines disjoint bit weights, so no carry can escape. */
+static inline U zm_mask64(const uint8_t *a,const uint8_t *b,int diff,uint8_t value){
+    const uint8x16_t weights={1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
+    uint8x16_t parts[4];
+    for(int k=0;k<4;k++){
+        uint8x16_t other=diff?vld1q_u8(b+16*k):vdupq_n_u8(value);
+        parts[k]=vandq_u8(weights,vceqq_u8(vld1q_u8(a+16*k),other));
+    }
+    uint8x16_t left=vpaddq_u8(parts[0],parts[1]);
+    uint8x16_t right=vpaddq_u8(parts[2],parts[3]);
+    uint8x16_t pairs=vpaddq_u8(left,right);
+    return vget_lane_u64(vreinterpret_u64_u8(vpadd_u8(vget_low_u8(pairs),vget_high_u8(pairs))),0);
+}
+#endif
 #endif
 
-static inline I zm_compare(V v,I a,I b,I n,int diff){
-    if((U)n>64 || a<0 || a>v.n-n || (diff&&(b<0||b>v.n-n))) stop("invalid comparison span");
-    charge(n);
+/* Call only following a checked, charged span. */
+static inline I zm_compare_span(V v,I a,I b,I n,int diff){
     U out=0;
     I i=0;
 #ifdef ZM_BYTES
     if(!diff && (U)b>255)return 0;
+#if defined(__AVX512BW__)
+    if(n==64){
+        __m512i x=_mm512_loadu_si512((const void*)(v.p+a));
+        __m512i y=diff?_mm512_loadu_si512((const void*)(v.p+b)):_mm512_set1_epi8((char)b);
+        U match=(U)_mm512_cmpeq_epi8_mask(x,y);
+        return (I)(diff?~match:match);
+    }
+#elif defined(__aarch64__) && defined(__ARM_NEON) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    if(n==64){
+        U match=zm_mask64(v.p+a,diff?v.p+b:v.p,diff,(uint8_t)b);
+        return (I)(diff?~match:match);
+    }
+#endif
 #if defined(__AVX2__)
     for(;i+32<=n;i+=32){
         __m256i x=_mm256_loadu_si256((const __m256i *)(v.p+a+i));
@@ -84,6 +112,11 @@ static inline I zm_compare(V v,I a,I b,I n,int diff){
     for(;i<n;i++)out|=(U)(raw(v.p[a+i])==(diff?raw(v.p[b+i]):b))<<i;
     return (I)(diff ? out^(n==64?UINT64_MAX:((U)1<<n)-1) : out);
 }
+static inline I zm_compare(V v,I a,I b,I n,int diff){
+    if((U)n>64 || a<0 || a>v.n-n || (diff&&(b<0||b>v.n-n))) stop("invalid comparison span");
+    charge(n);
+    return zm_compare_span(v,a,b,n,diff);
+}
 static inline I zm_eqmask(V v,I a,I value,I n){return zm_compare(v,a,value,n,0);}
 static inline I zm_diffmask(V v,I a,I b,I n){return zm_compare(v,a,b,n,1);}
 
@@ -97,7 +130,7 @@ static inline I zm_decimal_pair(I value,I sep){
     unsigned char key=(unsigned char)_mm_movemask_epi8(_mm_cmpeq_epi8(input,_mm_set1_epi8((char)sep)));
     __m128i lanes=_mm_loadl_epi64((const __m128i*)zm_order[key]);
     __m128i d=_mm_shuffle_epi8(_mm_sub_epi8(input,_mm_set1_epi8(48)),lanes);
-    if(_mm_cvtsi128_si64(_mm_subs_epu8(d,_mm_set1_epi8(9))))return -1;
+    if(__builtin_expect(_mm_cvtsi128_si64(_mm_subs_epu8(d,_mm_set1_epi8(9)))!=0,0))return -1;
     __m128i sums=_mm_maddubs_epi16(d,_mm_set1_epi32(0x00010a64));
     return (I)(uint32_t)_mm_cvtsi128_si32(_mm_hadd_epi16(sums,sums));
 #elif defined(ZM_PAIR_TABLE) && defined(__aarch64__) && defined(__ARM_NEON) && defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
@@ -106,7 +139,7 @@ static inline I zm_decimal_pair(I value,I sep){
     unsigned key=vaddv_u8(vand_u8(flags,vceq_u8(input,vdup_n_u8((uint8_t)sep))));
     uint8x16_t digits=vcombine_u8(vsub_u8(input,vdup_n_u8(48)),vdup_n_u8(208));
     uint8x8_t d=vqtbl1_u8(digits,vld1_u8(zm_order[key]));
-    if(vmaxv_u8(d)>9)return -1;
+    if(__builtin_expect(vmaxv_u8(d)>9,0))return -1;
     uint16x4_t sums=vpadd_u16(vget_low_u16(vmull_u8(d,weights)),vget_high_u16(vmull_u8(d,weights)));
     return (I)vget_lane_u32(vreinterpret_u32_u16(vpadd_u16(sums,sums)),0);
 #else

@@ -182,7 +182,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		for j := g.Params; j < len(g.Types); j++ {
 			put("%s r%d={0};", ty(g.Types[j]), j)
 		}
-		put("charge(1);")
+		if qualifier == "" {
+			put("charge(1);")
+		}
 		start := map[int]bool{0: true}
 		for j, x := range g.Code {
 			switch x.Op {
@@ -203,7 +205,13 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				for end < len(g.Code) && !start[end] {
 					end++
 				}
-				put("L%d: charge(%d);", pc, end-pc)
+				cost := end - pc
+				// Short helpers have no back edge. Their entry cost can
+				// be accounted for together with their first block.
+				if pc == 0 && qualifier != "" {
+					cost++
+				}
+				put("L%d: charge(%d);", pc, cost)
 			}
 			prefix[pc] = out.String()[prev:]
 			prev = out.Len()
