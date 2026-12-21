@@ -194,11 +194,11 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+128<=n;i+=128){
+    for(;i+256<=n;i+=256){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-        for(int j=0;j<4;j++){
+        for(int j=0;j<8;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
             lanes[j%4]=_mm256_add_epi32(lanes[j%4],_mm256_sad_epu8(x,y));
@@ -235,22 +235,27 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t s=vdupq_n_u32(0);
 #ifdef __ARM_FEATURE_DOTPROD
-    /* Reuse eight dot-product accumulators in two waves. Each lane
-     * is bounded by 255 times the vector length, below 2^28. */
-    uint32x4_t partial[8]={0};
+    /* The two halves feed the same eight lanes. Even 128 paired
+     * differences fit in 16 bits (128 * 2 * 255 = 65280). Widen
+     * at each 16 KiB boundary to keep large spans exact. */
+    while(i+128<=n){
+        uint16x8_t local[8]={0};
+        I stopAt=i+16384<n?i+16384:n;
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+256<=n;i+=256){
+        for(;i+128<=stopAt;i+=128){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-        for(int j=0;j<16;j++){
-            uint8x16_t x=vld1q_u8(left+i+16*j),y=vld1q_u8(right+i+16*j);
-            partial[j%8]=vdotq_u32(partial[j%8],vabdq_u8(x,y),vdupq_n_u8(1));
+            for(int j=0;j<8;j++){
+                uint8x16_t x=vld1q_u8(left+i+16*j),y=vld1q_u8(right+i+16*j);
+                local[j]=vabal_u8(local[j],vget_low_u8(x),vget_low_u8(y));
+                local[j]=vabal_high_u8(local[j],x,y);
+            }
         }
+        for(int j=0;j<8;j++)s=vpadalq_u16(s,local[j]);
     }
-    for(int j=0;j<4;j++)s=vaddq_u32(s,vaddq_u32(partial[j],partial[j+4]));
 #endif
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(left+i), y=vld1q_u8(right+i);

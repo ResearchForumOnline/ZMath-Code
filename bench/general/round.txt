@@ -1,2 +1,2 @@
-41
-Reduce cold instruction footprint by bounding Arm reduction cleanup and duplication of paired mask loops. Fixed protocol and first complete correct run.
+42
+Accumulate Arm byte distances directly within bounded 16-bit tiles, issue two waves on AVX2 and compare AVX-512 masks without a shuffle table. Fixed protocol and first complete correct run.
