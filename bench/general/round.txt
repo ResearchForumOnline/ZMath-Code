@@ -1,2 +1,2 @@
-39
-Separate Arm matrix square sums and limit live column slices on the dot product path. Keep the round 38 distance scan. Fixed protocol and first complete correct run.
+40
+Use short masked loads for independently aligned distance streams and bound bitmap tails on Arm and AVX-512. Retain round 39 matrix changes. Fixed protocol and first complete correct run.
