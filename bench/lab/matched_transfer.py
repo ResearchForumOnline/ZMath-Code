@@ -12,6 +12,7 @@ def run(*args,**kw):sp.run(args,check=True,timeout=170,**kw)
 base='0f0a03fbb81e2696b6b915bf890c8ccde1c51946'
 head=sp.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
 lab=sp.check_output(['git','rev-parse','HEAD'],cwd=project,text=True).strip()
+assert head=="8d388839be7b8631331473fedff7e2a73769e360"
 hosts=dict(os=platform.system(),arch=platform.machine(),commit=lab,head=head,baseline=base)
 dest=root/'build'/'automatic'
 dest.mkdir(exist_ok=False,parents=True)
