@@ -8,7 +8,8 @@ compiler and passed the full cross-platform protocol independently.
 import hashlib,json,os,platform,random,statistics,subprocess as sp,sys,time
 from pathlib import Path
 from independent import check
-from abi_mask import plans,FULL
+from fenced import boundaries
+from columns import plans,FULL
 import resource
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'general'))
 from build import HERE,ROOT,OUT,ZIG,EXT,BIN,prepare
@@ -21,7 +22,7 @@ def run(args):
     sp.run(args,timeout=120,check=True)
 
 def main():
-    rnd=random.Random(98552315)
+    rnd=random.Random(61445526)
     source=OUT/'lab.c'
     prepare()
     os.chdir(ROOT/'development-compiler')
@@ -33,15 +34,21 @@ def main():
     emitted=digest(base.encode())
     assert emitted=='94c864cf2d0bf668fcfbbda1bd9d3da3f23afd32cf7c5017032118f16febd7c6'
     cc=[ZIG,'cc','-O3']
+    native=sp.check_output(cc+['-dM','-E',HERE/'driver.c'],text=True)
+    fence_checks={'native':boundaries(source,cc)}
+    if sys.platform=='linux':
+        assert '__AVX2__ ' in native
+        cc.append('-mcpu=x86_64_v3')
+        fence_checks['x86_64_v3']=boundaries(source,cc)
     c17=cc+['-std=c17','-c']
     link=cc+([] if EXT else ['-pthread'])
     run(c17+['-D_POSIX_C_SOURCE=200809L',HERE/'kernel_clock.c','-o','kernel.o'])
     run(c17+[HERE/'driver.c','-o','full.o'])
     flags=sp.check_output(cc+['-dM','-E',HERE/'driver.c'],text=True)
-    info=dict(os=platform.system(),arch=platform.machine(),emitted=emitted,
+    info=dict(fence=fence_checks,native_vbmi="__AVX512VBMI__ " in native,linux_target="x86_64_v3" if sys.platform=="linux" else "",os=platform.system(),arch=platform.machine(),emitted=emitted,
               commit=sp.check_output(['git','rev-parse','HEAD'],text=True).strip(),
               features=[s for s in flags.splitlines() if any(x in s for x in
-                ['__AVX512BW__','__AVX512VPOPCNTDQ__','__AVX2__','__ARM_FEATURE_DOTPROD','__ARM_NEON '])])
+                ['__AVX512BW__','__AVX512VPOPCNTDQ__','__AVX2__','__ARM_FEATURE_MATMUL_INT8','__AVX512VBMI__','__ARM_FEATURE_DOTPROD','__ARM_NEON '])])
     print(info,flush=True)
     suite=plans(base,flags)
     oracle=Answers()
@@ -65,7 +72,7 @@ def main():
     info.update(builds=builds)
     Path('host.json').write_text(json.dumps(info,indent=2))
     print('Built',len(builds),'different source candidates.',flush=True)
-    for kind,windows in [('kernel',45),('full',81)]:
+    for kind,windows in [('kernel',69),]:
         samples=[]
         order_rng=random.Random(963432)
         for i in range(windows):
