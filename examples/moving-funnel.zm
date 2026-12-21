@@ -1,0 +1,28 @@
+# A moving, reversible difference on the 32-position V14 ring.
+# Carry the previous rank through block boundaries. The CLI flow encoder
+# also learns probability counts and frames the stream for transport.
+fn stepword(current: i64, prev: i64) -> i64:
+    let d = ((current-prev+16)&31)-16
+    return v14((d<<1) ^ (d>>63))
+
+fn restoreword(word: i64, prev: i64) -> i64:
+    let z = unv14(word)
+    return (prev + ((z>>1) ^ -(z&1))) & 31
+
+fn main():
+    for i in range(32):
+        for j in range(32):
+            assert(restoreword(stepword(j,i),i)==j)
+    let sender = 0
+    let receiver = 0
+    let count = 0
+    for block in range(16):
+        for offset in range(1024):
+            let rank = (31 + block*7 + offset*3)&31
+            let stored = stepword(rank,sender)
+            sender = rank
+            receiver = restoreword(stored,receiver)
+            assert(receiver==rank)
+            count += 1
+        print("Block",block+1,"last rank",receiver)
+    print("Verified rank transitions",count)

@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -74,15 +75,21 @@ type pkgLock struct {
 	Packages []pkgRecord `json:"packages"`
 }
 
+// Delay package parsing tables until a command uses a package.
+// Short programs without imports only need the core VM.
+func packagePattern(pattern string) func() *regexp.Regexp {
+	return sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(pattern) })
+}
+
 var (
-	pkgName    = regexp.MustCompile("^[a-z][a-z0-9_]{0,47}$")
-	pkgVersion = regexp.MustCompile("^(0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})$")
-	pkgHash    = regexp.MustCompile("^[0-9a-f]{64}$")
-	pinnedRepo = regexp.MustCompile("^github:([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})((/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,6})@([a-f0-9]{40})$")
+	pkgName    = packagePattern("^[a-z][a-z0-9_]{0,47}$")
+	pkgVersion = packagePattern("^(0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})$")
+	pkgHash    = packagePattern("^[0-9a-f]{64}$")
+	pinnedRepo = packagePattern("^github:([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})((/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,6})@([a-f0-9]{40})$")
 )
 
 func (m pkgMeta) valid() bool {
-	return pkgName.MatchString(m.Name) && pkgVersion.MatchString(m.Version)
+	return pkgName().MatchString(m.Name) && pkgVersion().MatchString(m.Version)
 }
 func hashSource(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 func pkgRead(dir, path string, limit int) ([]byte, error) {
@@ -130,8 +137,8 @@ func readLock(dir string) (pkgLock, error) {
 	}
 	seen := map[string]bool{}
 	for _, p := range l.Packages {
-		if !p.valid() || !pkgHash.MatchString(p.Hash) || seen[p.Name] ||
-			(p.Origin != "local" && p.Origin != "std:stats" && !pinnedRepo.MatchString(p.Origin)) {
+		if !p.valid() || !pkgHash().MatchString(p.Hash) || seen[p.Name] ||
+			(p.Origin != "local" && p.Origin != "std:stats" && !pinnedRepo().MatchString(p.Origin)) {
 			return l, errors.New("invalid or duplicate package in zmath.lock")
 		}
 		seen[p.Name] = true
@@ -245,7 +252,7 @@ func getLibrary(origin string) (pkgRecord, []byte, error) {
 		src = []byte(statsLibrary)
 	} else {
 		read := func(file string) ([]byte, error) { return pkgRead(origin, file, maxSource) }
-		if m := pinnedRepo.FindStringSubmatch(origin); m != nil {
+		if m := pinnedRepo().FindStringSubmatch(origin); m != nil {
 			url := "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[5] + m[3] + "/"
 			read = func(file string) ([]byte, error) { return fetchPackageFile(url + file) }
 		} else if strings.HasPrefix(origin, "github:") || strings.HasPrefix(origin, "std:") || strings.Contains(origin, "://") {
@@ -404,7 +411,7 @@ func withPackages(dir, sourceText string) (string, error) {
 		if len(fields) < 2 || fields[0] != "use" || fields[1] == "=" {
 			break
 		}
-		if len(fields) != 2 || !pkgName.MatchString(fields[1]) {
+		if len(fields) != 2 || !pkgName().MatchString(fields[1]) {
 			return "", diagnostic{i + 1, "use one package name per line"}
 		}
 		names = append(names, fields[1])

@@ -568,7 +568,7 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 	case "valid14":
 		return truth(decodeWord(a[0]) >= 0)
 	case "mirror":
-		return m.word(m.decode(a[0]) ^ 31)
+		return m.zmirror(a[0])
 	case "phase":
 		return phases[m.decode(a[0])][m.index(a[1], 2, "phase position")]
 	case "showword":

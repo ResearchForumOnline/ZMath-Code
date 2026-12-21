@@ -10,6 +10,8 @@ zmath funnel unpack digits.zmf -o copy.v14
 
 All three commands accept a file or standard input (`-`) and require a new output path. Maximum original size is 8 MiB. Each encoder checks the complete round trip in memory before writing. Keep the source file. ZMF1 is experimental and has no long-term compatibility promise. The CLI does not automatically compress normal builds.
 
+For a continuous stream use [the moving funnel](FLOW.md). It has a separate frame format and can use V14 for the entire wire representation.
+
 ## Quick transport or size search
 
 Use `quick` to skip the entropy models. It validates the 14-bit words, stores their five-bit ranks and keeps the frame checks. Other data is stored literally with 18 bytes of overhead. Use `pack` to search for the smallest frame. A normal program stays a .zmb. Unpacking an archive only writes a file.

@@ -1,2 +1,2 @@
-32
-Round 22 scheduling baseline. Compose proven sign projections for AVX2 without AVX512BW and stripe AVX512BW sums over four independent lanes. Retain original ARM scheduling. Keep file driver, fixtures, kernels in task.zm, controls, flags, ordering, oracle and first complete correct run. CLI reader and optional V14 archives measured separately.
+33
+Retain Round 32 carry composition and AVX512BW. Stream AVX2 differences in six-vector groups onto two sums. Shorten AVX2 and ARM filter schedules. Package initialization, ZMF2 and CLI file handling are separate. Same tasks, driver, flags, fixtures, timing, oracle and first complete correct run.

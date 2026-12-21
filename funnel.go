@@ -269,9 +269,12 @@ func funnelUnpack(data []byte) ([]byte, error) {
 	return vals, nil
 }
 
-const funnelHelp = "zmath funnel pack INPUT -o ARCHIVE.zmf\nzmath funnel quick INPUT -o ARCHIVE.zmf\nzmath funnel unpack ARCHIVE.zmf -o OUTPUT\nExperimental lossless archive for bytes and packed V14 groups. 8 MiB limit. Keeps the input and refuses to overwrite an output. Checksums detect accidental corruption. This is not encryption."
+const funnelHelp = "zmath funnel pack INPUT -o ARCHIVE.zmf\nzmath funnel quick INPUT -o ARCHIVE.zmf\nzmath funnel unpack ARCHIVE.zmf -o OUTPUT\nExperimental lossless archive for bytes and packed V14 groups. 8 MiB limit. Keeps the input and refuses to overwrite an output. Checksums detect accidental corruption. This is not encryption.\n\n" + flowHelp
 
 func funnelCLI(a []string, out io.Writer) error {
+	if len(a) > 0 && (a[0] == "flow" || a[0] == "unflow") {
+		return flowCLI(a, out)
+	}
 	if len(a) == 0 || len(a) == 1 && (a[0] == "--help" || a[0] == "help") {
 		fmt.Fprintln(out, funnelHelp)
 		return nil
