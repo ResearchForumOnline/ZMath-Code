@@ -28,6 +28,9 @@ Pass 10 for the example's target. Keep data valid throughout the call. The compi
 * `diffmask(v,a,b,n)` sets a bit wherever corresponding elements at offsets a and b differ. Both comparison primitives accept 0 through 64 elements, check every span and charge for n comparisons.
 * `popcount(x)` counts bits in the 64-bit representation. `ctz(x)` counts trailing zero bits, with 64 for zero.
 * `u16le(v,i)` and `u64le(v,i)` read two or eight consecutive bytes, least significant first. The wider result preserves all 64 bits. The ordinary integer-vector implementation also checks each element fits a byte.
+* `decimal_pair(word,separator)` decodes two ASCII fields of one to three digits, each followed by the same non-digit byte. The first value occupies bits 0–15 and the second occupies bits 16–31. A missing delimiter, wider field or invalid digit returns −1. A caller can fall back to a general parser.
+
+An eligible loop over byte positions may collect matches for a constant byte before calling a read-only helper at each matching offset. The compiler preserves input order, handles dense regions and charges for every test and call. See [the additional replay checks](../bench/practical/sparse.py).
 
 The compiler can move a range check before certain read-only loops, with a checked fallback. It computes bounds before narrowing vector values. On supported Clang targets it can execute independent byte reductions in parallel or combine a running sum with a prefix maximum using a vector scan. The latter preserves the incoming sum and falls back when the next block might overflow. The source remains ordinary integer code. `ZMATH_SCALAR=1` disables loop transformations for comparison. Explicit comparison masks may still use the CPU's vector instructions.
 

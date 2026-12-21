@@ -1,6 +1,6 @@
 # Practical file tasks • frozen protocol 01
 
-The [five-round engineering report](RESULTS.md) contains the measured outcomes. The [native interface guide](../../docs/BYTE-KERNELS.md) explains how to use the experimental compiler.
+See the [seven-round follow-up](FOLLOWUP.md) for the final candidate, [first five rounds](RESULTS.md) for the previous result and [native interface guide](../../docs/BYTE-KERNELS.md) for the experimental compiler.
 
 This is a development experiment on a separate branch. Use the first complete correct three-host result per compiler candidate. Retain every completed round and disclose technical retries. No reruns to chase timing variation, dropped outliers, or substitution of paired statistics for losses. Freeze the inputs, tasks, references, driver, flags and schedule before the first hosted timing. Development improvements may change ZMath source or compiler, with the same outputs and computational scope.
 

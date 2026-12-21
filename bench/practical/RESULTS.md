@@ -1,5 +1,7 @@
 # ZMath Code on five practical file tasks
 
+This report records rounds 01–05. The [follow-up](FOLLOWUP.md) keeps those rounds and adds two more candidates under the same protocol.
+
 **21 December 2026 • Experimental branch • [Final measured commit](https://github.com/ResearchForumOnline/ZMath-Code/commit/ba3fd134fbaccbd0ad556fa4351e9c0da24e503f)**
 
 ZMath recorded a lower median in **45 of 45 batch comparisons** and **40 of 45 single-launch comparisons**. The strongest result came from processing many requests in one worker. Across 15 task and host combinations, the geometric mean of the fastest reference median divided by the ZMath median was **1.479×** for batches and **1.035×** for a new process per request.

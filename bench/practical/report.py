@@ -4,8 +4,11 @@ from audit import DEST, HOSTS, MODES, TASKS, REFS
 
 rows=list(csv.DictReader((DEST/'comparisons.csv').open()))
 rounds=sorted(set(r['round'] for r in rows))
-assert rounds==['01','02','03','04','05'] and len(rows)==450
-labels=['Scalar byte loops','Comparison masks','Vector reductions','Block CSV reader','Fixed spans']
+assert rounds==[f'{i+1:02d}' for i in range(len(rounds))] and len(rows)==90*len(rounds)
+latest=rounds[-1]
+labels=['Scalar byte loops','Comparison masks','Vector reductions','Block CSV reader','Fixed spans',
+        'Sparse sums and decimal pairs','Wide masks and span charging']
+assert len(labels)>=len(rounds)
 titles=['32 requests per launch','One request per launch']
 def pick(**kw):
     return [r for r in rows if all(r[k]==v for k,v in kw.items())]
@@ -48,9 +51,10 @@ htmls.append('''}
 <h1>Five practical file tasks</h1>
 <p>How often did ZMath finish first against each C, C++ and Rust implementation? The final candidate ran on Windows x64, Linux x64 and macOS Arm64. Each mode has 45 head-to-head comparisons.</p><div class="grid">''')
 for m,caption in zip(MODES,titles):
-    htmls.append(f'<div class="score">{caption}{badge(pick(round="05",mode=m))}</div>')
+    htmls.append(f'<div class="score">{caption}{badge(pick(round=latest,mode=m))}</div>')
 htmls.append('''</div></header>
-<h2>Progress over five rounds</h2>
+<h2>Original five rounds and follow-up</h2>
+<p class="note">Round 05 closed the first study. Subsequent candidates target the remaining losses using the same protocol. This is optimization on known inputs. Hosts can differ between rounds.</p>
 <p class="note">A win requires a smaller median time per request. Every row uses the full three-host run for that candidate. Click a round number for the original jobs.</p>
 <div class="scroll"><table><thead><tr><th>Candidate</th><th>Batch wins</th><th>Single wins</th><th>Batch wins, interval above 1×</th><th>Single wins, interval above 1×</th></tr></thead><tbody>''')
 for r,label in zip(rounds,labels):
@@ -62,7 +66,7 @@ htmls.append('''</tbody></table></div>
 <p class="note">Choose a round and launch mode. Times are median milliseconds per request. The ratio divides the control median by the ZMath median. Green means ZMath took less time. Orange means the control took less time or tied. A dot next to a ratio marks a ZMath win whose paired interval lies entirely above 1×.</p>''')
 def tab(name,k,caption,default):
     htmls.append(f'<div class="tab"><input type="radio" name="{name}" id="{k}" {"checked" if default else ""}><label for="{k}">{caption}</label></div>')
-for r in rounds: tab('round','r'+r,'Round '+r,r=='05')
+for r in rounds: tab('round','r'+r,'Round '+r,r==latest)
 htmls.append('<br>')
 for m,label in zip(MODES,titles):tab('mode',m,label,m=='batch')
 for r,label in zip(rounds,labels):
@@ -92,5 +96,5 @@ htmls.append('''<section><h3>How to read the results</h3>
 <p>The tasks cover literal HTML search, two numeric CSV fields, a Sobel calculation on one image channel, changed-run sizing between two executables and a moving maximum on <a href="https://doi.org/10.24432/C58K54">UCI electricity readings</a>. The source archive includes credits, preparation and statistical scripts.</p>
 <a href="https://github.com/ResearchForumOnline/ZMath-Code/tree/bench/practical-01/bench/practical">Source, protocol and raw evidence ↗</a>
 </section></main></body></html>''')
-(DEST/'report.html').write_text('\n'.join(htmls)+'\n',encoding='utf-8',newline='\n')
+(DEST/'report.html').write_text('\n'.join(htmls).replace('.r05.set{','.r'+latest+'.set{')+'\n',encoding='utf-8',newline='\n')
 print('Rendered',len(rows),'comparisons')

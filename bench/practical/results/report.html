@@ -40,17 +40,26 @@ main:has(#r05:checked):has(#batch:checked) .r05.batch{display:block}
 
 main:has(#r05:checked):has(#latency:checked) .r05.latency{display:block}
 
+main:has(#r06:checked):has(#batch:checked) .r06.batch{display:block}
+
+main:has(#r06:checked):has(#latency:checked) .r06.latency{display:block}
+
+main:has(#r07:checked):has(#batch:checked) .r07.batch{display:block}
+
+main:has(#r07:checked):has(#latency:checked) .r07.latency{display:block}
+
 }
 @media(max-width:600px){main{padding:12px}th,td{padding:9px 10px}section{padding:15px}summary{padding:13px}summary small{display:none}}
-@media print{.tab{display:none}main{padding:0}.set{display:none!important}.r05.set{display:block!important}.scroll{overflow:visible}table{font-size:11px}section,details{break-inside:avoid}}
+@media print{.tab{display:none}main{padding:0}.set{display:none!important}.r07.set{display:block!important}.scroll{overflow:visible}table{font-size:11px}section,details{break-inside:avoid}}
 </style><body><main>
 <header><div class="eyebrow">ZMATH CODE &nbsp; / &nbsp; ENGINEERING RESULTS &nbsp; / &nbsp; 21 DEC 2026</div>
 <h1>Five practical file tasks</h1>
 <p>How often did ZMath finish first against each C, C++ and Rust implementation? The final candidate ran on Windows x64, Linux x64 and macOS Arm64. Each mode has 45 head-to-head comparisons.</p><div class="grid">
 <div class="score">32 requests per launch<strong>45<small> / 45</small></strong><span>45 wins with interval above 1×</span></div>
-<div class="score">One request per launch<strong>40<small> / 45</small></strong><span>38 wins with interval above 1×</span></div>
+<div class="score">One request per launch<strong>45<small> / 45</small></strong><span>42 wins with interval above 1×</span></div>
 </div></header>
-<h2>Progress over five rounds</h2>
+<h2>Original five rounds and follow-up</h2>
+<p class="note">Round 05 closed the first study. Subsequent candidates target the remaining losses using the same protocol. This is optimization on known inputs. Hosts can differ between rounds.</p>
 <p class="note">A win requires a smaller median time per request. Every row uses the full three-host run for that candidate. Click a round number for the original jobs.</p>
 <div class="scroll"><table><thead><tr><th>Candidate</th><th>Batch wins</th><th>Single wins</th><th>Batch wins, interval above 1×</th><th>Single wins, interval above 1×</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50715343171">01</a> &nbsp;Scalar byte loops</td><td>0/45</td><td>0/45</td><td>0</td><td>0</td></tr>
@@ -58,6 +67,8 @@ main:has(#r05:checked):has(#latency:checked) .r05.latency{display:block}
 <tr><td><a href="https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50716622912">03</a> &nbsp;Vector reductions</td><td>42/45</td><td>42/45</td><td>40</td><td>33</td></tr>
 <tr><td><a href="https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50717405318">04</a> &nbsp;Block CSV reader</td><td>45/45</td><td>37/45</td><td>44</td><td>31</td></tr>
 <tr><td><a href="https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50717811664">05</a> &nbsp;Fixed spans</td><td>45/45</td><td>40/45</td><td>45</td><td>38</td></tr>
+<tr><td><a href="https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50719447158">06</a> &nbsp;Sparse sums and decimal pairs</td><td>45/45</td><td>43/45</td><td>45</td><td>34</td></tr>
+<tr><td><a href="https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50720047558">07</a> &nbsp;Wide masks and span charging</td><td>45/45</td><td>45/45</td><td>45</td><td>42</td></tr>
 </tbody></table></div>
 <h2>Inspect a comparison</h2>
 <p class="note">Choose a round and launch mode. Times are median milliseconds per request. The ratio divides the control median by the ZMath median. Green means ZMath took less time. Orange means the control took less time or tied. A dot next to a ratio marks a ZMath win whose paired interval lies entirely above 1×.</p>
@@ -65,7 +76,9 @@ main:has(#r05:checked):has(#latency:checked) .r05.latency{display:block}
 <div class="tab"><input type="radio" name="round" id="r02" ><label for="r02">Round 02</label></div>
 <div class="tab"><input type="radio" name="round" id="r03" ><label for="r03">Round 03</label></div>
 <div class="tab"><input type="radio" name="round" id="r04" ><label for="r04">Round 04</label></div>
-<div class="tab"><input type="radio" name="round" id="r05" checked><label for="r05">Round 05</label></div>
+<div class="tab"><input type="radio" name="round" id="r05" ><label for="r05">Round 05</label></div>
+<div class="tab"><input type="radio" name="round" id="r06" ><label for="r06">Round 06</label></div>
+<div class="tab"><input type="radio" name="round" id="r07" checked><label for="r07">Round 07</label></div>
 <br>
 <div class="tab"><input type="radio" name="mode" id="batch" checked><label for="batch">32 requests per launch</label></div>
 <div class="tab"><input type="radio" name="mode" id="latency" ><label for="latency">One request per launch</label></div>
@@ -926,6 +939,350 @@ main:has(#r05:checked):has(#latency:checked) .r05.latency{display:block}
 <td class="w" title="Paired median 1.03821365, 95% interval [1.01747638, 1.04761106], faster on 68/101 pairs">2.537792<small>1.0522× •</small></td>
 <td class="w" title="Paired median 1.03764921, 95% interval [1.01703526, 1.0580013], faster on 68/101 pairs">2.539292<small>1.0528× •</small></td>
 <td class="w" title="Paired median 1.03935074, 95% interval [1.02090307, 1.0593084], faster on 75/101 pairs">2.556959<small>1.0601× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+</div>
+<div class="set r06 batch"><p class="note">06 &nbsp;·&nbsp; Sparse sums and decimal pairs &nbsp; / &nbsp; 32 requests per launch</p>
+<details open><summary>Windows &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.236503</td>
+<td class="w" title="Paired median 1.73239137, 95% interval [1.68718091, 1.76870767], faster on 31/31 pairs">0.406972<small>1.7208× •</small></td>
+<td class="w" title="Paired median 1.72402261, 95% interval [1.69374745, 1.74811167], faster on 31/31 pairs">0.407309<small>1.7222× •</small></td>
+<td class="w" title="Paired median 1.73059079, 95% interval [1.7104876, 1.77040962], faster on 31/31 pairs">0.408644<small>1.7279× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.241684</td>
+<td class="w" title="Paired median 1.4364449, 95% interval [1.40623053, 1.47229854], faster on 31/31 pairs">0.350313<small>1.4495× •</small></td>
+<td class="w" title="Paired median 1.44433227, 95% interval [1.43012609, 1.4639999], faster on 31/31 pairs">0.348966<small>1.4439× •</small></td>
+<td class="w" title="Paired median 1.42265649, 95% interval [1.4012844, 1.44595996], faster on 31/31 pairs">0.344453<small>1.4252× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.318400</td>
+<td class="w" title="Paired median 1.92743227, 95% interval [1.89069166, 1.93865153], faster on 31/31 pairs">0.622616<small>1.9555× •</small></td>
+<td class="w" title="Paired median 1.92811747, 95% interval [1.89090969, 1.98406422], faster on 31/31 pairs">0.631916<small>1.9847× •</small></td>
+<td class="w" title="Paired median 1.95589635, 95% interval [1.9164945, 1.98847462], faster on 31/31 pairs">0.631756<small>1.9842× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.283891</td>
+<td class="w" title="Paired median 1.19184076, 95% interval [1.1599023, 1.23621289], faster on 29/31 pairs">0.338206<small>1.1913× •</small></td>
+<td class="w" title="Paired median 1.17980272, 95% interval [1.14417693, 1.22493743], faster on 29/31 pairs">0.329491<small>1.1606× •</small></td>
+<td class="w" title="Paired median 1.24566398, 95% interval [1.19157148, 1.26974297], faster on 30/31 pairs">0.348313<small>1.2269× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.382759</td>
+<td class="w" title="Paired median 1.25547905, 95% interval [1.23348681, 1.27291895], faster on 31/31 pairs">0.479856<small>1.2537× •</small></td>
+<td class="w" title="Paired median 1.23089876, 95% interval [1.22416906, 1.2451894], faster on 31/31 pairs">0.474025<small>1.2384× •</small></td>
+<td class="w" title="Paired median 1.17759539, 95% interval [1.16601596, 1.18627032], faster on 31/31 pairs">0.453706<small>1.1854× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>Linux &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.077199</td>
+<td class="w" title="Paired median 2.11771962, 95% interval [2.04143236, 2.16136457], faster on 31/31 pairs">0.164445<small>2.1301× •</small></td>
+<td class="w" title="Paired median 2.11150304, 95% interval [2.03892159, 2.14715421], faster on 31/31 pairs">0.163751<small>2.1212× •</small></td>
+<td class="w" title="Paired median 2.13818832, 95% interval [2.09578109, 2.16763697], faster on 31/31 pairs">0.164914<small>2.1362× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.090723</td>
+<td class="w" title="Paired median 1.17797322, 95% interval [1.16264822, 1.18898068], faster on 31/31 pairs">0.105701<small>1.1651× •</small></td>
+<td class="w" title="Paired median 1.16993916, 95% interval [1.1609738, 1.17583195], faster on 31/31 pairs">0.105520<small>1.1631× •</small></td>
+<td class="w" title="Paired median 1.19847154, 95% interval [1.19040142, 1.20930209], faster on 31/31 pairs">0.108360<small>1.1944× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.162596</td>
+<td class="w" title="Paired median 2.79691767, 95% interval [2.78518761, 2.81005783], faster on 31/31 pairs">0.455585<small>2.8019× •</small></td>
+<td class="w" title="Paired median 2.79862973, 95% interval [2.77944913, 2.80875152], faster on 31/31 pairs">0.455046<small>2.7986× •</small></td>
+<td class="w" title="Paired median 2.8498222, 95% interval [2.83434729, 2.86507573], faster on 31/31 pairs">0.462343<small>2.8435× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.073226</td>
+<td class="w" title="Paired median 1.72963832, 95% interval [1.6978951, 1.77121863], faster on 31/31 pairs">0.125560<small>1.7147× •</small></td>
+<td class="w" title="Paired median 1.74292082, 95% interval [1.690414, 1.79380776], faster on 31/31 pairs">0.125486<small>1.7137× •</small></td>
+<td class="w" title="Paired median 1.86983686, 95% interval [1.82066479, 1.96204517], faster on 31/31 pairs">0.137295<small>1.8749× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.192857</td>
+<td class="w" title="Paired median 1.51713748, 95% interval [1.50845331, 1.52482158], faster on 31/31 pairs">0.298546<small>1.5480× •</small></td>
+<td class="w" title="Paired median 1.51272842, 95% interval [1.50628693, 1.52073046], faster on 31/31 pairs">0.294822<small>1.5287× •</small></td>
+<td class="w" title="Paired median 1.33482604, 95% interval [1.32702765, 1.35371061], faster on 31/31 pairs">0.261459<small>1.3557× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>macOS &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.180693</td>
+<td class="w" title="Paired median 1.62042248, 95% interval [1.57553421, 1.6681734], faster on 26/31 pairs">0.293758<small>1.6257× •</small></td>
+<td class="w" title="Paired median 1.60942692, 95% interval [1.56103393, 1.68316025], faster on 28/31 pairs">0.299634<small>1.6582× •</small></td>
+<td class="w" title="Paired median 1.62026199, 95% interval [1.59533699, 1.65944553], faster on 27/31 pairs">0.292770<small>1.6203× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.167051</td>
+<td class="w" title="Paired median 1.26209994, 95% interval [1.20101117, 1.34869017], faster on 26/31 pairs">0.209941<small>1.2567× •</small></td>
+<td class="w" title="Paired median 1.23988821, 95% interval [1.20542895, 1.28349158], faster on 25/31 pairs">0.200841<small>1.2023× •</small></td>
+<td class="w" title="Paired median 1.26544768, 95% interval [1.18786716, 1.29791309], faster on 27/31 pairs">0.214267<small>1.2826× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.238049</td>
+<td class="w" title="Paired median 1.71451126, 95% interval [1.65791649, 1.7609473], faster on 31/31 pairs">0.420678<small>1.7672× •</small></td>
+<td class="w" title="Paired median 1.6942334, 95% interval [1.67081722, 1.75104947], faster on 30/31 pairs">0.428971<small>1.8020× •</small></td>
+<td class="w" title="Paired median 1.50034268, 95% interval [1.47741314, 1.56852109], faster on 28/31 pairs">0.364514<small>1.5313× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.163637</td>
+<td class="w" title="Paired median 1.20050766, 95% interval [1.14894553, 1.25020948], faster on 25/31 pairs">0.196023<small>1.1979× •</small></td>
+<td class="w" title="Paired median 1.23704307, 95% interval [1.20727138, 1.28644279], faster on 25/31 pairs">0.202155<small>1.2354× •</small></td>
+<td class="w" title="Paired median 1.73169064, 95% interval [1.64379219, 1.80944088], faster on 30/31 pairs">0.279789<small>1.7098× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.278664</td>
+<td class="w" title="Paired median 1.32967056, 95% interval [1.2832101, 1.34436831], faster on 28/31 pairs">0.361523<small>1.2973× •</small></td>
+<td class="w" title="Paired median 1.31396241, 95% interval [1.27313787, 1.33617303], faster on 27/31 pairs">0.350276<small>1.2570× •</small></td>
+<td class="w" title="Paired median 1.40608809, 95% interval [1.38999331, 1.44897705], faster on 28/31 pairs">0.390044<small>1.3997× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+</div>
+<div class="set r06 latency"><p class="note">06 &nbsp;·&nbsp; Sparse sums and decimal pairs &nbsp; / &nbsp; One request per launch</p>
+<details open><summary>Windows &nbsp; <small>14 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">5.611600</td>
+<td class="w" title="Paired median 1.03116006, 95% interval [1.02529539, 1.03889852], faster on 85/101 pairs">5.784400<small>1.0308× •</small></td>
+<td class="w" title="Paired median 1.03493867, 95% interval [1.02815476, 1.04662153], faster on 87/101 pairs">5.836300<small>1.0400× •</small></td>
+<td class="w" title="Paired median 1.03065773, 95% interval [1.02498622, 1.03657802], faster on 86/101 pairs">5.774200<small>1.0290× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">5.615100</td>
+<td class="w" title="Paired median 1.01994057, 95% interval [1.01151435, 1.02537597], faster on 72/101 pairs">5.753100<small>1.0246× •</small></td>
+<td class="w" title="Paired median 1.01981959, 95% interval [1.01302225, 1.02829442], faster on 75/101 pairs">5.727600<small>1.0200× •</small></td>
+<td class="w" title="Paired median 1.01714709, 95% interval [1.01441483, 1.02346638], faster on 72/101 pairs">5.706000<small>1.0162× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">5.687700</td>
+<td class="w" title="Paired median 1.05503255, 95% interval [1.04675849, 1.06180742], faster on 98/101 pairs">5.988800<small>1.0529× •</small></td>
+<td class="w" title="Paired median 1.05974742, 95% interval [1.05276269, 1.06506389], faster on 98/101 pairs">6.003000<small>1.0554× •</small></td>
+<td class="w" title="Paired median 1.05613448, 95% interval [1.04839913, 1.0669884], faster on 94/101 pairs">6.012200<small>1.0571× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">5.629100</td>
+<td class="w" title="Paired median 1.01545855, 95% interval [1.00536614, 1.02884843], faster on 61/101 pairs">5.732000<small>1.0183× •</small></td>
+<td class="w" title="Paired median 1.01036687, 95% interval [1.00234143, 1.02087959], faster on 62/101 pairs">5.718800<small>1.0159× •</small></td>
+<td class="w" title="Paired median 1.01205063, 95% interval [1.00510427, 1.0163455], faster on 65/101 pairs">5.700500<small>1.0127× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">5.767800</td>
+<td class="w" title="Paired median 1.00227273, 95% interval [0.99602103, 1.00830193], faster on 55/101 pairs">5.787300<small>1.0034×</small></td>
+<td class="w" title="Paired median 1.01344758, 95% interval [1.01023399, 1.01861904], faster on 76/101 pairs">5.824100<small>1.0098× •</small></td>
+<td class="w" title="Paired median 1.00971802, 95% interval [1.00493395, 1.0178924], faster on 65/101 pairs">5.820300<small>1.0091× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>Linux &nbsp; <small>13 wins with interval above 1×</small><span>14 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.958882</td>
+<td class="w" title="Paired median 1.0754625, 95% interval [1.06773762, 1.08091387], faster on 99/101 pairs">1.024306<small>1.0682× •</small></td>
+<td class="w" title="Paired median 1.07594628, 95% interval [1.0718924, 1.08579323], faster on 99/101 pairs">1.028402<small>1.0725× •</small></td>
+<td class="w" title="Paired median 1.08473993, 95% interval [1.07961212, 1.08820641], faster on 100/101 pairs">1.037070<small>1.0815× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.970125</td>
+<td class="l" title="Paired median 0.99624242, 95% interval [0.98991272, 1.00252881], faster on 44/101 pairs">0.966869<small>0.9966×</small></td>
+<td class="w" title="Paired median 1.00283435, 95% interval [0.99440688, 1.01004037], faster on 54/101 pairs">0.978559<small>1.0087×</small></td>
+<td class="w" title="Paired median 1.00773495, 95% interval [1.0008405, 1.01599535], faster on 62/101 pairs">0.980563<small>1.0108× •</small></td>
+<td>2/3</td></tr>
+<tr><td>Sobel image</td><td class="num">1.040226</td>
+<td class="w" title="Paired median 1.25146598, 95% interval [1.24329935, 1.26475216], faster on 100/101 pairs">1.310962<small>1.2603× •</small></td>
+<td class="w" title="Paired median 1.25478615, 95% interval [1.24764119, 1.26237492], faster on 101/101 pairs">1.304589<small>1.2541× •</small></td>
+<td class="w" title="Paired median 1.26048032, 95% interval [1.25125337, 1.26978774], faster on 101/101 pairs">1.319198<small>1.2682× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.962720</td>
+<td class="w" title="Paired median 1.03637236, 95% interval [1.02748682, 1.04455462], faster on 84/101 pairs">1.002354<small>1.0412× •</small></td>
+<td class="w" title="Paired median 1.04631195, 95% interval [1.03154535, 1.05554846], faster on 84/101 pairs">1.008485<small>1.0475× •</small></td>
+<td class="w" title="Paired median 1.04533911, 95% interval [1.03481497, 1.0541167], faster on 86/101 pairs">1.011520<small>1.0507× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">1.081241</td>
+<td class="w" title="Paired median 1.07734965, 95% interval [1.06558455, 1.08690838], faster on 96/101 pairs">1.167243<small>1.0795× •</small></td>
+<td class="w" title="Paired median 1.07783618, 95% interval [1.06586227, 1.0856023], faster on 95/101 pairs">1.162693<small>1.0753× •</small></td>
+<td class="w" title="Paired median 1.04519636, 95% interval [1.03969909, 1.05562508], faster on 87/101 pairs">1.135302<small>1.0500× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>macOS &nbsp; <small>7 wins with interval above 1×</small><span>14 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">3.160416</td>
+<td class="w" title="Paired median 1.02933547, 95% interval [0.99981099, 1.05780567], faster on 60/101 pairs">3.313166<small>1.0483×</small></td>
+<td class="w" title="Paired median 1.02701009, 95% interval [0.99599989, 1.04825525], faster on 60/101 pairs">3.258250<small>1.0310×</small></td>
+<td class="w" title="Paired median 1.03968314, 95% interval [1.02771294, 1.06791973], faster on 72/101 pairs">3.246209<small>1.0271× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">3.170708</td>
+<td class="w" title="Paired median 1.00190384, 95% interval [0.98358001, 1.02752073], faster on 53/101 pairs">3.277084<small>1.0335×</small></td>
+<td class="w" title="Paired median 1.01620143, 95% interval [0.99964513, 1.04467769], faster on 60/101 pairs">3.173167<small>1.0008×</small></td>
+<td class="w" title="Paired median 1.01462197, 95% interval [0.98665414, 1.0474976], faster on 55/101 pairs">3.262041<small>1.0288×</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">3.188000</td>
+<td class="w" title="Paired median 1.06579796, 95% interval [1.0322603, 1.096081], faster on 72/101 pairs">3.407667<small>1.0689× •</small></td>
+<td class="w" title="Paired median 1.06910836, 95% interval [1.04087809, 1.08777553], faster on 75/101 pairs">3.340834<small>1.0479× •</small></td>
+<td class="w" title="Paired median 1.05576224, 95% interval [1.02452008, 1.09548016], faster on 68/101 pairs">3.317333<small>1.0406× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">3.128292</td>
+<td class="l" title="Paired median 0.99682606, 95% interval [0.97929167, 1.02134428], faster on 49/101 pairs">3.106083<small>0.9929×</small></td>
+<td class="w" title="Paired median 1.00540727, 95% interval [0.96698755, 1.03113679], faster on 52/101 pairs">3.137125<small>1.0028×</small></td>
+<td class="w" title="Paired median 1.04958486, 95% interval [1.0259483, 1.07677539], faster on 70/101 pairs">3.250667<small>1.0391× •</small></td>
+<td>2/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">3.315208</td>
+<td class="w" title="Paired median 1.02265745, 95% interval [1.00018473, 1.0530577], faster on 61/101 pairs">3.345959<small>1.0093× •</small></td>
+<td class="w" title="Paired median 1.00369815, 95% interval [0.97959601, 1.04063257], faster on 53/101 pairs">3.346125<small>1.0093×</small></td>
+<td class="w" title="Paired median 1.04021726, 95% interval [1.00297807, 1.06786311], faster on 61/101 pairs">3.387042<small>1.0217× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+</div>
+<div class="set r07 batch"><p class="note">07 &nbsp;·&nbsp; Wide masks and span charging &nbsp; / &nbsp; 32 requests per launch</p>
+<details open><summary>Windows &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.263484</td>
+<td class="w" title="Paired median 1.73839299, 95% interval [1.69669799, 1.78739086], faster on 31/31 pairs">0.460997<small>1.7496× •</small></td>
+<td class="w" title="Paired median 1.72518462, 95% interval [1.70160519, 1.76847815], faster on 31/31 pairs">0.466875<small>1.7719× •</small></td>
+<td class="w" title="Paired median 1.75374326, 95% interval [1.72264191, 1.79136629], faster on 31/31 pairs">0.469547<small>1.7821× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.256606</td>
+<td class="w" title="Paired median 1.44459666, 95% interval [1.41676281, 1.47608616], faster on 31/31 pairs">0.376466<small>1.4671× •</small></td>
+<td class="w" title="Paired median 1.44664649, 95% interval [1.41774831, 1.47125218], faster on 31/31 pairs">0.377503<small>1.4711× •</small></td>
+<td class="w" title="Paired median 1.4494517, 95% interval [1.43160942, 1.46193357], faster on 31/31 pairs">0.376666<small>1.4679× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.386797</td>
+<td class="w" title="Paired median 1.95167913, 95% interval [1.91786561, 1.98591447], faster on 31/31 pairs">0.759484<small>1.9635× •</small></td>
+<td class="w" title="Paired median 1.94861562, 95% interval [1.92188731, 1.98307218], faster on 31/31 pairs">0.763306<small>1.9734× •</small></td>
+<td class="w" title="Paired median 1.72636774, 95% interval [1.70030597, 1.76111058], faster on 31/31 pairs">0.673937<small>1.7424× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.339697</td>
+<td class="w" title="Paired median 1.18489713, 95% interval [1.16784204, 1.19642632], faster on 31/31 pairs">0.400447<small>1.1788× •</small></td>
+<td class="w" title="Paired median 1.18734835, 95% interval [1.15154832, 1.21880705], faster on 31/31 pairs">0.396844<small>1.1682× •</small></td>
+<td class="w" title="Paired median 1.11278998, 95% interval [1.10191607, 1.16292204], faster on 29/31 pairs">0.380597<small>1.1204× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.369506</td>
+<td class="w" title="Paired median 1.30753677, 95% interval [1.27884955, 1.32947428], faster on 31/31 pairs">0.475162<small>1.2859× •</small></td>
+<td class="w" title="Paired median 1.2942356, 95% interval [1.27771268, 1.31236877], faster on 31/31 pairs">0.478294<small>1.2944× •</small></td>
+<td class="w" title="Paired median 1.31112042, 95% interval [1.28617747, 1.33571924], faster on 31/31 pairs">0.485047<small>1.3127× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>Linux &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.052368</td>
+<td class="w" title="Paired median 2.45161227, 95% interval [2.40151797, 2.48753351], faster on 31/31 pairs">0.128969<small>2.4627× •</small></td>
+<td class="w" title="Paired median 2.47176709, 95% interval [2.38675489, 2.51212556], faster on 31/31 pairs">0.129485<small>2.4726× •</small></td>
+<td class="w" title="Paired median 2.46158224, 95% interval [2.41538549, 2.49944054], faster on 31/31 pairs">0.128655<small>2.4567× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.055457</td>
+<td class="w" title="Paired median 1.40207729, 95% interval [1.38795771, 1.41462577], faster on 31/31 pairs">0.077755<small>1.4021× •</small></td>
+<td class="w" title="Paired median 1.40505997, 95% interval [1.39641663, 1.41061998], faster on 31/31 pairs">0.077673<small>1.4006× •</small></td>
+<td class="w" title="Paired median 1.3902028, 95% interval [1.37801762, 1.40295536], faster on 31/31 pairs">0.077819<small>1.4032× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.152220</td>
+<td class="w" title="Paired median 2.83132019, 95% interval [2.82286386, 2.8527358], faster on 31/31 pairs">0.431998<small>2.8380× •</small></td>
+<td class="w" title="Paired median 2.84031545, 95% interval [2.82821257, 2.8515682], faster on 31/31 pairs">0.431926<small>2.8375× •</small></td>
+<td class="w" title="Paired median 2.40994213, 95% interval [2.4019822, 2.42103397], faster on 31/31 pairs">0.367644<small>2.4152× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.051228</td>
+<td class="w" title="Paired median 1.94419028, 95% interval [1.57962384, 2.13093585], faster on 31/31 pairs">0.102807<small>2.0069× •</small></td>
+<td class="w" title="Paired median 1.90709603, 95% interval [1.52552833, 2.17814897], faster on 31/31 pairs">0.101199<small>1.9755× •</small></td>
+<td class="w" title="Paired median 1.62626179, 95% interval [1.29346686, 1.72362321], faster on 30/31 pairs">0.084050<small>1.6407× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.107598</td>
+<td class="w" title="Paired median 1.75823651, 95% interval [1.75188624, 1.77412653], faster on 31/31 pairs">0.190399<small>1.7695× •</small></td>
+<td class="w" title="Paired median 1.76491612, 95% interval [1.75285412, 1.7748405], faster on 31/31 pairs">0.190434<small>1.7699× •</small></td>
+<td class="w" title="Paired median 1.79847986, 95% interval [1.7892687, 1.81853466], faster on 31/31 pairs">0.195002<small>1.8123× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>macOS &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.145891</td>
+<td class="w" title="Paired median 1.94177177, 95% interval [1.79300878, 2.04677474], faster on 31/31 pairs">0.278792<small>1.9110× •</small></td>
+<td class="w" title="Paired median 1.95648862, 95% interval [1.81006344, 2.04191331], faster on 30/31 pairs">0.288961<small>1.9807× •</small></td>
+<td class="w" title="Paired median 1.95983091, 95% interval [1.78111716, 2.06839834], faster on 31/31 pairs">0.282025<small>1.9331× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.136753</td>
+<td class="w" title="Paired median 1.37117284, 95% interval [1.27450669, 1.453908], faster on 30/31 pairs">0.192086<small>1.4046× •</small></td>
+<td class="w" title="Paired median 1.40603448, 95% interval [1.29449946, 1.43085191], faster on 30/31 pairs">0.187951<small>1.3744× •</small></td>
+<td class="w" title="Paired median 1.3861883, 95% interval [1.34489572, 1.42732484], faster on 30/31 pairs">0.195577<small>1.4301× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.221036</td>
+<td class="w" title="Paired median 1.70856697, 95% interval [1.65233439, 1.73442246], faster on 31/31 pairs">0.390100<small>1.7649× •</small></td>
+<td class="w" title="Paired median 1.70289705, 95% interval [1.65009113, 1.74920375], faster on 31/31 pairs">0.379742<small>1.7180× •</small></td>
+<td class="w" title="Paired median 1.5510622, 95% interval [1.4201343, 1.59064046], faster on 31/31 pairs">0.346500<small>1.5676× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.150986</td>
+<td class="w" title="Paired median 1.27459299, 95% interval [1.24677959, 1.34590536], faster on 31/31 pairs">0.187810<small>1.2439× •</small></td>
+<td class="w" title="Paired median 1.27638794, 95% interval [1.24879816, 1.31303659], faster on 31/31 pairs">0.190417<small>1.2612× •</small></td>
+<td class="w" title="Paired median 1.7818232, 95% interval [1.72995046, 1.84459429], faster on 31/31 pairs">0.267829<small>1.7739× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.263462</td>
+<td class="w" title="Paired median 1.35509772, 95% interval [1.29838183, 1.39500897], faster on 30/31 pairs">0.343779<small>1.3049× •</small></td>
+<td class="w" title="Paired median 1.3540476, 95% interval [1.31169637, 1.39732153], faster on 30/31 pairs">0.342439<small>1.2998× •</small></td>
+<td class="w" title="Paired median 1.4808529, 95% interval [1.38476381, 1.51444674], faster on 30/31 pairs">0.370499<small>1.4063× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+</div>
+<div class="set r07 latency"><p class="note">07 &nbsp;·&nbsp; Wide masks and span charging &nbsp; / &nbsp; One request per launch</p>
+<details open><summary>Windows &nbsp; <small>13 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">6.337400</td>
+<td class="w" title="Paired median 1.03497477, 95% interval [1.0297919, 1.04062774], faster on 87/101 pairs">6.547200<small>1.0331× •</small></td>
+<td class="w" title="Paired median 1.0298044, 95% interval [1.02389301, 1.03804214], faster on 79/101 pairs">6.525300<small>1.0296× •</small></td>
+<td class="w" title="Paired median 1.03287831, 95% interval [1.02256033, 1.03970118], faster on 82/101 pairs">6.522600<small>1.0292× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">6.309400</td>
+<td class="w" title="Paired median 1.01729143, 95% interval [1.0105669, 1.025517], faster on 79/101 pairs">6.410200<small>1.0160× •</small></td>
+<td class="w" title="Paired median 1.02038901, 95% interval [1.01632359, 1.02889993], faster on 81/101 pairs">6.430700<small>1.0192× •</small></td>
+<td class="w" title="Paired median 1.02200567, 95% interval [1.01659961, 1.02876439], faster on 81/101 pairs">6.422000<small>1.0178× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">6.398300</td>
+<td class="w" title="Paired median 1.05974567, 95% interval [1.05224825, 1.06706434], faster on 97/101 pairs">6.799000<small>1.0626× •</small></td>
+<td class="w" title="Paired median 1.05497664, 95% interval [1.0474712, 1.06103279], faster on 96/101 pairs">6.756500<small>1.0560× •</small></td>
+<td class="w" title="Paired median 1.04589915, 95% interval [1.038136, 1.05117579], faster on 96/101 pairs">6.684100<small>1.0447× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">6.333700</td>
+<td class="w" title="Paired median 1.01286842, 95% interval [1.0007262, 1.01936947], faster on 61/101 pairs">6.390600<small>1.0090× •</small></td>
+<td class="w" title="Paired median 1.00834307, 95% interval [0.99789738, 1.02196479], faster on 60/101 pairs">6.386700<small>1.0084×</small></td>
+<td class="w" title="Paired median 1.00769838, 95% interval [0.99980416, 1.01271454], faster on 60/101 pairs">6.371200<small>1.0059×</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">6.393200</td>
+<td class="w" title="Paired median 1.00837972, 95% interval [1.00467439, 1.0170019], faster on 67/101 pairs">6.496600<small>1.0162× •</small></td>
+<td class="w" title="Paired median 1.01174908, 95% interval [1.00445572, 1.01755345], faster on 66/101 pairs">6.490100<small>1.0152× •</small></td>
+<td class="w" title="Paired median 1.01431514, 95% interval [1.00792491, 1.02132372], faster on 68/101 pairs">6.477500<small>1.0132× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>Linux &nbsp; <small>15 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">0.565302</td>
+<td class="w" title="Paired median 1.11541209, 95% interval [1.09980499, 1.13464173], faster on 98/101 pairs">0.634768<small>1.1229× •</small></td>
+<td class="w" title="Paired median 1.12100602, 95% interval [1.0930836, 1.13403088], faster on 97/101 pairs">0.633220<small>1.1201× •</small></td>
+<td class="w" title="Paired median 1.12284096, 95% interval [1.10707112, 1.14242419], faster on 98/101 pairs">0.634335<small>1.1221× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">0.567651</td>
+<td class="w" title="Paired median 1.0275033, 95% interval [1.01059336, 1.05107735], faster on 70/101 pairs">0.585389<small>1.0312× •</small></td>
+<td class="w" title="Paired median 1.03390944, 95% interval [1.0161617, 1.05221495], faster on 68/101 pairs">0.589515<small>1.0385× •</small></td>
+<td class="w" title="Paired median 1.03707702, 95% interval [1.02452354, 1.04637515], faster on 73/101 pairs">0.588085<small>1.0360× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">0.656543</td>
+<td class="w" title="Paired median 1.41542505, 95% interval [1.39291116, 1.42928794], faster on 101/101 pairs">0.933746<small>1.4222× •</small></td>
+<td class="w" title="Paired median 1.4130229, 95% interval [1.3909933, 1.43497959], faster on 101/101 pairs">0.936021<small>1.4257× •</small></td>
+<td class="w" title="Paired median 1.30688576, 95% interval [1.29336238, 1.31852276], faster on 101/101 pairs">0.859671<small>1.3094× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">0.573379</td>
+<td class="w" title="Paired median 1.06579305, 95% interval [1.05170767, 1.08773676], faster on 76/101 pairs">0.612183<small>1.0677× •</small></td>
+<td class="w" title="Paired median 1.06698462, 95% interval [1.04294311, 1.09011962], faster on 80/101 pairs">0.610553<small>1.0648× •</small></td>
+<td class="w" title="Paired median 1.04875274, 95% interval [1.0245941, 1.06935766], faster on 64/101 pairs">0.591696<small>1.0319× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">0.623435</td>
+<td class="w" title="Paired median 1.09979831, 95% interval [1.08380665, 1.12234726], faster on 92/101 pairs">0.682050<small>1.0940× •</small></td>
+<td class="w" title="Paired median 1.11076526, 95% interval [1.09285848, 1.13609068], faster on 95/101 pairs">0.698049<small>1.1197× •</small></td>
+<td class="w" title="Paired median 1.12605818, 95% interval [1.10968701, 1.14702559], faster on 97/101 pairs">0.704200<small>1.1295× •</small></td>
+<td>3/3</td></tr>
+</tbody></table></div></details>
+<details open><summary>macOS &nbsp; <small>14 wins with interval above 1×</small><span>15 / 15</span></summary>
+<div class="scroll"><table><thead><tr><th>Task</th><th>ZMath (ms)</th><th>C (ms)</th><th>C++ (ms)</th><th>Rust (ms)</th><th>Wins</th></tr></thead><tbody>
+<tr><td>HTML search</td><td class="num">2.543041</td>
+<td class="w" title="Paired median 1.05612518, 95% interval [1.03671381, 1.07738668], faster on 70/101 pairs">2.663917<small>1.0475× •</small></td>
+<td class="w" title="Paired median 1.04171076, 95% interval [1.01718574, 1.0750113], faster on 73/101 pairs">2.668792<small>1.0494× •</small></td>
+<td class="w" title="Paired median 1.04643337, 95% interval [1.03307125, 1.06994412], faster on 75/101 pairs">2.690542<small>1.0580× •</small></td>
+<td>3/3</td></tr>
+<tr><td>CSV product sum</td><td class="num">2.507500</td>
+<td class="w" title="Paired median 1.02256489, 95% interval [1.01745673, 1.04407718], faster on 69/101 pairs">2.602667<small>1.0380× •</small></td>
+<td class="w" title="Paired median 1.03086792, 95% interval [1.01474426, 1.044001], faster on 67/101 pairs">2.582959<small>1.0301× •</small></td>
+<td class="w" title="Paired median 1.01900823, 95% interval [1.00518009, 1.03482157], faster on 68/101 pairs">2.591708<small>1.0336× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Sobel image</td><td class="num">2.563375</td>
+<td class="w" title="Paired median 1.0743549, 95% interval [1.05163017, 1.09130451], faster on 80/101 pairs">2.838959<small>1.1075× •</small></td>
+<td class="w" title="Paired median 1.06128799, 95% interval [1.04261751, 1.0745937], faster on 73/101 pairs">2.716458<small>1.0597× •</small></td>
+<td class="w" title="Paired median 1.04131379, 95% interval [1.0222533, 1.05838702], faster on 73/101 pairs">2.712750<small>1.0583× •</small></td>
+<td>3/3</td></tr>
+<tr><td>Update size</td><td class="num">2.524917</td>
+<td class="w" title="Paired median 1.02519857, 95% interval [1.01235464, 1.05005564], faster on 64/101 pairs">2.625375<small>1.0398× •</small></td>
+<td class="w" title="Paired median 1.03246043, 95% interval [1.01581424, 1.04514509], faster on 65/101 pairs">2.668000<small>1.0567× •</small></td>
+<td class="w" title="Paired median 1.04285348, 95% interval [1.0214901, 1.06281347], faster on 70/101 pairs">2.701500<small>1.0699× •</small></td>
+<td>3/3</td></tr>
+<tr><td>15-minute peak</td><td class="num">2.670500</td>
+<td class="w" title="Paired median 1.03176529, 95% interval [0.99944169, 1.05225495], faster on 60/101 pairs">2.809459<small>1.0520×</small></td>
+<td class="w" title="Paired median 1.02788144, 95% interval [1.00798974, 1.05694754], faster on 65/101 pairs">2.743083<small>1.0272× •</small></td>
+<td class="w" title="Paired median 1.03641428, 95% interval [1.01654393, 1.04942238], faster on 68/101 pairs">2.751125<small>1.0302× •</small></td>
 <td>3/3</td></tr>
 </tbody></table></div></details>
 </div>
