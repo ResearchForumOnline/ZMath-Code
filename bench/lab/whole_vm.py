@@ -12,7 +12,7 @@ def run_study(old,dest):
     for tag,p in [('base',old),('candidate',root)]:
         probe=p/'internal_comparison_test.go'
         assert not probe.exists()
-        probe.write_bytes(script.with_name('workloads.go.txt').read_bytes())
+        probe.write_bytes(script.with_name('windows_clock.go.txt' if os.name=='nt' else 'workloads.go.txt').read_bytes())
         binary=OUT/(tag+'-vm'+EXT)
         sp.run(['go','test','-c','-trimpath','-buildvcs=false','-o',binary,'.'],cwd=p,check=True,timeout=210)
         paths[tag]=binary
@@ -38,8 +38,11 @@ def run_study(old,dest):
             if s.returncode:raise RuntimeError(s.stdout[-900:]+s.stderr[-900:])
             answers=json.loads(next(x[6:] for x in s.stdout.splitlines() if x.startswith('ZWORK ')))
             for t,v in record.items():
-                expected,ns,fuel=answers[str(t)]
-                assert expected==v['answer'] and ns>0 and fuel>0
+                actual,ns,fuel,*extra=answers[str(t)]
+                assert actual==v['answer'],(tag,rep,t,'answer',actual,v['answer'])
+                assert ns>0,(tag,rep,t,'clock',ns)
+                assert fuel>0,(tag,rep,t,'fuel',fuel)
+                if extra:v.setdefault('go_clock_ns',{})[tag]=extra[0]
                 v['ns'][tag]=ns
                 v['fuel'][tag]=fuel
         for v in record.values():
