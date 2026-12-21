@@ -1,0 +1,125 @@
+//go:build !js
+
+// Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// maskLoop versions a straight-line loop of fixed-size comparisons. A single
+// checked slice covers each group. Prove the address, shift and literal for
+// every intrinsic. No assumptions about delimiter meanings or quote state.
+func maskLoop(code []instruction, pc int, lines []string) string {
+	if pc+6 >= len(code) || code[pc].Op != "within" {
+		return ""
+	}
+	t, exit := code[pc], code[pc+1]
+	end := exit.D
+	if exit.Op != "jz" || exit.A != t.D || end <= pc+5 || end > len(code) || end-pc > 192 ||
+		code[end-1].Op != "jmp" || code[end-1].D != pc {
+		return ""
+	}
+	idx, limit, step := t.A, t.B, t.Args[0]
+	inc := code[end-2]
+	if inc.Op != "advance" || inc.A != idx || inc.D != idx || inc.B != step || idx == limit || step == idx || limit == step {
+		return ""
+	}
+	type match struct {
+		at, offset int
+		literal    int64
+	}
+	constants := map[int]int64{}
+	offsets := map[int]int{idx: 0}
+	matches := map[int]match{}
+	vec, span, cost := -1, 0, end-pc
+	body := append([]string{}, lines[pc+2:end-2]...)
+	// The fast path may elide temporary comparison results used just
+	// once. The final ordinary iteration restores all visible registers.
+	uses := map[int]int{}
+	for _, q := range code[pc+2 : end-2] {
+		uses[q.A]++
+		uses[q.B]++
+		for _, r := range q.Args {
+			uses[r]++
+		}
+	}
+	for j, q := range code[pc+2 : end-2] {
+		if q.D < 0 || q.D == idx || q.D == limit || q.D == step || q.D == t.D {
+			return ""
+		}
+		off, affine := offsets[q.A]
+		n, known := constants[q.B]
+		l, one := matches[q.A]
+		r, two := matches[q.B]
+		delete(offsets, q.D)
+		delete(constants, q.D)
+		delete(matches, q.D)
+		switch q.Op {
+		case "move":
+			if affine {
+				offsets[q.D] = off
+			}
+		case "const":
+			constants[q.D] = q.Imm
+		case "+":
+			if affine && known && n >= 0 && n <= 4096 && off+int(n) <= 4096 {
+				offsets[q.D] = off + int(n)
+			}
+		case "-", "*", "&", "^", "neg", "inv":
+		case ">>", "<<":
+			if !known || n < 0 || n > 63 {
+				return ""
+			}
+		case "|":
+			if one && two && uses[q.A] == 1 && uses[q.B] == 1 && l.offset == r.offset {
+				body[l.at] = ""
+				body[r.at] = ""
+				body[j] = fmt.Sprintf("r%d=zm_either(r%d.p+r%d+%d,%d,%d);\n", q.D, vec, idx, l.offset, l.literal, r.literal)
+			}
+		case "builtin":
+			switch q.S {
+			case "eqmask":
+				a := q.Args
+				if vec < 0 {
+					vec = a[0]
+				}
+				start, ok := offsets[a[1]]
+				lit, constant := constants[a[2]]
+				if vec != a[0] || !ok || !constant || lit < 0 || lit > 255 || constants[a[3]] != 64 {
+					return ""
+				}
+				span = max(span, start+64)
+				cost += 64
+				matches[q.D] = match{j, start, lit}
+				body[j] = fmt.Sprintf("r%d=zm_compare_span(r%d,r%d+%d,%d,64,0);\n", q.D, vec, idx, start, lit)
+			case "parity64", "popcount", "ctz":
+			default:
+				return ""
+			}
+		default:
+			return ""
+		}
+	}
+	if vec < 0 {
+		return ""
+	}
+	for _, q := range code[pc+2 : end-2] {
+		if q.D == vec {
+			return ""
+		}
+	}
+	return fmt.Sprintf(`/* Grouped mask spans. Retain one full checked iteration. */
+if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n && r%[4]d-r%[3]d>%[2]d){
+    I chunks=(r%[4]d-r%[3]d-1)/%[2]d;
+    if(budget>=chunks*%[6]d){
+        charge(chunks*%[6]d);
+        for(I k=0;k<chunks;k++){
+            r%[7]d=1;
+%[8]s            r%[3]d+=%[2]d;
+        }
+    }
+}
+`, step, span, idx, limit, vec, cost, t.D, strings.Join(body, ""))
+}

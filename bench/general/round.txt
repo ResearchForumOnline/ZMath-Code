@@ -1,2 +1,2 @@
-03
-Fuse adjacent byte dots into four-result reductions, keep narrower streaming paths and Arm bit counts, pair independent quote-mask scans. Same schedule and controls. Score this whole version.
+04
+Pass fuel on the stack, fuse row-energy reductions and mask scans, lower symmetric five-tap filters and use vector stream reductions. The .zm source and all measurement inputs and controls remain identical to round 03. Score the first complete correct run.

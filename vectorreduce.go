@@ -142,6 +142,9 @@ func vectorReduction(body []instruction, loads map[int]string, idx, step int) st
 	}
 	var out strings.Builder
 	w := func(s string, args ...any) { fmt.Fprintf(&out, s+"\n", args...) }
+	if peak < 0 {
+		out.WriteString(fiveTap(body[:n-2], loads, idx, step, sum, add.B))
+	}
 	w("#ifdef ZM_VECTOR")
 	if peak < 0 {
 		// The complete horizontal sum including every lane fits int32.

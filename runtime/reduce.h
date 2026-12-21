@@ -5,13 +5,17 @@ static inline I zm_parity64(I v) {
 #if defined(ZM_BYTES) && defined(__PCLMUL__)
     return (I)_mm_cvtsi128_si64(_mm_clmulepi64_si128(
         _mm_cvtsi64_si128(v), _mm_set1_epi64x(-1), 0));
+#elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_AES) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    /* In polynomial arithmetic, multiplying by 1+t+...+t^63
+     * yields all 64 inclusive prefix parities in the low half. */
+    return (I)vgetq_lane_u64(vreinterpretq_u64_p128(vmull_p64((poly64_t)x,(poly64_t)UINT64_MAX)),0);
 #else
     x ^= x << 1; x ^= x << 2; x ^= x << 4;
     x ^= x << 8; x ^= x << 16; x ^= x << 32;
     return (I)x;
 #endif
 }
-static inline void zm_byte_bounds(V v, I a, I b, I n) {
+static inline void zm_byte_bounds(ZM_FUEL V v, I a, I b, I n) {
     if (n < 0 || a < 0 || b < 0 || a > v.n-n || b > v.n-n)
         stop("invalid byte span");
     charge(n);
@@ -98,14 +102,31 @@ static ZM_SHORT I zm_dot8_core(V v, I a, I b, I n) {
     for(;i<n;i++) total+=zm_octet(v.p[a+i])*zm_octet(v.p[b+i]);
     return total;
 }
-static ZM_SHORT I zm_dot8(V v,I a,I b,I n){
-    zm_byte_bounds(v,a,b,n);
+static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
+    zm_byte_bounds(ZM_PASS v,a,b,n);
     return zm_dot8_core(v,a,b,n);
 }
-static ZM_SHORT I zm_sad8(V v, I a, I b, I n) {
-    zm_byte_bounds(v,a,b,n);
+static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
+    zm_byte_bounds(ZM_PASS v,a,b,n);
     I total=0,i=0;
-#if defined(ZM_BYTES) && defined(__AVX2__)
+#if defined(ZM_BYTES) && defined(__AVX512BW__)
+    __m512i s=_mm512_setzero_si512();
+#ifdef __clang__
+#pragma clang loop unroll_count(4)
+#endif
+    for(;i+64<=n;i+=64) {
+        __m512i x=_mm512_loadu_si512(v.p+a+i);
+        __m512i y=_mm512_loadu_si512(v.p+b+i);
+        s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
+    }
+    if(i<n){
+        __mmask64 valid=(UINT64_C(1)<<(n-i))-1;
+        __m512i x=_mm512_maskz_loadu_epi8(valid,v.p+a+i);
+        __m512i y=_mm512_maskz_loadu_epi8(valid,v.p+b+i);
+        s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
+    }
+    return _mm512_reduce_add_epi64(s);
+#elif defined(ZM_BYTES) && defined(__AVX2__)
     __m256i s=_mm256_setzero_si256();
     #ifdef __clang__
     #pragma clang loop unroll_count(4)
@@ -121,15 +142,19 @@ static ZM_SHORT I zm_sad8(V v, I a, I b, I n) {
     uint32x4_t s=vdupq_n_u32(0);
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(v.p+a+i), y=vld1q_u8(v.p+b+i);
+#ifdef __ARM_FEATURE_DOTPROD
+        s=vdotq_u32(s,vabdq_u8(x,y),vdupq_n_u8(1));
+#else
         s=vpadalq_u16(s,vpaddlq_u8(vabdq_u8(x,y)));
+#endif
     }
     total=vaddvq_u32(s);
 #endif
     for(;i<n;i++){I d=zm_octet(v.p[a+i])-zm_octet(v.p[b+i]);total+=d<0?-d:d;}
     return total;
 }
-static ZM_SHORT I zm_bits8(V v, I a, I n) {
-    zm_byte_bounds(v,a,a,n);
+static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
+    zm_byte_bounds(ZM_PASS v,a,a,n);
     I total=0,i=0;
 #if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
@@ -145,11 +170,31 @@ static ZM_SHORT I zm_bits8(V v, I a, I n) {
     for (;i+16<=n;i+=16)
         sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(v.p+a+i))));
     total=vaddvq_u32(sum);
-#elif defined(ZM_BYTES) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+#elif defined(ZM_BYTES) && defined(__AVX512VPOPCNTDQ__)
+    __m512i count=_mm512_setzero_si512();
+#ifdef __clang__
+#pragma clang loop unroll_count(4)
+#endif
+    for(;i+64<=n;i+=64)
+        count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_loadu_si512(v.p+a+i)));
+    total=_mm512_reduce_add_epi64(count);
+#elif defined(ZM_BYTES) && defined(__AVX2__)
     const __m256i table=_mm256_setr_epi8(0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,
                                          0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4);
     const __m256i mask=_mm256_set1_epi8(15);
     __m256i sum=_mm256_setzero_si256();
+    /* Keep independent byte counters until widening. At most 8*8 set
+     * bits per lane, including an all-ones input. */
+    for(;i+256<=n;i+=256){
+        __m256i lane=_mm256_setzero_si256();
+        for(int j=0;j<256;j+=32){
+            __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+j));
+            __m256i lo=_mm256_shuffle_epi8(table,_mm256_and_si256(x,mask));
+            __m256i hi=_mm256_shuffle_epi8(table,_mm256_and_si256(_mm256_srli_epi16(x,4),mask));
+            lane=_mm256_add_epi8(lane,_mm256_add_epi8(lo,hi));
+        }
+        sum=_mm256_add_epi64(sum,_mm256_sad_epu8(lane,_mm256_setzero_si256()));
+    }
     for(;i+32<=n;i+=32){
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
         __m256i lo=_mm256_shuffle_epi8(table,_mm256_and_si256(x,mask));

@@ -22,15 +22,23 @@ typedef struct {Cell *p; I n;} V;
 static Cell mem[1048576];
 static I used, allocations, written;
 #ifdef ZM_BYTES
-/* Each native call owns a separate budget on its calling thread. The
- * reverse map is emitted as constant data, never lazily initialized. */
-static _Thread_local I budget;
+/* The caller owns the counter on its stack. Helpers share that counter
+ * for this one entry only, with no thread-local storage initialization. */
+#define ZM_FUEL I *remaining,
+#define ZM_PASS remaining,
+#define budget (*remaining)
 #else
+#define ZM_FUEL
+#define ZM_PASS
 static I budget=50000000;
 static uint8_t rev[16384];
 #endif
+#if defined(__clang__) || defined(__GNUC__)
+__attribute__((cold,noreturn))
+#endif
 static void stop(const char *msg){fprintf(stderr,"zmath: %s\n",msg);exit(1);}
-static inline void charge(I n){if(n<0||budget<n)stop("execution budget exceeded");budget-=n;}
+static inline void zm_charge(ZM_FUEL I n){if(n<0||budget<n)stop("execution budget exceeded");budget-=n;}
+#define charge(n) zm_charge(ZM_PASS (n))
 static inline I word(I x){if((U)x>=32)stop("z5 out of range");return W[x];}
 static inline I valid(I x){return (U)x<16384&&rev[x];}
 static inline I dec(I x){if(!valid(x))stop("invalid V14");return rev[x]-1;}
@@ -48,9 +56,9 @@ static inline I signed5(I x){return (dec(x)^16)-16;}
 static inline I pack(I x){if(x<-16||x>15)stop("signed input out of range");return W[x&31];}
 static inline I mirror(I x){dec(x);return x^0x3ffc;}
 static I pair(I a,I b){for(int i=0;i<32;i++)if(P[i][0]==a&&P[i][1]==b)return W[i];stop("unused phase pair");return 0;}
-static inline V vec(I n){if((U)n>(U)(1048576-used)||allocations>=8192)stop("allocation limit");charge(n);V v={mem+used,n};used+=n;allocations++;return v;}
+static inline V vec(ZM_FUEL I n){if((U)n>(U)(1048576-used)||allocations>=8192)stop("allocation limit");charge(n);V v={mem+used,n};used+=n;allocations++;return v;}
 static inline Cell *cell(V v,I k){if((U)k>=(U)v.n)stop("index out of bounds");return v.p+k;}
-static inline I dot(V v,V w,int coded){
+static inline I dot(ZM_FUEL V v,V w,int coded){
  if(v.n!=w.n)stop("mismatched vectors");
  charge(v.n);U total=0;
 #ifdef ZM_SIGNAL
@@ -77,7 +85,7 @@ static inline I dot(V v,V w,int coded){
 #if defined(ZM_SIGNAL) && defined(__aarch64__) && defined(__ARM_NEON)
 #include <arm_neon.h>
 #endif
-static I invalid(V v){
+static I invalid(ZM_FUEL V v){
  charge(v.n); I i=0,count=0;
 #if defined(ZM_SIGNAL) && defined(__aarch64__) && defined(__ARM_NEON)
  // Accumulate at most 128 comparisons per byte, then widen before summing.
@@ -96,7 +104,7 @@ static I invalid(V v){
  for(;i<v.n;i++)count+=!good(v.p[i]);
  return count;
 }
-static void histogram(V v,I *h){
+static void histogram(ZM_FUEL V v,I *h){
  charge(v.n);
 #ifdef ZM_SIGNAL
  unsigned bad=0;
@@ -128,9 +136,9 @@ static void histogram(V v,I *h){
 #ifndef ZM_COMPACT
 static V counts(V v){V h=vec(32);histogram(v,h.p);return h;}
 #endif
-static I stats(V v,int mode){
+static I stats(ZM_FUEL V v,int mode){
  I h[32]={0},ones[14]={0},sum=0;
- histogram(v,h);
+ histogram(ZM_PASS v,h);
  if(mode==2){charge(16);for(int i=0;i<16;i++)sum+=h[i]*h[31-i];return sum;}
  charge(mode==1?448:896);
  for(int i=0;i<32;i++)for(int j=0;j<14;j++)ones[j]+=((W[i]>>j)&1)*h[i];

@@ -1,0 +1,49 @@
+//go:build !js
+
+// Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestByteLoopSelection(t *testing.T) {
+	t.Setenv("ZMATH_SCALAR", "")
+	src, e := os.ReadFile("bench/general/task.zm")
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, q := range []struct {
+		find, repl, marker string
+		want               bool
+	}{
+		{"", "", "Tiled row energy.", true},
+		{"", "", "Grouped mask spans.", true},
+		{"", "", "zm_filter5(r", true},
+		{"6*a[i]", "7*a[i]", "zm_filter5(r", true},
+		{"6*a[i]", "80*a[i]", "zm_filter5(r", false},
+		{"a[i+2]", "a[i+1]", "zm_filter5(r", false},
+		{"c2*c2", "c1*c2", "Tiled row energy.", false},
+		{"base+896", "base+895", "Tiled row energy.", false},
+		{"a,i,10,64", "a,i,10,32", "Grouped mask spans.", false},
+		{"q1 ^ (mask0 >> 63)", "q1 ^ (mask0 >> inside)", "Grouped mask spans.", false},
+	} {
+		s := strings.Replace(string(src), q.find, q.repl, 1)
+		if q.find != "" && s == string(src) {
+			t.Fatalf("stale input %q", q.find)
+		}
+		p, e := compile(s, "zm")
+		if e != nil {
+			t.Fatal(e)
+		}
+		out, e := cSource(p, true)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if strings.Contains(string(out), q.marker) != q.want {
+			t.Errorf("%q -> %q: expected %q = %v", q.find, q.repl, q.marker, q.want)
+		}
+	}
+}

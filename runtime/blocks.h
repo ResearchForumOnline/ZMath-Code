@@ -112,13 +112,45 @@ static ZM_SHORT I zm_compare_span(V v,I a,I b,I n,int diff){
     for(;i<n;i++)out|=(U)(raw(v.p[a+i])==(diff?raw(v.p[b+i]):b))<<i;
     return (I)(diff ? out^(n==64?UINT64_MAX:((U)1<<n)-1) : out);
 }
-static ZM_SHORT I zm_compare(V v,I a,I b,I n,int diff){
+#ifdef ZM_BYTES
+/* Two equalities on the same checked span need just one extraction. */
+static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
+#if defined(__AVX512BW__)
+    __m512i x=_mm512_loadu_si512(p);
+    return (I)(_mm512_cmpeq_epi8_mask(x,_mm512_set1_epi8((char)a)) |
+              _mm512_cmpeq_epi8_mask(x,_mm512_set1_epi8((char)b)));
+#elif defined(__AVX2__)
+    U answer=0;
+    for(int j=0;j<64;j+=32){
+        __m256i x=_mm256_loadu_si256((const __m256i*)(p+j));
+        __m256i mask=_mm256_or_si256(_mm256_cmpeq_epi8(x,_mm256_set1_epi8((char)a)),
+                                      _mm256_cmpeq_epi8(x,_mm256_set1_epi8((char)b)));
+        answer|=(U)(uint32_t)_mm256_movemask_epi8(mask)<<j;
+    }
+    return (I)answer;
+#elif defined(__aarch64__) && defined(__ARM_NEON) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    const uint8x16_t weights={1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
+    uint8x16_t m[4];
+    for(int j=0;j<4;j++){
+        uint8x16_t x=vld1q_u8(p+16*j);
+        m[j]=vandq_u8(weights,vorrq_u8(vceqq_u8(x,vdupq_n_u8(a)),vceqq_u8(x,vdupq_n_u8(b))));
+    }
+    uint8x16_t v=vpaddq_u8(vpaddq_u8(m[0],m[1]),vpaddq_u8(m[2],m[3]));
+    return (I)vget_lane_u64(vreinterpret_u64_u8(vpadd_u8(vget_low_u8(v),vget_high_u8(v))),0);
+#else
+    U answer=0;
+    for(int j=0;j<64;j++)answer|=(U)(p[j]==a || p[j]==b)<<j;
+    return (I)answer;
+#endif
+}
+#endif
+static ZM_SHORT I zm_compare(ZM_FUEL V v,I a,I b,I n,int diff){
     if((U)n>64 || a<0 || a>v.n-n || (diff&&(b<0||b>v.n-n))) stop("invalid comparison span");
     charge(n);
     return zm_compare_span(v,a,b,n,diff);
 }
-static ZM_SHORT I zm_eqmask(V v,I a,I value,I n){return zm_compare(v,a,value,n,0);}
-static ZM_SHORT I zm_diffmask(V v,I a,I b,I n){return zm_compare(v,a,b,n,1);}
+static ZM_SHORT I zm_eqmask(ZM_FUEL V v,I a,I value,I n){return zm_compare(ZM_PASS v,a,value,n,0);}
+static ZM_SHORT I zm_diffmask(ZM_FUEL V v,I a,I b,I n){return zm_compare(ZM_PASS v,a,b,n,1);}
 
 /* Decode two 1-3 digit fields, each terminated by the chosen separator.
  * Invalid layouts select a high byte containing -48. Padding selects zero.

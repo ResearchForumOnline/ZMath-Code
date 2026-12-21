@@ -75,7 +75,7 @@ func groupProducts(code []instruction, start map[int]bool, lines []string) {
 					end := group[len(group)-1]
 					original := strings.Join(lines[i:end+1], "")
 					for _, k := range group {
-						lines[k] = strings.Replace(lines[k], "=zm_dot8(", "=zm_dot8_core(", 1)
+						lines[k] = strings.Replace(lines[k], "=zm_dot8(ZM_PASS ", "=zm_dot8_core(", 1)
 					}
 					// Only contiguous groups whose complete spans have already
 					// been proven may use the four-output horizontal reduction.

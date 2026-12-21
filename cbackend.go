@@ -25,6 +25,12 @@ var cReduce string
 //go:embed runtime/blocks.h
 var cBlocks string
 
+//go:embed runtime/energy.h
+var cEnergy string
+
+//go:embed runtime/filter.h
+var cFilter string
+
 func cQuote(s string) string {
 	var out strings.Builder
 	out.WriteByte('"')
@@ -156,6 +162,10 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 	}
 	put("%s", cBlocks)
 	put("%s", cReduce)
+	if bytesMode {
+		put("%s", cEnergy)
+		put("%s", cFilter)
+	}
 	put("%s", cSignals)
 	ty := func(t string) string {
 		if t == "vec" {
@@ -174,6 +184,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			return nil, fmt.Errorf("use native for floating point")
 		}
 		var params []string
+		if bytesMode {
+			params = append(params, "I *remaining")
+		}
 		for j, t := range g.Types {
 			if t == "f64" {
 				return nil, fmt.Errorf("use native for floating point")
@@ -292,6 +305,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				if i.A >= n {
 					return nil, fmt.Errorf("line %d: define helpers before callers and use native for recursion", i.Line)
 				}
+				if bytesMode {
+					args = append([]string{"remaining"}, args...)
+				}
 				emit(fmt.Sprintf("f%d(%s)", i.A, strings.Join(args, ",")))
 			case "text":
 				put("text(%s,%d);", cQuote(i.S), len(i.S))
@@ -310,7 +326,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					emit("vec(" + joined + ")")
 				case "len":
 					emit(joined + ".n")
-				case "dot8", "sad8", "bits8", "parity64", "popcount", "ctz", "eqmask", "diffmask", "u16le", "u64le", "decimal_pair":
+				case "dot8", "sad8", "bits8", "eqmask", "diffmask":
+					emit("zm_" + i.S + "(ZM_PASS " + joined + ")")
+				case "parity64", "popcount", "ctz", "u16le", "u64le", "decimal_pair":
 					emit("zm_" + i.S + "(" + joined + ")")
 				case "raw14":
 					emit(joined)
@@ -329,13 +347,13 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				case "pack5":
 					emit("pack(" + joined + ")")
 				case "dot", "zdot":
-					emit(fmt.Sprintf("dot(%s,%d)", joined, truth(i.S == "zdot")))
+					emit(fmt.Sprintf("dot(ZM_PASS %s,%d)", joined, truth(i.S == "zdot")))
 				case "zmirrors", "zcenter", "zdist":
-					emit(fmt.Sprintf("stats(%s,%d)", joined, map[string]int{"zdist": 1, "zmirrors": 2, "zcenter": 3}[i.S]))
+					emit(fmt.Sprintf("stats(ZM_PASS %s,%d)", joined, map[string]int{"zdist": 1, "zmirrors": 2, "zcenter": 3}[i.S]))
 				case "zhist":
 					emit("counts(" + joined + ")")
 				case "zinvalid":
-					emit("invalid(" + joined + ")")
+					emit("invalid(ZM_PASS " + joined + ")")
 				case "assert":
 					put("if(!%s)stop(\"assertion failed\");", joined)
 				case "min", "max":
@@ -360,6 +378,8 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			if start[j] && os.Getenv("ZMATH_SCALAR") != "1" {
 				if bytesMode {
 					out.WriteString(sparseSum(g.Code, j))
+					out.WriteString(maskLoop(g.Code, j, lines))
+					out.WriteString(rowEnergy(g.Code, j))
 					out.WriteString(byteLoop(g.Code, j, lines))
 				} else {
 					out.WriteString(unrollSeries(g.Code, j, lines))
@@ -373,8 +393,8 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 	if bytesMode {
 		put("int64_t zmath_bytes(const uint8_t *data,size_t n,int64_t arg){")
 		put("if(n>1048576 || (n && !data))stop(\"invalid byte input\");")
-		put("budget=50000000-(I)n;")
-		put("V input={data,(I)n}; return f%d(input,arg);}", entry)
+		put("I fuel=50000000-(I)n;")
+		put("V input={data,(I)n}; return f%d(&fuel,input,arg);}", entry)
 		return []byte(out.String()), nil
 	}
 	put("int main(int argc,char **argv){if(argc!=%d)stop(\"wrong argument count\");for(int i=0;i<32;i++)rev[W[i]]=i+1;", f.Params+1)

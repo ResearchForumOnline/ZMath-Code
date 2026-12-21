@@ -84,7 +84,7 @@ if(r%[1]d==1 && r%[2]d>=0 && r%[3]d<=r%[4]d.n && r%[3]d>r%[2]d){
         charge(hits*5);
         for(I k=0;k<hits;k++){
             I pos=(I)((U)r%[2]d+where[k]+UINT64_C(%[6]d));
-            I z=f%[7]d(r%[4]d,pos);
+            I z=f%[7]d(remaining,r%[4]d,pos);
             r%[8]d=(I)((U)r%[8]d+(U)z);
         }
         r%[2]d+=sz;
