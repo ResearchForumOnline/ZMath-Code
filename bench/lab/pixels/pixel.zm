@@ -1,0 +1,10 @@
+# Compare two pixel strengths in 0..16 with a one-qubit simulation.
+# z5(k) makes a typed V14 word. ~ applies the ZBA mirror.
+fn main(a: i64, b: i64):
+    assert((a >= 0) & (a <= 16) & (b >= 0) & (b <= 16))
+    qinit(1)
+    ry(0, (pi/32.0)*(2*value5(z5(a))-31))
+    ry(0, (pi/32.0)*(2*value5(~z5(b))-31))
+    print("P(1) from the two simulated rotations", prob(1))
+    let x = sin((pi/32.0)*(a-b))
+    print("P(1) from one line of math", x*x)

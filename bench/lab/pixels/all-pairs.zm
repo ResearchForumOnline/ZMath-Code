@@ -1,0 +1,11 @@
+# Check every combination of two V14 payloads.
+fn main():
+    for a in range(32):
+        for b in range(32):
+            qinit(1)
+            ry(0, (pi/32.0)*(2*value5(z5(a))-31))
+            ry(0, (pi/32.0)*(2*value5(~z5(b))-31))
+            let x = sin((pi/32.0)*(a-b))
+            let err = prob(1) - x*x
+            assert((err <= 0.00000000000001) & (err >= -0.00000000000001))
+            print(a,b,prob(1),x*x)

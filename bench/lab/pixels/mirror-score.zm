@@ -1,0 +1,33 @@
+# Score rectangles of 64 pixels against 80 fixed class centers.
+# One simulated rotation pair per possible absolute pixel difference.
+# Data from UCI Optdigits uses pixel levels 0 through 16 inclusive.
+fn main(images: vec, centers: vec) -> i64:
+    assert(len(centers) == 5120)
+    let count = len(images)/64
+    assert(len(images) == 64*count)
+    let loss = zeros(17)
+    for delta in range(17):
+        qinit(1)
+        ry(0, (pi/32.0)*(2*value5(z5(delta))-31))
+        ry(0, (pi/32.0)*(2*value5(~z5(0))-31))
+        loss[delta] = i64(round(1000000000.0*prob(1)))
+    for j in range(len(centers)):
+        assert((centers[j] >= 0) & (centers[j] <= 16))
+    for j in range(len(images)):
+        assert((images[j] >= 0) & (images[j] <= 16))
+    for n in range(count):
+        let best = 64000000001
+        let answer = 10
+        for j in range(80):
+            let cost = 0
+            for i in range(64):
+                let diff = images[64*n+i] - centers[64*j+i]
+                if diff < 0:
+                    diff = -diff
+                cost += loss[diff]
+            let digit = j % 10
+            if (cost < best) | ((cost == best) & (digit < answer)):
+                best = cost
+                answer = digit
+        print(answer)
+    return count

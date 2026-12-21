@@ -1,0 +1,97 @@
+# Nearest centers on the same 0 through 16 inputs.
+# Inputs contain no test labels. Lower digit wins an exact tie.
+fn main(images:vec, model:vec) -> i64:
+    let count = len(images)/64
+    assert(len(images) == 64*count)
+    assert(len(model) == 5120)
+    let biases = zeros(80)
+    for j in range(len(model)):
+        assert((model[j] >= 0) & (model[j] <= 16))
+    for j in range(len(images)):
+        assert((images[j] >= 0) & (images[j] <= 16))
+    let blocks = len(biases)/10
+    assert((blocks>0) & (len(biases) == blocks*10))
+    let input = zeros(64)
+    let top = zeros(count)
+    let label = zeros(count)
+    let w0 = zeros(64)
+    let w1 = zeros(64)
+    let w2 = zeros(64)
+    let w3 = zeros(64)
+    let w4 = zeros(64)
+    let w5 = zeros(64)
+    let w6 = zeros(64)
+    let w7 = zeros(64)
+    let w8 = zeros(64)
+    let w9 = zeros(64)
+    for n in range(count):
+        top[n] = -1000000
+    for block in range(blocks):
+        let base = block*640
+        for i in range(64):
+            w0[i] = model[base+0+i]
+            w1[i] = model[base+64+i]
+            w2[i] = model[base+128+i]
+            w3[i] = model[base+192+i]
+            w4[i] = model[base+256+i]
+            w5[i] = model[base+320+i]
+            w6[i] = model[base+384+i]
+            w7[i] = model[base+448+i]
+            w8[i] = model[base+512+i]
+            w9[i] = model[base+576+i]
+        biases[block*10+0] = dot(w0,w0)
+        biases[block*10+1] = dot(w1,w1)
+        biases[block*10+2] = dot(w2,w2)
+        biases[block*10+3] = dot(w3,w3)
+        biases[block*10+4] = dot(w4,w4)
+        biases[block*10+5] = dot(w5,w5)
+        biases[block*10+6] = dot(w6,w6)
+        biases[block*10+7] = dot(w7,w7)
+        biases[block*10+8] = dot(w8,w8)
+        biases[block*10+9] = dot(w9,w9)
+        for n in range(count):
+            for i in range(64):
+                input[i] = images[n*64+i]
+            let s0 = 2*dot(input,w0)-biases[block*10+0]
+            if (s0 > top[n]) | ((s0 == top[n]) & (0 < label[n])):
+                top[n] = s0
+                label[n] = 0
+            let s1 = 2*dot(input,w1)-biases[block*10+1]
+            if (s1 > top[n]) | ((s1 == top[n]) & (1 < label[n])):
+                top[n] = s1
+                label[n] = 1
+            let s2 = 2*dot(input,w2)-biases[block*10+2]
+            if (s2 > top[n]) | ((s2 == top[n]) & (2 < label[n])):
+                top[n] = s2
+                label[n] = 2
+            let s3 = 2*dot(input,w3)-biases[block*10+3]
+            if (s3 > top[n]) | ((s3 == top[n]) & (3 < label[n])):
+                top[n] = s3
+                label[n] = 3
+            let s4 = 2*dot(input,w4)-biases[block*10+4]
+            if (s4 > top[n]) | ((s4 == top[n]) & (4 < label[n])):
+                top[n] = s4
+                label[n] = 4
+            let s5 = 2*dot(input,w5)-biases[block*10+5]
+            if (s5 > top[n]) | ((s5 == top[n]) & (5 < label[n])):
+                top[n] = s5
+                label[n] = 5
+            let s6 = 2*dot(input,w6)-biases[block*10+6]
+            if (s6 > top[n]) | ((s6 == top[n]) & (6 < label[n])):
+                top[n] = s6
+                label[n] = 6
+            let s7 = 2*dot(input,w7)-biases[block*10+7]
+            if (s7 > top[n]) | ((s7 == top[n]) & (7 < label[n])):
+                top[n] = s7
+                label[n] = 7
+            let s8 = 2*dot(input,w8)-biases[block*10+8]
+            if (s8 > top[n]) | ((s8 == top[n]) & (8 < label[n])):
+                top[n] = s8
+                label[n] = 8
+            let s9 = 2*dot(input,w9)-biases[block*10+9]
+            if (s9 > top[n]) | ((s9 == top[n]) & (9 < label[n])):
+                top[n] = s9
+                label[n] = 9
+    for n in range(count):
+        print(label[n])
+    return count

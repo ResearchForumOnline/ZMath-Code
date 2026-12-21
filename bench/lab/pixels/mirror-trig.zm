@@ -1,0 +1,105 @@
+# The cosine of a difference is a dot product of two unit vectors.
+# Learn nothing from test labels. Score exactly the same centers as mirror-score.zm.
+fn expand(pixels: vec, start: i64, target: vec, vx: vec, vy: vec):
+    for i in range(64):
+        let p = pixels[start+i]
+        target[i] = vx[p]
+        target[64+i] = vy[p]
+
+fn main(images: vec, centers: vec) -> i64:
+    assert(len(centers) == 5120)
+    let count = len(images)/64
+    assert(len(images) == 64*count)
+    let loss = zeros(17)
+    let vx = zeros(17)
+    let vy = zeros(17)
+    for p in range(17):
+        let angle = (pi/16.0)*p
+        let x = sin(angle/2.0)
+        loss[p] = i64(round(1000000000.0*x*x))
+        vx[p] = i64(round(1000000.0*cos(angle)))
+        vy[p] = i64(round(1000000.0*sin(angle)))
+    # Compute a conservative integer error bound over all possible pixel pairs.
+    let bound = 0
+    for a in range(17):
+        for b in range(17):
+            let delta = a-b
+            if delta < 0:
+                delta = -delta
+            let t = vx[a]*vx[b] + vy[a]*vy[b] - (1000000000000 - 2000*loss[delta])
+            if t < 0:
+                t = -t
+            if t > bound:
+                bound = t
+    let guard = bound*128
+    for j in range(len(centers)):
+        assert((centers[j] >= 0) & (centers[j] <= 16))
+    for j in range(len(images)):
+        assert((images[j] >= 0) & (images[j] <= 16))
+    let scores = zeros(count*80)
+    let input = zeros(128)
+    let w0 = zeros(128)
+    let w1 = zeros(128)
+    let w2 = zeros(128)
+    let w3 = zeros(128)
+    let w4 = zeros(128)
+    let w5 = zeros(128)
+    let w6 = zeros(128)
+    let w7 = zeros(128)
+    let w8 = zeros(128)
+    let w9 = zeros(128)
+    # Ten vectors per block. Each dot call uses the automatic lanes.
+    for group in range(8):
+        expand(centers,group*640+0,w0,vx,vy)
+        expand(centers,group*640+64,w1,vx,vy)
+        expand(centers,group*640+128,w2,vx,vy)
+        expand(centers,group*640+192,w3,vx,vy)
+        expand(centers,group*640+256,w4,vx,vy)
+        expand(centers,group*640+320,w5,vx,vy)
+        expand(centers,group*640+384,w6,vx,vy)
+        expand(centers,group*640+448,w7,vx,vy)
+        expand(centers,group*640+512,w8,vx,vy)
+        expand(centers,group*640+576,w9,vx,vy)
+        for n in range(count):
+            expand(images,n*64,input,vx,vy)
+            let k = n*80 + group*10
+            scores[k+0] = dot(input,w0)
+            scores[k+1] = dot(input,w1)
+            scores[k+2] = dot(input,w2)
+            scores[k+3] = dot(input,w3)
+            scores[k+4] = dot(input,w4)
+            scores[k+5] = dot(input,w5)
+            scores[k+6] = dot(input,w6)
+            scores[k+7] = dot(input,w7)
+            scores[k+8] = dot(input,w8)
+            scores[k+9] = dot(input,w9)
+    # A leader counts only if the approximation error cannot reverse the result.
+    for n in range(count):
+        let best = -90000000000000
+        let secondBest = -90000000000000
+        let answer = 10
+        for j in range(80):
+            let val = scores[n*80+j]
+            if val > best:
+                secondBest = best
+                best = val
+                answer = j % 10
+            else:
+                if val > secondBest:
+                    secondBest = val
+        if best-secondBest <= guard:
+            let minCost = 64000000001
+            for j in range(80):
+                if best-scores[n*80+j] <= guard:
+                    let cost = 0
+                    for i in range(64):
+                        let d = images[64*n+i] - centers[64*j+i]
+                        if d < 0:
+                            d = -d
+                        cost += loss[d]
+                    let digit = j % 10
+                    if (cost < minCost) | ((cost == minCost) & (digit < answer)):
+                        minCost = cost
+                        answer = digit
+        print(answer)
+    return count
