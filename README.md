@@ -24,6 +24,10 @@ Want to see the checks? Run [the safety tests](safety_test.go) with `go test -ru
 
 ## See it in use
 
+**[Read the 17-page working paper](https://doi.org/10.5281/zenodo.25468550)** · [Download the paper and replay files on GitHub](https://github.com/ResearchForumOnline/research/tree/main/papers/zmath-code-0.1.2) · [Academia.edu](https://www.academia.edu/184475357/ZMath_Code_Six_symbols_a_compiler_and_a_live_website)
+
+See pages 7–8 for all five tasks on each system, page 10 for the four measurement rounds, and page 16 for a same-Mac test of the version change.
+
 [Try ZMath Code on TalkToAI](https://talktoai.org/zmath-code/). The 0.1.1 compiler generated all 131 pages. The interactive example runs in your browser on demand. Change the input to 31, run it, then try 32 to see the range check. [Inspect the separate replay of 8,020 inputs](bench/replay.py).
 
 ## Start in the browser

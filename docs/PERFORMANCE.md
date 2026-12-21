@@ -4,6 +4,8 @@
 
 ## Hosted measurements
 
+Shafaet Brady Hussain (2026). [ZMath Code | Six symbols, a compiler and a live website](https://doi.org/10.5281/zenodo.25468550). Working paper, Zenodo. [Archived paper, data, code and BibTeX](https://github.com/ResearchForumOnline/research/tree/main/papers/zmath-code-0.1.2).
+
 [Unrounded medians for every task, run and host](../bench/results/hosted/medians.csv) are available as a CSV. Run `python bench/medians.py` to reproduce it. Savings are calculated from the recorded trial times before rounding for display.
 
 ### 0.1.2 on the original tasks
