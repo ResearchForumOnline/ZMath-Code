@@ -62,40 +62,19 @@ static inline U zm_mask16(uint8x16_t cmp){
     return vaddv_u8(vget_low_u8(v))|((U)vaddv_u8(vget_high_u8(v))<<8);
 }
 #if __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
-#if defined(__APPLE__) && defined(__ARM_FEATURE_DOTPROD)
-/* A matching comparison byte is signed -1. Each signed dot therefore
- * sets up to four bits, including bit 7 via (-1)*(-128). Pairwise sums
- * are at most 255 before the narrowing steps. */
-#define ZM_DOT_MASK 1
-static ZM_SHORT U zm_mask_pack(const uint8x16_t *hits){
-    const int8x16_t weights={-1,-2,-4,-8,-16,-32,-64,-128,
-                            -1,-2,-4,-8,-16,-32,-64,-128};
-    int32x4_t z[4];
-    for(int j=0;j<4;j++)
-        z[j]=vdotq_s32(vdupq_n_s32(0),vreinterpretq_s8_u8(hits[j]),weights);
-    int16x8_t pair=vmovn_high_s32(vmovn_s32(vpaddq_s32(z[0],z[1])),
-                                  vpaddq_s32(z[2],z[3]));
-    return vget_lane_u64(vreinterpret_u64_s8(vmovn_s16(pair)),0);
-}
-#else
-static ZM_SHORT U zm_mask_pack(const uint8x16_t *hits){
+/* Four independent byte comparisons, one 64-bit mask. Each pairwise
+ * addition combines disjoint bit weights, so no carry can escape. */
+static inline U zm_mask64(const uint8_t *a,const uint8_t *b,int diff,uint8_t value){
     const uint8x16_t weights={1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
     uint8x16_t parts[4];
-    for(int k=0;k<4;k++)parts[k]=vandq_u8(weights,hits[k]);
+    for(int k=0;k<4;k++){
+        uint8x16_t other=diff?vld1q_u8(b+16*k):vdupq_n_u8(value);
+        parts[k]=vandq_u8(weights,vceqq_u8(vld1q_u8(a+16*k),other));
+    }
     uint8x16_t left=vpaddq_u8(parts[0],parts[1]);
     uint8x16_t right=vpaddq_u8(parts[2],parts[3]);
     uint8x16_t pairs=vpaddq_u8(left,right);
     return vget_lane_u64(vreinterpret_u64_u8(vpadd_u8(vget_low_u8(pairs),vget_high_u8(pairs))),0);
-}
-#endif
-/* Four independent comparisons give one 64-bit mask. */
-static inline U zm_mask64(const uint8_t *a,const uint8_t *b,int diff,uint8_t value){
-    uint8x16_t parts[4];
-    for(int k=0;k<4;k++){
-        uint8x16_t other=diff?vld1q_u8(b+16*k):vdupq_n_u8(value);
-        parts[k]=vceqq_u8(vld1q_u8(a+16*k),other);
-    }
-    return zm_mask_pack(parts);
 }
 #endif
 #endif
@@ -182,6 +161,7 @@ static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
     }
     return (I)answer;
 #elif defined(__aarch64__) && defined(__ARM_NEON) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    const uint8x16_t weights={1,2,4,8,16,32,64,128,1,2,4,8,16,32,64,128};
     uint8x16_t m[4];
     for(int j=0;j<4;j++){
         uint8x16_t x=vld1q_u8(p+16*j);
@@ -196,9 +176,10 @@ static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
         }else{
             hit=vorrq_u8(vceqq_u8(x,vdupq_n_u8(a)),vceqq_u8(x,vdupq_n_u8(b)));
         }
-        m[j]=hit;
+        m[j]=vandq_u8(weights,hit);
     }
-    return (I)zm_mask_pack(m);
+    uint8x16_t v=vpaddq_u8(vpaddq_u8(m[0],m[1]),vpaddq_u8(m[2],m[3]));
+    return (I)vget_lane_u64(vreinterpret_u64_u8(vpadd_u8(vget_low_u8(v),vget_high_u8(v))),0);
 #else
     U answer=0;
     for(int j=0;j<64;j++)answer|=(U)(p[j]==a || p[j]==b)<<j;

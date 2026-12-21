@@ -201,6 +201,7 @@ func (m *machine) sync() int64 {
 // These are model cycles, separate from the VM budget and elapsed time.
 type vectorEngine struct {
 	words, integers, cycles int64
+	byteTerms               int64
 }
 
 func (e *vectorEngine) retire(n int, words bool) {
@@ -268,6 +269,75 @@ func (m *machine) vectorDot(v, w []int64, words bool) int64 {
 	sum := a + b + c + d
 	m.auto.retire(n, words)
 	return sum
+}
+
+// byteReduction receives two equally long slices after range and fuel
+// checks. On Boolean endpoints 0 and 16 the mirror probability is XOR.
+// Over unary thresholds it counts exactly |x-y|. Collapse those 255 signs
+// to one integer difference per lane. No floating-point work is needed.
+//
+// An OR of all operands also catches every high bit, including the sign.
+// No result is observable before validation, and no vector is modified.
+func (m *machine) byteReduction(op string, v, w []int64) int64 {
+	n := len(v)
+	var a, b, c, d, invalid int64
+	switch op {
+	case "sad8":
+		for k := 3; k < n; k += 4 {
+			x0, x1, x2, x3 := v[k-3], v[k-2], v[k-1], v[k]
+			y0, y1, y2, y3 := w[k-3], w[k-2], w[k-1], w[k]
+			invalid |= x0 | x1 | x2 | x3 | y0 | y1 | y2 | y3
+			a += mirrorGap(x0, y0)
+			b += mirrorGap(x1, y1)
+			c += mirrorGap(x2, y2)
+			d += mirrorGap(x3, y3)
+		}
+		for k := n &^ 3; k < n; k++ {
+			invalid |= v[k] | w[k]
+			a += mirrorGap(v[k], w[k])
+		}
+	case "dot8":
+		for k := 3; k < n; k += 4 {
+			x0, x1, x2, x3 := v[k-3], v[k-2], v[k-1], v[k]
+			y0, y1, y2, y3 := w[k-3], w[k-2], w[k-1], w[k]
+			invalid |= x0 | x1 | x2 | x3 | y0 | y1 | y2 | y3
+			a += x0 * y0
+			b += x1 * y1
+			c += x2 * y2
+			d += x3 * y3
+		}
+		for k := n &^ 3; k < n; k++ {
+			invalid |= v[k] | w[k]
+			a += v[k] * w[k]
+		}
+	default: // bits8
+		for k := 3; k < n; k += 4 {
+			x0, x1, x2, x3 := v[k-3], v[k-2], v[k-1], v[k]
+			invalid |= x0 | x1 | x2 | x3
+			a += int64(bits.OnesCount64(uint64(x0)))
+			b += int64(bits.OnesCount64(uint64(x1)))
+			c += int64(bits.OnesCount64(uint64(x2)))
+			d += int64(bits.OnesCount64(uint64(x3)))
+		}
+		for k := n &^ 3; k < n; k++ {
+			invalid |= v[k]
+			a += int64(bits.OnesCount64(uint64(v[k])))
+		}
+	}
+	if uint64(invalid) > 255 {
+		m.stop("byte out of range")
+	}
+	if n != 0 {
+		m.auto.byteTerms += int64(n)
+		m.auto.cycles += int64((n+3)/4) + 1
+	}
+	return a + b + c + d
+}
+
+func mirrorGap(x, y int64) int64 {
+	delta := x - y
+	flip := delta >> 63
+	return (delta ^ flip) - flip
 }
 
 func (m *machine) resetQ(n int64) {
@@ -536,22 +606,7 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 			m.stop("invalid byte span")
 		}
 		m.charge(n)
-		var total int64
-		for k := int64(0); k < n; k++ {
-			x, y := v[i+k], v[j+k]
-			if uint64(x)|uint64(y) > 255 {
-				m.stop("byte out of range")
-			}
-			switch name {
-			case "dot8":
-				total += x * y
-			case "sad8":
-				total += max(x-y, y-x)
-			default:
-				total += int64(bits.OnesCount8(byte(x)))
-			}
-		}
-		return total
+		return m.byteReduction(name, v[i:i+n], v[j:j+n])
 	case "u16le":
 		v, off := m.vector(a[0]), a[1]
 		if off < 0 || off >= int64(len(v))-1 {

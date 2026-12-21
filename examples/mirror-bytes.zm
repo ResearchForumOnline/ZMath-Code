@@ -1,0 +1,33 @@
+# Compile exact mirror comparisons of Boolean endpoints on the local simulator.
+# 255 thresholds turn an octet into a vector of signs. Their dot product is
+# the number of agreements minus the number of disagreements.
+fn sign(k: i64) -> i64:
+    qinit(1)
+    ry(0, (pi/32.0)*(2*value5(z5(k))-31))
+    ry(0, (pi/32.0)*(2*value5(~z5(0))-31))
+    return i64(round(ez(0)))
+
+fn main():
+    let off = pack5(sign(0))
+    let on = pack5(sign(16))
+    assert(signed5(off) == 1)
+    assert(signed5(on) == -1)
+    let a = zeros(255)
+    let b = zeros(255)
+    let checksum = 0
+    let pairs = 0
+    for x in range(256):
+        for k in range(255):
+            a[k] = off
+            if k < x:
+                a[k] = on
+            b[k] = off
+        for y in range(256):
+            if y > 0:
+                b[y-1] = on
+            let mismatch = (255 - zdot(a,b))/2
+            assert(mismatch == max(x-y,y-x))
+            checksum += mismatch
+            pairs += 1
+    assert(checksum == 5592320)
+    print("Byte pairs", pairs, "sum of absolute differences", checksum)

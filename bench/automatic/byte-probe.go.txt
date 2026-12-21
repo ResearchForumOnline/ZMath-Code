@@ -1,0 +1,71 @@
+// Identical dynamic inputs in both compiler builds. No timing of setup.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/bits"
+	"math/rand"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func TestAutomaticProbe(t *testing.T) {
+	rep, err := strconv.Atoi(os.Getenv("PROBE_INDEX"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rng := rand.New(rand.NewSource(int64(38113 + rep)))
+	v := make([]int64, 540289)
+	for i := range v {
+		v[i] = int64(rng.Intn(256))
+	}
+	var result = map[string][3]int64{}
+	for _, op := range []string{"sad8", "dot8", "bits8"} {
+		for _, n := range []int{64, 270113} {
+			var expected int64
+			for i := 0; i < n; i++ {
+				x, y := v[i+1], v[i+n+3]
+				switch op {
+				case "sad8":
+					if x > y {
+						expected += x - y
+					} else {
+						expected += y - x
+					}
+				case "dot8":
+					expected += x * y
+				default:
+					expected += int64(bits.OnesCount8(byte(x)))
+				}
+			}
+			m := machine{ram: [][]int64{v}, fuel: DefaultBudget}
+			a := []int64{0, 1, int64(n + 3), int64(n)}
+			if op == "bits8" {
+				a = []int64{0, 1, int64(n)}
+			}
+			got := m.callBuiltin(op, a...)
+			if got != expected {
+				t.Fatal(op, n, got, expected)
+			}
+			iterations := 270113 * 8 / n
+			start := time.Now()
+			var sum int64
+			for i := 0; i < iterations; i++ {
+				sum += m.callBuiltin(op, a...)
+			}
+			elapsed := time.Since(start)
+			if sum != int64(iterations)*expected || m.fuel != DefaultBudget-int64((iterations+1)*n) {
+				t.Fatal(op, n)
+			}
+			result[fmt.Sprintf("%s-%d", op, n)] = [3]int64{elapsed.Nanoseconds(), int64(iterations), expected}
+		}
+	}
+	raw, e := json.Marshal(result)
+	if e != nil {
+		t.Fatal(e)
+	}
+	fmt.Println("ZMEASURE", string(raw))
+}

@@ -263,6 +263,9 @@ func debugCLI(cmd string, a []string, input io.Reader, w io.Writer) error {
 			}
 			return x.name < y.name
 		})
+		if m.auto.byteTerms != 0 {
+			fmt.Fprintf(w, "Automatic byte reductions | %d terms\n", m.auto.byteTerms)
+		}
 		if m.auto.cycles != 0 {
 			fmt.Fprintf(w, "Automatic four-lane simulation | %d V14 products | %d integer products | %d modeled cycles\n", m.auto.words, m.auto.integers, m.auto.cycles)
 		}
