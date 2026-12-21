@@ -2,9 +2,13 @@
 #if defined(__GNUC__) || defined(__clang__)
 #define ZM_SHORT inline __attribute__((always_inline))
 #define ZM_OUTLINE __attribute__((noinline))
+/* Give the large standalone byte walks independent instruction fetch
+ * boundaries. The input address still has no alignment requirement. */
+#define ZM_KERNEL __attribute__((noinline,aligned(64)))
 #else
 #define ZM_SHORT inline
 #define ZM_OUTLINE
+#define ZM_KERNEL
 #endif
 /* On large-register targets separate the stack frames of loops.
  * Leave smaller targets to the C inliner. */

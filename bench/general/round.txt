@@ -1,2 +1,2 @@
-22
-Limit compact code generation to small dispatchers and use 256-byte groups for independent Arm streams. Identical .zm and frozen protocol. First correct complete result.
+23
+Align separate native byte kernels and reuse eight independent accumulators in wide distance scans. Same .zm, host, flags and frozen scoring. First correct complete result.

@@ -437,7 +437,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			// The byte ABI checks the size before entering user code. Its
 			// only vector is read-only and has at most maxCells bytes.
 			// Keep a signed wide budget for exact exhaustion handling.
-			put("static ZM_OUTLINE I zm_end%d(const uint8_t *p,uint32_t n,I left){V v={p,n};return f%d(&left,v);}", n, n)
+			put("static ZM_KERNEL I zm_end%d(const uint8_t *p,uint32_t n,I left){V v={p,n};return f%d(&left,v);}", n, n)
 		}
 	}
 	if bytesMode {
