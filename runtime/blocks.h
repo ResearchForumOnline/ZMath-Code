@@ -8,6 +8,20 @@ static inline I zm_u16le(V v,I i){
     if(((U)a|(U)b)>255)stop("byte out of range");
     return a+256*b;
 }
+static inline I zm_u64le(V v,I i){
+    if(i<0 || i>v.n-8)stop("invalid byte span");
+    U word=0;
+#if defined(ZM_BYTES) && defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
+    memcpy(&word,v.p+i,8);
+#else
+    for(int j=0;j<8;j++){
+        U b=(U)raw(v.p[i+j]);
+        if(b>255)stop("byte out of range");
+        word|=b<<(8*j);
+    }
+#endif
+    return (I)word;
+}
 static inline I zm_popcount(I x){
 #if defined(__GNUC__) || defined(__clang__)
     return __builtin_popcountll((U)x);

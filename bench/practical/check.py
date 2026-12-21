@@ -43,6 +43,17 @@ def trial(executable,items):
 
 def cases():
     gen=random.Random(172609)
+    # Validate every combination of 1..6 digits, including leading zeros,
+    # empty later columns, row boundaries at each position and incomplete tails.
+    for shift in range(64):
+        records=[]
+        total=0
+        for w in range(1,7):
+            for v in range(1,7):
+                x,y=gen.randrange(10**w),gen.randrange(10**v)
+                records.append(f'{x:0{w}d},{y:0{v}d},,0,\n'.encode())
+                total+=x*y
+        yield b'x'*shift+b'\n'+b''.join(records)+b'24,29,',2,total
     for n in [*range(0,132),255,256,257,1023,4095,16000]:
         buf=bytearray(gen.randbytes(n))
         for _ in range(n//17):

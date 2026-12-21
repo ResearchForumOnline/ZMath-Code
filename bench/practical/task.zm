@@ -13,7 +13,7 @@ fn links(a: vec) -> i64:
 
 # First two unsigned integers on a validated record. Read digit pairs
 # up front and keep a general loop for wider fields.
-fn product(a: vec, i: i64) -> i64:
+fn wide_product(a: vec, i: i64) -> i64:
     let firstpair = u16le(a,i)
     let x = (firstpair & 255)-48
     i += 2
@@ -33,17 +33,36 @@ fn product(a: vec, i: i64) -> i64:
             i += 1
     return x*y
 
+fn product(a: vec, i: i64) -> i64:
+    let b = u64le(a,i)
+    let x = (b & 15)*10+((b>>8)&15)
+    let y = ((b>>24)&15)*10+((b>>32)&15)
+    # The first two columns are nonempty unsigned decimals. After
+    # shifting two bytes, test comma, digit tags and comma in parallel.
+    # A digit has bit 4 set. The comma does not.
+    let markers = b>>16
+    if (markers & 4279238911)==739246124:
+        return x*y
+    if (markers & 1095486144767)==189248045100:
+        return x*(10*y+((b>>40)&15))
+    return wide_product(a,i)
+
 fn cells(a: vec) -> i64:
     let n = len(a)
     let total = 0
-    let start = -1
-    for base in range(0,n,64):
-        let newlines = eqmask(a,base,10,min(64,n-base))
+    let last = n-1
+    while last>=0 and a[last]!=10:
+        last -= 1
+    let stop = max(0,(last-8)/64*64)
+    for base in range(0,stop,64):
+        let newlines = eqmask(a,base,10,64)
         while newlines:
-            if start>=0:
-                total += product(a,start)
-            start = base+ctz(newlines)+1
+            let start = base+ctz(newlines)+1
+            total += product(a,start)
             newlines = newlines & (newlines-1)
+    for j in range(stop,last):
+        if a[j]==10:
+            total += wide_product(a,j+1)
     return total
 
 fn energy(a: vec) -> i64:

@@ -271,6 +271,7 @@ func (m *machine) expect(mask int) int64 {
 // Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
 // The first character describes the result.
 var intrinsic = map[string]string{
+	"u64le": "ivi",
 	"u16le": "ivi",
 	"pair":  "wii",
 	"v14":   "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
@@ -372,6 +373,19 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 			m.stop("byte out of range")
 		}
 		return v[off] + 256*v[off+1]
+	case "u64le":
+		v, off := m.vector(a[0]), a[1]
+		if off < 0 || off > int64(len(v))-8 {
+			m.stop("invalid byte span")
+		}
+		var word uint64
+		for j, value := range v[off : off+8] {
+			if uint64(value) > 255 {
+				m.stop("byte out of range")
+			}
+			word |= uint64(value) << (8 * j)
+		}
+		return int64(word)
 	case "ctz":
 		return int64(bits.TrailingZeros64(uint64(a[0])))
 	case "eqmask", "diffmask":
