@@ -4,21 +4,28 @@ import tempfile,sys,os,hashlib,subprocess as sp,tarfile,zipfile,platform
 base=Path(__file__).resolve().parents[1]
 system={'win32':'windows','linux':'linux','darwin':'darwin'}[sys.platform]
 cpu={'amd64':'amd64','x86_64':'amd64','arm64':'arm64','aarch64':'arm64'}[platform.machine().lower()]
-patch_version=5
+patch_version=6
 label=f'zmath-0.1.{patch_version}-{system}-{cpu}'
 windows=system=='windows'
 with tempfile.TemporaryDirectory() as td:
     d=Path(td)
     target=d/'Test Install'
     ext='.exe' if windows else ''
+    runner=d/('zmath-run'+ext)
+    sp.run(['go','build','-trimpath','-buildvcs=false','-ldflags=-s -w','-tags','zmath_runner','-o',runner,'.'],cwd=base,check=True)
+    run_name=label+'/zmath-run'+ext
     name=label+'/zmath'+ext
     path=d/(label+('.zip' if windows else '.tar.gz'))
     if windows:
-        with zipfile.ZipFile(path,'w') as f:f.write(os.environ['ZMATH'],name)
+        with zipfile.ZipFile(path,'w') as f:
+            f.write(os.environ['ZMATH'],name)
+            f.write(runner,run_name)
         cmd=['pwsh','-NoProfile','-File',base/'install.ps1','-NoPath','-ArchiveDir',d,'-Destination',target]
         exe=target/'zmath.exe'
     else:
-        with tarfile.open(path,'w:gz') as f:f.add(os.environ['ZMATH'],arcname=name)
+        with tarfile.open(path,'w:gz') as f:
+            f.add(os.environ['ZMATH'],arcname=name)
+            f.add(runner,arcname=run_name)
         cmd=['sh',base/'install.sh']
         exe=target/'bin/zmath'
     sums=d/'SHA256SUMS.txt'
@@ -29,7 +36,12 @@ with tempfile.TemporaryDirectory() as td:
     for _ in range(2):sp.run(cmd,env=env,check=True)
     assert b'Correct 4 of 4' in sp.check_output([exe,'demo'])
     assert exe.read_bytes()==Path(os.environ['ZMATH']).read_bytes()
+    installed=exe.with_name('zmath-run'+ext)
+    assert installed.read_bytes()==runner.read_bytes()
+    assert b'Correct 4 of 4' in sp.check_output([installed,base/'examples/chip.zm'])
     if not windows:
+        installed.unlink()
+        installed.write_bytes(b'unrelated offline tool')
         for patch in range(patch_version):
             mine=target/f'share/zmath-code/0.1.{patch}/zmath'
             mine.parent.mkdir(parents=True)
@@ -39,6 +51,7 @@ with tempfile.TemporaryDirectory() as td:
             sp.run(cmd,env=env,check=True)
             assert exe.read_bytes()==Path(os.environ['ZMATH']).read_bytes()
             assert mine.read_bytes()==b'original'
+        assert installed.read_bytes()==b'unrelated offline tool'
         # Do not redirect the link of a newer installation back to this release.
         newer=target/f'share/zmath-code/0.1.{patch_version+1}/zmath'
         newer.parent.mkdir(parents=True)

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Per-user ZMath Code installation, no sudo and no changes to shell startup files.
 set -eu
-version=0.1.5
+version=0.1.6
 case "$(uname -s)" in
  Linux) system=linux ;;
  Darwin) system=darwin ;;
@@ -31,11 +31,14 @@ mkdir -p "$dest/bin" "$dest/share/zmath-code"
 prior=$(readlink "$dest/bin/zmath" 2>/dev/null || true)
 if [ -e "$dest/bin/zmath" ] || [ -L "$dest/bin/zmath" ]; then
  case "$prior" in
-   "$target/zmath"|"$dest/share/zmath-code/"0.1.[0-4]/zmath) ;;
+   "$target/zmath"|"$dest/share/zmath-code/"0.1.[0-5]/zmath) ;;
    *) echo "Existing zmath found. Choose ZMATH_PREFIX." >&2; exit 1 ;;
  esac
 fi
-if [ -e "$target" ]; then cmp "$target/zmath" "$tmp/$label/zmath" || exit 1
+if [ ! -x "$tmp/$label/zmath-run" ]; then echo "Missing offline runner" >&2; exit 1; fi
+if [ -e "$target" ]; then
+ cmp "$target/zmath" "$tmp/$label/zmath" || exit 1
+ cmp "$target/zmath-run" "$tmp/$label/zmath-run" || exit 1
 else mv "$tmp/$label" "$target"; fi
 if [ "$prior" != "$target/zmath" ]; then
  if [ -n "$prior" ]; then
@@ -45,6 +48,14 @@ if [ "$prior" != "$target/zmath" ]; then
   rmdir "$linkdir"
  else ln -s "$target/zmath" "$dest/bin/zmath"; fi
 fi
+# Never replace a third-party runner or redirect another version.
+runner="$dest/bin/zmath-run"
+if [ ! -e "$runner" ] && [ ! -L "$runner" ]; then
+ ln -s "$target/zmath-run" "$runner"
+elif [ "$(readlink "$runner" 2>/dev/null || true)" != "$target/zmath-run" ]; then
+ printf 'Existing zmath-run left alone. Use %s/zmath-run for this version.\n' "$target"
+fi
+"$target/zmath-run" --version
 "$dest/bin/zmath" version
 printf 'Ready. Run %s/bin/zmath studio\n' "$dest"
 case ":$PATH:" in *":$dest/bin:"*) ;; *) printf 'To use zmath by name run\nexport PATH="%s/bin:$PATH"\n' "$dest" ;; esac

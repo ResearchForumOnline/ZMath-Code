@@ -4,7 +4,7 @@
   "description": "Write .zm programs with compiler diagnostics, completion, function navigation, a debugger and a profiler.",
   "publisher": "ResearchForumOnline",
   "license": "Apache-2.0",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "repository": {
     "type": "git",
     "url": "https://github.com/ResearchForumOnline/ZMath-Code.git"

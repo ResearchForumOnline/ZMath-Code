@@ -18,7 +18,7 @@ function executable() {
             if (fs.statSync(file).isFile()) return file;
         } catch {}
     }
-    throw new Error('Install ZMath Code 0.1.5 or set zmath.executable to its absolute path.');
+    throw new Error('Install ZMath Code 0.1.6 or set zmath.executable to its absolute path.');
 }
 const isZM = doc => doc.languageId === 'zmath' && doc.uri.scheme === 'file';
 const describe = d => ({uri:d.uri.toString(), version:d.version, languageId:'zmath'});

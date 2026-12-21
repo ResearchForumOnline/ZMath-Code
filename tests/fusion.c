@@ -96,6 +96,20 @@ int main(int argc,char **argv){
         if(b/64==i/64)want|=UINT64_C(1)<<(b%64);
         if((U)zm_either(storage+i,(uint8_t)a,(uint8_t)b)!=want)return 4;
     }
+    /* Constant-folded tables also need to reject high-bit aliases.
+     * Cross the 64-byte address boundary with both vacant and occupied slot 0. */
+    for(int i=0;i<256;i+=64){
+        U ab=0,cd=0,ef=0,gh=0;
+        for(int j=0;j<64;j++){
+            int v=i+j;
+            ab|=(U)(v==0 || v==255)<<j;
+            cd|=(U)(v==1 || v==128)<<j;
+            ef|=(U)(v==44 || v==10)<<j;
+            gh|=(U)(v==9 || v==73)<<j;
+        }
+        if((U)zm_either(storage+i,0,255)!=ab || (U)zm_either(storage+i,1,128)!=cd ||
+           (U)zm_either(storage+i,44,10)!=ef || (U)zm_either(storage+i,9,73)!=gh)return 21;
+    }
     /* Every position, its complement and every repeated 8-bit mask.
      * Check equality, inequality and a two-literal union. */
     unsigned saved=state;

@@ -1,2 +1,2 @@
-43
-Compute both local prefixes before the incoming sign, propagate independent sign masks and keep shorter AVX2 distance loops. Fixed protocol and first complete correct run.
+44
+Use six address bits to select full-byte comparison values on AVX-512 VBMI. Reject aliases and retain scalar paths, independent prefix carries and the original budget. Fixed protocol and first complete correct run.

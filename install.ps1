@@ -1,7 +1,7 @@
-# ZMath Code v0.1.5. User-level, no admin. Verify the release archive before extracting.
+# ZMath Code v0.1.6. User-level, no admin. Verify the release archive before extracting.
 param([string]$ArchiveDir='', [string]$Destination='', [switch]$NoPath)
 $ErrorActionPreference='Stop'
-$version='0.1.5'
+$version='0.1.6'
 $cpu=$env:PROCESSOR_ARCHITECTURE
 if ($env:PROCESSOR_ARCHITEW6432) { $cpu=$env:PROCESSOR_ARCHITEW6432 }
 if($cpu -notin @('AMD64','ARM64')){throw 'Windows x64 or ARM64 is required.'}
@@ -22,7 +22,11 @@ try {
     Expand-Archive -LiteralPath $zip -DestinationPath $temp
     $from=Join-Path $temp $label
     $target=Join-Path $Destination 'zmath.exe'
+    $runner=Join-Path $Destination 'zmath-run.exe'
+    $sourceRunner=Join-Path $from 'zmath-run.exe'
+    if(!(Test-Path -LiteralPath $sourceRunner -PathType Leaf)){throw 'Missing offline runner'}
     if(Test-Path -LiteralPath $Destination){
+        if(!(Test-Path -LiteralPath $runner) -or (Get-FileHash -LiteralPath $runner).Hash -ne (Get-FileHash -LiteralPath $sourceRunner).Hash){throw 'Destination already contains a different installation.'}
         if(!(Test-Path -LiteralPath $target) -or (Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath (Join-Path $from 'zmath.exe')).Hash){throw 'Destination exists. Pick an unused -Destination.'}
     }else{
         New-Item -ItemType Directory -Path $Destination -Force|Out-Null
@@ -33,6 +37,8 @@ try {
         if(($current -split ';') -notcontains $Destination){[Environment]::SetEnvironmentVariable('Path',("$Destination;"+$current),'User')}
         $env:Path="$Destination;"+$env:Path
     }
+    & $runner --version
+    if($LASTEXITCODE -ne 0){throw 'Offline runner startup failed.'}
     & $target version
     if($LASTEXITCODE -ne 0){throw 'Startup test failed.'}
     Write-Host ('Ready. Run zmath studio, or open '+$target)
