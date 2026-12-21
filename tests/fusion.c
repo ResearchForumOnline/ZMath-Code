@@ -37,6 +37,26 @@ static void verify(const unsigned char *p,int n){
 }
 int main(void){
     int cases=0;
+    for(int n=0;n<256;n++)storage[n]=(uint8_t)n;
+    /* Cover the whole alphabet including NUL, high bits, duplicates and
+     * pairs that cannot use a single low-nibble lookup. */
+    for(int a=0;a<256;a++)for(int b=0;b<256;b++)for(int i=0;i<256;i+=64){
+        U want=0;
+        if(a/64==i/64)want|=UINT64_C(1)<<(a%64);
+        if(b/64==i/64)want|=UINT64_C(1)<<(b%64);
+        if((U)zm_either(storage+i,(uint8_t)a,(uint8_t)b)!=want)return 4;
+    }
+    for(int i=0;i<2048;i++)storage[i]=(uint8_t)rnd();
+    for(int a=0;a<64;a++)for(int b=0;b<64;b++){
+        V v={storage,2048};
+        I expected=0;
+        for(int n=0;n<=544;n++){
+            I fuel=n;
+            if(zm_sad8(&fuel,v,a,b,n)!=expected || fuel!=0)return 5;
+            expected+=abs(storage[a+n]-storage[b+n]);
+        }
+    }
+    puts("262144 union masks and 2232320 aligned and overlapping spans passed.");
     for(int pat=0;pat<6;pat++){
         for(size_t i=0;i<sizeof storage;i++){
             storage[i]=(uint8_t)(pat==0?255:pat==1?0:pat==2?(i%2)*255:

@@ -202,7 +202,18 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		if bytesMode && inlineByteHelper(g.Code) && os.Getenv("ZMATH_SCALAR") != "1" {
 			qualifier = "ZM_SHORT "
 		}
-		put("static %s%s f%d(%s){", qualifier, ty(g.Result), n, strings.Join(params, ","))
+		declaration := qualifier
+		if bytesMode && n != entry && len(g.Code) >= 40 && os.Getenv("ZMATH_SCALAR") != "1" {
+			// Leave large loops in their own functions. Inlining can force
+			// every branch of a dispatcher to set up the heaviest stack frame.
+			for i, op := range g.Code {
+				if op.Op == "jmp" && op.D < i {
+					declaration = "ZM_OUTLINE "
+					break
+				}
+			}
+		}
+		put("static %s%s f%d(%s){", declaration, ty(g.Result), n, strings.Join(params, ","))
 		for j := g.Params; j < len(g.Types); j++ {
 			put("%s r%d={0};", ty(g.Types[j]), j)
 		}

@@ -1,8 +1,10 @@
 /* Bounded comparison masks for byte slices and integer vectors. Apache-2.0. */
 #if defined(__GNUC__) || defined(__clang__)
 #define ZM_SHORT inline __attribute__((always_inline))
+#define ZM_OUTLINE __attribute__((noinline))
 #else
 #define ZM_SHORT inline
+#define ZM_OUTLINE
 #endif
 static inline int zm_span(V v,U first,U delta){
     return first<(U)v.n && delta<(U)v.n-first;
@@ -115,6 +117,29 @@ static ZM_SHORT I zm_compare_span(V v,I a,I b,I n,int diff){
 #ifdef ZM_BYTES
 /* Two equalities on the same checked span need just one extraction. */
 static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
+#if defined(__AVX2__)
+    /* Distinct low nibbles give two slots in a 16-entry ASCII table.
+     * A high-bit byte shuffles to zero, which can never match itself.
+     * Fill empty slots with 255 so an input NUL never matches by accident. */
+    if(a<128 && b<128 && ((a^b)&15)){
+        uint8_t table[16];memset(table,255,sizeof table);
+        table[a&15]=a;table[b&15]=b;
+        __m128i t=_mm_loadu_si128((const __m128i*)table);
+#if defined(__AVX512BW__)
+        __m512i x=_mm512_loadu_si512(p);
+        __m512i y=_mm512_shuffle_epi8(_mm512_broadcast_i32x4(t),x);
+        return (I)_mm512_cmpeq_epi8_mask(x,y);
+#else
+        U bits=0;
+        for(int j=0;j<64;j+=32){
+            __m256i x=_mm256_loadu_si256((const __m256i*)(p+j));
+            __m256i y=_mm256_shuffle_epi8(_mm256_broadcastsi128_si256(t),x);
+            bits|=(U)(uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(x,y))<<j;
+        }
+        return (I)bits;
+#endif
+    }
+#endif
 #if defined(__AVX512BW__)
     __m512i x=_mm512_loadu_si512(p);
     return (I)(_mm512_cmpeq_epi8_mask(x,_mm512_set1_epi8((char)a)) |

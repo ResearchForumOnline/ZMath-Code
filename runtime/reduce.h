@@ -111,9 +111,27 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     I total=0,i=0;
 #if defined(ZM_BYTES) && defined(__AVX512BW__)
     __m512i s=_mm512_setzero_si512();
-#ifdef __clang__
-#pragma clang loop unroll_count(4)
-#endif
+    /* Align the first stream. A masked leading chunk cannot read
+     * outside the original span, and all skipped lanes contribute zero. */
+    if(n>=256){
+        I lead=(I)((0-(uintptr_t)(v.p+a))&63);
+        if(lead){
+            __mmask64 valid=(UINT64_C(1)<<lead)-1;
+            s=_mm512_sad_epu8(_mm512_maskz_loadu_epi8(valid,v.p+a),
+                              _mm512_maskz_loadu_epi8(valid,v.p+b));
+            i=lead;
+        }
+        __m512i sums[4]={0};
+        for(;i+256<=n;i+=256){
+            for(int k=0;k<4;k++){
+                __m512i x=_mm512_load_si512(v.p+a+i+64*k);
+                __m512i y=_mm512_loadu_si512(v.p+b+i+64*k);
+                sums[k]=_mm512_add_epi64(sums[k],_mm512_sad_epu8(x,y));
+            }
+        }
+        s=_mm512_add_epi64(s,_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
+                                               _mm512_add_epi64(sums[2],sums[3])));
+    }
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(v.p+a+i);
         __m512i y=_mm512_loadu_si512(v.p+b+i);
@@ -127,14 +145,40 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     }
     return _mm512_reduce_add_epi64(s);
 #elif defined(ZM_BYTES) && defined(__AVX2__)
-    __m256i s=_mm256_setzero_si256();
-    #ifdef __clang__
-    #pragma clang loop unroll_count(4)
-#endif
+    const __m256i pos=_mm256_setr_epi8(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
+                                      16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31);
+    __m256i lanes[4]={0};
+    if(n>=128){
+        I lead=(I)((0-(uintptr_t)(v.p+a))&31);
+        if(lead){
+            __m256i keep=_mm256_cmpgt_epi8(_mm256_set1_epi8((char)lead),pos);
+            __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a));
+            __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b));
+            lanes[0]=_mm256_sad_epu8(_mm256_and_si256(keep,x),_mm256_and_si256(keep,y));
+            i=lead;
+        }
+    }
+    for(;i+128<=n;i+=128){
+        for(int j=0;j<4;j++){
+            __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+32*j));
+            __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i+32*j));
+            lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
+        }
+    }
+    __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
+                               _mm256_add_epi64(lanes[2],lanes[3]));
     for(;i+32<=n;i+=32) {
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
         __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i));
         s=_mm256_add_epi64(s,_mm256_sad_epu8(x,y));
+    }
+    if(i<n && n>=32){
+        /* Reread the last in-bounds vector, zeroing prior lanes. */
+        __m256i keep=_mm256_cmpgt_epi8(pos,_mm256_set1_epi8((char)(31-(n-i))));
+        __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+n-32));
+        __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+n-32));
+        s=_mm256_add_epi64(s,_mm256_sad_epu8(_mm256_and_si256(keep,x),_mm256_and_si256(keep,y)));
+        i=n;
     }
     __m128i h=_mm_add_epi64(_mm256_castsi256_si128(s),_mm256_extracti128_si256(s,1));
     total=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));

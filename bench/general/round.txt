@@ -1,2 +1,2 @@
-05
-Pack pairs for AVX2, use parallel Arm and wide bitmap accumulators, handle complete mask spans, and move fallback operations out of line. Identical .zm source and protocol. Score the first complete correct run.
+06
+Outline large loops, align byte-distance reads, pack independent column pairs and classify two ASCII alternatives with a shared lookup. Same .zm source and protocol. Score the first complete correct run.
