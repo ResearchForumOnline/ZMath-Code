@@ -10,7 +10,7 @@ def streams(src,arm,ways,rate=1):
     if arm:
         p=src.index('    uint32x4_t partial[4]={0};')
         q=src.index('    for(;i+16<=n;',p)
-        r=src.index('    uint32x4_t lanes[4]={0};',q)
+        r=src.index('    uint32x4_t lanes[',q)
         s=src.index('#else',r)
         distance=f'''    uint32x4_t partial[{ways}]={{0}};
 #pragma clang loop unroll_count({rate})

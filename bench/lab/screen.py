@@ -7,7 +7,7 @@ compiler and passed the full cross-platform protocol independently.
 """
 import hashlib,json,os,platform,random,statistics,subprocess as sp,sys,time
 from pathlib import Path
-from variants import plans
+from layouts import plans,FULL
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'general'))
 from build import HERE,ROOT,OUT,ZIG,EXT,BIN,prepare
 from oracle import Answers
@@ -19,16 +19,17 @@ def run(args):
     sp.run(args,timeout=120,check=True)
 
 def main():
-    rnd=random.Random(84452887)
+    rnd=random.Random(591055001)
     source=OUT/'lab.c'
     prepare()
+    os.chdir(ROOT/'development-compiler')
     run(['go','build','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',BIN,'.'])
     os.chdir(OUT)
     if not source.exists():
         run([BIN,'emit-bytes',HERE/'task.zm','-o',source])
     base=source.read_text()
     emitted=digest(base.encode())
-    assert emitted=='a6d6b65c86e487556c2be11773cfd931e8d54eeb0eaa5fb4aebab80f6df2ffdb'
+    assert emitted=='37baf9a56f5394e88b936423cae66d79b4f8b7ae4f647f6d916d7e549845ebbc'
     cc=[ZIG,'cc','-O3']
     c17=cc+['-std=c17','-c']
     link=cc+([] if EXT else ['-pthread'])
@@ -57,9 +58,9 @@ def main():
     info.update(builds=builds)
     Path('host.json').write_text(json.dumps(info,indent=2))
     print('Built',len(builds),'different source candidates.',flush=True)
-    for kind,windows in [('kernel',35),('full',25)]:
+    for kind,windows in [('kernel',35),('full',37)]:
         samples=[]
-        order_rng=random.Random(347332)
+        order_rng=random.Random(983274)
         for i in range(windows):
             for t in rnd.sample(range(1,6),5):
                 n=rnd.randrange(362000,550001)
@@ -83,5 +84,4 @@ def main():
                 ratios=[r['us']['base']/r['us'][key] for r in samples if r['task']==t and key in r['us']]
                 if ratios:print(kind,t,key,len(ratios),round(statistics.median(ratios),4))
         print('Unscored',kind,'finished.',flush=True)
-FULL={'base','inline','small','narrow','light','hotset'}
 if __name__=='__main__':main()
