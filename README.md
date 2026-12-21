@@ -22,6 +22,10 @@ The first line of output includes the 5-bit payload 00001 and the 14-bit signal 
 
 Want to see the checks? Run [the safety tests](safety_test.go) with `go test -run 'TestToolSecrets|TestPrivateStudio|TestVMLimits|TestSealIntegrity' -v .` in the checkout. Use optional two-key sealing for a private compiled file. [Read the limits](docs/SECURITY.md) before running unfamiliar code. Host tools, exported pages and native executables have different permissions. No independent security audit or comparative exploit-resistance study has been conducted.
 
+## See it in use
+
+[Try ZMath Code on TalkToAI](https://talktoai.org/zmath-code/). The 0.1.1 compiler generated all 131 pages. The interactive example runs in your browser on demand. Change the input to 31, run it, then try 32 to see the range check. [Inspect the separate replay of 8,020 inputs](bench/replay.py).
+
 ## Start in the browser
 
 Open the playground and click Website, App or AI chip. Or load the six-petal drawing, a Bell state, a V14 table, a wholesale calculator or a four-lane inference example. Edit and press Ctrl+Enter. For websites, switch between phone width and a full preview. Export your project before closing the tab. Browser execution uses WebAssembly and needs no account or API key. The [github.dev editor](https://docs.github.com/en/codespaces/the-githubdev-web-based-editor) is for editing repository files. Use the playground for execution.
@@ -92,7 +96,7 @@ The benchmark file lives in the source checkout. Its first test should return 87
 - Use a first-class signal type and compact, validated operations for V14 data. Export ordinary bytes with zmath encode and recover them with zmath decode.
 - Keep Python libraries, NumPy, JavaScript and TypeScript in their normal environments. Call ZMath through the [host bindings](bindings) or JSON bridge. Import supported numeric snippets from Python, JS, TS, C or C++.
 - Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
-- Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **21.6% to 58.4% less median time per batched request** than the fastest of the tested C, C++ and Rust programs. All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
+- Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **32.2% to 62.8% less median time per batched request** in the 0.1.1 run than the fastest of the tested C, C++ and Rust programs. Single launches on Mac favored a reference in two cases. All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
 
 Version 0.1.1 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
 
