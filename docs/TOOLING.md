@@ -1,4 +1,8 @@
-# ZMath Code 0.1.5 | From first file to debugger
+# ZMath Code 0.1.6 | From first file to debugger
+
+## Run a local file
+
+In the GitHub packages, `zmath-run main.zm` uses the same interpreter as `zmath run main.zm`. Arguments go after the file name. For repeated runs, first use `zmath build main.zm -o main.zmb` in a folder with no existing main.zmb, then `zmath-run main.zmb`. The runner can read sealed files with the original keys. Use `zmath` for Studio, libraries, the debugger and the AI agent. If you use the Microsoft Store alias, `zmath run` works as before.
 
 ## Make something change
 
@@ -64,7 +68,7 @@ For a missing local file, restore the cached snapshot from version control or ad
 
 ## Edit with completions
 
-Install the compiler, then get **zmath-code-0.1.5.vsix** from the release. In VS Code select **Extensions**, the **…** menu, then **Install from VSIX**. Open a trusted local folder and create a .zm file. A custom compiler location can be set in the user setting `zmath.executable` with an absolute path. Reopen VS Code after a PATH change. The extension uses the local CLI.
+Install the compiler, then get **zmath-code-0.1.6.vsix** from the release. In VS Code select **Extensions**, the **…** menu, then **Install from VSIX**. Open a trusted local folder and create a .zm file. A custom compiler location can be set in the user setting `zmath.executable` with an absolute path. Reopen VS Code after a PATH change. The extension uses the local CLI.
 
 Type `zmstart` for a starter, `zmfn` for a function, `zmfor` for a loop or `zmword` for a mirrored pair. Click the triangle to run or right-click for Check, Debug or Profile. Debug opens the terminal. Use `break 4` there. The native VS Code debug sidebar and gutter are outside this version.
 

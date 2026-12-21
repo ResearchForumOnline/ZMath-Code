@@ -124,18 +124,6 @@ static ZM_SHORT I zm_compare_span(V v,I a,I b,I n,int diff){
 #ifdef ZM_BYTES
 /* Two equalities on the same checked span need just one extraction. */
 static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
-#if defined(__AVX512VBMI__) && defined(__AVX512BW__) && (defined(__clang__) || defined(__GNUC__))
-    /* A 6-bit address chooses the expected byte. Empty slot 0 contains
-     * 1 and every other unused slot contains 0. Neither can match the
-     * byte that selected it. Compare all eight bits to reject aliases. */
-    if(__builtin_constant_p(a) && __builtin_constant_p(b) && ((a^b)&63)){
-        uint8_t table[64]={1};
-        table[a&63]=a;table[b&63]=b;
-        __m512i x=_mm512_loadu_si512(p);
-        __m512i y=_mm512_permutexvar_epi8(x,_mm512_loadu_si512(table));
-        return (I)_mm512_cmpeq_epi8_mask(x,y);
-    }
-#endif
 #if defined(__AVX2__) && !defined(__AVX512BW__)
     /* Distinct low nibbles give two slots in a 16-entry ASCII table.
      * A high-bit byte shuffles to zero, which can never match itself.

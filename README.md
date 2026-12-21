@@ -2,7 +2,7 @@
 
 **Ask your AI to code with ZMath Code.** Build a website, make a calculator or experiment with a simulated chip. Start with a working example, change the code and see the result.
 
-On the development branch, try [ZMath Q](docs/Q.md). Type your first circuit in the local terminal with `zmath q shell` or run `zmath q digit` for offline classification. All quantum operations are CPU simulations.
+Try [ZMath Q](docs/Q.md). Type your first circuit in the local terminal with `zmath q shell` or run `zmath q digit` for offline classification. All quantum operations are CPU simulations.
 
 
 [Open the browser playground](https://researchforumonline.github.io/ZMath-Code/) · [Edit on github.dev](https://github.dev/ResearchForumOnline/ZMath-Code) · [Download](https://github.com/ResearchForumOnline/ZMath-Code/releases) · [Language](docs/LANGUAGE.md) · [AI and bindings](docs/INTEROP.md) · [Benchmarks](docs/PERFORMANCE.md)
@@ -19,13 +19,15 @@ fn main():
 
 The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
 
-## New in 0.1.5
+## New in 0.1.6
+
+Run a local program with **`zmath-run main.zm`**. The smaller executable starts the same VM without the Studio and online tools. Keep using `zmath` to build, install libraries and debug. Try `zmath q bell` for a two-qubit simulation or [pack and recover a V14 stream](docs/FLOW.md). [See the launch timings and limits](docs/STARTUP.md).
 
 **[Explore the six symbols](https://researchforumonline.github.io/ZMath-Code/mirrors.html)** or run `zmath lab` for an offline copy. Select a pair, reverse both directions and see which errors the 14-bit table can detect. [What the symbols do](docs/SYMBOLS.md).
 
-Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.5/zmath-code-0.1.5.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
+Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.6/zmath-code-0.1.6.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
 
-The [new five-workload suite](bench/general/RESULTS.md) includes matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Round three recorded 27/45 lower batch medians and 29/45 lower single-launch medians against tuned C, C++ and Rust implementations. In 26 batch and 41 single-launch comparisons the paired intervals included parity. The earlier file study below used different tasks and references.
+The [five-workload benchmark](docs/STARTUP.md) covers matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Against the tested C, C++ and Rust implementations, the selected compiler recorded **40/45 lower batch medians and 33/45 lower single-launch medians**. A separate in-memory test reached 45/45 with process and file costs excluded. The earlier file study below used different tasks and references.
 
 ## New to coding?
 
@@ -60,21 +62,22 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.5/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.6/install.ps1')))
 ~~~
 
 **macOS or Linux**
 
-The shell installer below recognises existing ZMath links from 0.1.0 through 0.1.4. It preserves the previous version folder and leaves unrelated executables alone.
+The shell installer below recognises existing ZMath links from 0.1.0 through 0.1.5. It preserves the previous version folder and leaves unrelated executables alone.
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/f2435f0eb0afa3ac56d7371fc62783426b046c82/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.6/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**
 
 ~~~sh
 go build -o zmath .
+go build -tags zmath_runner -o zmath-run .
 ~~~
 
 Run zmath studio. If your shell cannot find the command, use the absolute path printed by the installer. An extracted Windows build also opens Studio when you double-click zmath.exe. Browser previews run on your machine. Keep the terminal open while editing.
@@ -131,7 +134,7 @@ Use `zmath emit-bytes docs/byte-kernel/lines.zm -o lines.c` to turn a ZMath func
 - Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
 - Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **29.9% to 74.5% less median time per batched request** in the 0.1.2 run than the fastest of the tested C, C++ and Rust programs. The [first 0.1.2 run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50710426883) recorded lower medians in 45 of 45 batch and 45 of 45 single-launch comparisons. Two launch medians on the Mac had favored a reference in 0.1.1. [Compare the two releases on one Mac](bench/results/hosted/versions/results.csv). All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
 
-Version 0.1.5 supports pinned ZMath function libraries. Use a host for asynchronous services, file I/O and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
+Version 0.1.6 supports pinned ZMath function libraries. Use a host for asynchronous services, file I/O and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
 
 ## Security, licensing and credit
 

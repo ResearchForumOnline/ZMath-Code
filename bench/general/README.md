@@ -1,6 +1,6 @@
 # General workloads | Protocol 01
 
-[Compiler follow-up, rounds 04–08](FOLLOWUP.md) · [Original study, rounds 01–03](RESULTS.md)
+[Release selection, rounds 40–44](../../docs/STARTUP.md) · [Compiler follow-up, rounds 04–08](FOLLOWUP.md) · [Original study, rounds 01–03](RESULTS.md)
 
 The [practical protocol](../practical/README.md) defines the score. Each candidate uses its first complete correct run across Windows 2025 x64, Ubuntu 24.04 x64 and macOS 15 Arm64. Preserve every completed round, including losses. Report technical failures separately. After the first hosted candidate freeze the tasks, inputs, reference implementations, flags, common driver, schedule, oracle and timing code. The compiler and ZMath source can improve under the same rules. Development on these workloads precludes claims about unseen tasks.
 

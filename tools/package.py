@@ -26,7 +26,8 @@ for system in ['windows','linux','darwin']:
             files.append(base/name)
         for folder in ['examples','bindings','docs','data']:
             files.extend(sorted(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts','.c')))
-        files.extend([base/'examples/ramps/zmath.json',base/'docs/mirrors.html'])
+        files.extend([base/'examples/ramps/zmath.json',base/'docs/mirrors.html',base/'models/digit.zm',base/'models/optdigits.v14'])
+        files.extend(sorted((base/'circuits').glob('*.zq')))
         items=[(p,str(Path(label)/(p.name if p in (exe,runner) else p.relative_to(base))).replace('\\','/')) for p in files]
         if system=='windows':
             result=out/(label+'.zip')
