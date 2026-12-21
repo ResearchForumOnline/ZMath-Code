@@ -58,3 +58,35 @@ func terminalByteLoops(p *program, entry int) map[int]bool {
 	}
 	return ends
 }
+
+// compactByteEntry identifies short dispatchers whose expensive walks
+// already live in separate functions. Size hints must stay off loops,
+// unclassified callees and user code doing work inside the entry.
+func compactByteEntry(code []instruction, ends map[int]bool) bool {
+	if len(ends) < 2 || len(code) > 128 {
+		return false
+	}
+	tails := 0
+	for pc, op := range code {
+		switch op.Op {
+		case "call":
+			if !ends[op.A] {
+				return false
+			}
+			tails++
+		case "jmp", "jz", "jnz":
+			if op.D <= pc {
+				return false
+			}
+		case "builtin":
+			switch op.S {
+			case "len", "bits8", "sad8":
+			default:
+				return false
+			}
+		case "load", "store", "within", "advance":
+			return false
+		}
+	}
+	return tails >= 2
+}

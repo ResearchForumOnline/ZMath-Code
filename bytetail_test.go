@@ -45,3 +45,23 @@ func TestTerminalByteSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestCompactByteEntry(t *testing.T) {
+	ends := map[int]bool{0: true, 1: true}
+	main := []instruction{{Op: "call", A: 0}, {Op: "call", A: 1}}
+	if !compactByteEntry(main, ends) {
+		t.Fatal("small dispatcher not selected")
+	}
+	for _, op := range []instruction{
+		{Op: "jmp", D: 0}, {Op: "jz", D: 0}, {Op: "jnz", D: 1},
+		{Op: "call", A: 3}, {Op: "builtin", S: "dot8"}, {Op: "load"},
+	} {
+		if compactByteEntry(append(main, op), ends) {
+			t.Fatalf("incorrectly compacted entry containing %v", op)
+		}
+	}
+	if compactByteEntry(main, nil) || compactByteEntry(main[:1], ends) ||
+		compactByteEntry(append(main, make([]instruction, 127)...), ends) {
+		t.Fatal("selected an ineligible entry")
+	}
+}

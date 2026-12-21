@@ -441,6 +441,11 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		}
 	}
 	if bytesMode {
+		if compactByteEntry(f.Code, terminal) {
+			put("#ifdef __clang__")
+			put("__attribute__((minsize))")
+			put("#endif")
+		}
 		put("int64_t zmath_bytes(const uint8_t *data,size_t n,int64_t arg){")
 		put("if(n>1048576 || (n && !data))stop(\"invalid byte input\");")
 		put("I fuel=50000000-(I)n;")

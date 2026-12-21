@@ -1,2 +1,2 @@
-21
-Eliminate cloned AVX2 carry prologues and redundant vectorization of bounded unit-stride filter tails. Same frozen protocol and .zm. First correct complete result.
+22
+Limit compact code generation to small dispatchers and use 256-byte groups for independent Arm streams. Identical .zm and frozen protocol. First correct complete result.

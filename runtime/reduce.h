@@ -200,16 +200,19 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t s=vdupq_n_u32(0);
 #ifdef __ARM_FEATURE_DOTPROD
-    /* Keep multiple live accumulators to avoid serializing one dot
-     * per vector behind the preceding vector. */
-    uint32x4_t partial[4]={0};
-    for(;i+64<=n;i+=64){
-        for(int j=0;j<4;j++){
-            uint8x16_t x=vld1q_u8(left+i+16*j), y=vld1q_u8(right+i+16*j);
+    /* Each 256-byte group uses 16 independent accumulators. Each
+     * lane sum is bounded by 255 times the vector length. */
+    uint32x4_t partial[16]={0};
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(;i+256<=n;i+=256){
+        for(int j=0;j<16;j++){
+            uint8x16_t x=vld1q_u8(left+i+16*j),y=vld1q_u8(right+i+16*j);
             partial[j]=vdotq_u32(partial[j],vabdq_u8(x,y),vdupq_n_u8(1));
         }
     }
-    s=vaddq_u32(vaddq_u32(partial[0],partial[1]),vaddq_u32(partial[2],partial[3]));
+    for(int j=0;j<16;j++)s=vaddq_u32(s,partial[j]);
 #endif
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(left+i), y=vld1q_u8(right+i);
@@ -255,18 +258,18 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(__ARM_FEATURE_DOTPROD)
     /* Sum the four byte counts in each word without a narrow carry
      * chain. Even an all-ones maximum input counts only 8,388,608. */
-    /* Independent accumulators for twelve 16-byte vectors of input. */
-    uint32x4_t lanes[12]={0};
+    /* Independent accumulators for sixteen 16-byte vectors of input. */
+    uint32x4_t lanes[16]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+192<=n;i+=192){
-        for(int j=0;j<12;j++){
+    for(;i+256<=n;i+=256){
+        for(int j=0;j<16;j++){
             uint8x16_t counts=vcntq_u8(vld1q_u8(input+i+16*j));
             lanes[j]=vdotq_u32(lanes[j],counts,vdupq_n_u8(1));
         }
     }
-    for(int j=0;j<12;j++)sum=vaddq_u32(sum,lanes[j]);
+    for(int j=0;j<16;j++)sum=vaddq_u32(sum,lanes[j]);
 #else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){
