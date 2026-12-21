@@ -1,0 +1,39 @@
+// Diagnostic only. Same probe compiled into both test binaries.
+package main
+
+import (
+    "testing"
+    "time"
+    "os"
+    "fmt"
+    "encoding/json"
+    "math/rand"
+    "strconv"
+    "path/filepath"
+)
+func TestSameWindows(t *testing.T){
+    dir:=os.Getenv("LAB_CASES")
+    src,e:=os.ReadFile(os.Getenv("LAB_ZM"))
+    if e!=nil { t.Fatal(e) }
+    prog:=mustProgram(t,string(src))
+    entry:=prog.find("main")
+    rep,err:=strconv.Atoi(os.Getenv("LAB_REP"))
+    if err!=nil{ t.Fatal(err) }
+    rng:=rand.New(rand.NewSource(14848+int64(rep)))
+    result:=map[int][3]int64{}
+    for _,k:=range rng.Perm(5) {
+        task:=k+1
+        data,err:=os.ReadFile(filepath.Join(dir,fmt.Sprintf("case%d.bin",task)))
+        if err!=nil {t.Fatal(err)}
+        v:=make([]int64,len(data))
+        for i,x:=range data{v[i]=int64(x)}
+        start:=time.Now()
+        m,got,e:=executeWithVectors(prog,entry,[]int64{0,int64(task)},[][]int64{v},DefaultBudget)
+        ns:=time.Since(start).Nanoseconds()
+        if e!=nil{t.Fatal(e)}
+        result[task]=[3]int64{got,ns,DefaultBudget-m.fuel}
+    }
+    raw,e:=json.Marshal(result)
+    if e!=nil{t.Fatal(e)}
+    fmt.Println("ZWORK",string(raw))
+}
