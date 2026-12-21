@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: bcb48e9fe1ae0b4019dfdeadcf0dbd6df1c4538e
+          ref: 3076481709b22736431cfa1a72b0843cc19efcb8
           fetch-depth: 0
           path: development-compiler
           persist-credentials: false
@@ -33,8 +33,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install ziglang==0.15.2 numpy==2.2.6
-      - name: Compare streaming directions, carry modes and accumulator grouping against R34
-        run: python bench/lab/wave_study.py
+      - name: Check row packing and accumulator grouping on independent inputs against R35
+        run: python bench/lab/lane_study.py
       - uses: actions/upload-artifact@v4
         with:
           name: unscored-${{ matrix.os }}
