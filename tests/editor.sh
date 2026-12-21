@@ -13,5 +13,8 @@ curl -fsSL --retry 3 --max-time 150 https://update.code.visualstudio.com/latest/
 tar -xzf "$tmp/code.tgz" -C "$tmp/code" --strip-components=1
 opts=("--user-data-dir=$tmp/user" "--extensions-dir=$tmp/extensions")
 "$tmp/code/bin/code" "${opts[@]}" --install-extension "$root/dist/zmath-code-0.1.5.vsix"
-export PATH="$(dirname "$ZMATH"):$PATH"
+mkdir -p "$tmp/bin"
+ln -s "$ZMATH" "$tmp/bin/zmath"
+export PATH="$tmp/bin:$PATH"
+zmath version
 timeout 120 "$tmp/code/code" "${opts[@]}" --no-sandbox --disable-gpu --disable-workspace-trust --skip-welcome --skip-release-notes --disable-updates --extensionDevelopmentPath="$tmp/probe" --extensionTestsPath="$root/tests/editor.cjs" "$tmp/demo"

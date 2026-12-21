@@ -1,0 +1,47 @@
+# Mirror a two-axis cue and test the limits of the V14 representation.
+# Each coordinate selects one of three axes and one of two directions.
+fn recover_two(w: i64) -> i64:
+    if w<0 or w>=16384:
+        return -1
+    for n in range(32):
+        if popcount(w ^ v14(n))<=2:
+            return n
+    return -1
+
+fn main():
+    let cue = pair("−0", "+0")
+    let reflected = ~cue
+    print("Original cue")
+    showword(raw14(cue))
+    print("Both directions reversed")
+    showword(raw14(reflected))
+    assert(value5(cue)==3 and value5(reflected)==28)
+    let noisy = raw14(cue) ^ 33
+    assert(valid14(noisy)==0)
+    print("Recovered after two flipped bits",recover_two(noisy))
+    let caught = 0
+    let missed = 0
+    let repairs = 0
+    for i in range(32):
+        let a = z5(i)
+        let b = ~a
+        assert((first(a) ^ first(b))==1 and (second(a) ^ second(b))==1)
+        assert(raw14(~b)==raw14(a))
+        assert(value5(b)==31-i)
+        assert(popcount(raw14(a))==7)
+        for mask in range(1,16384):
+            let changes = popcount(mask)
+            let received = raw14(a) ^ mask
+            if changes<=5:
+                assert(valid14(received)==0)
+                caught += 1
+            if changes==6:
+                missed += valid14(received)
+            if changes<=2:
+                assert(recover_two(received)==i)
+                repairs += 1
+    print("Mirror pairs checked",16)
+    print("Detected changes of one to five bits",caught)
+    print("Exact recoveries at one or two flips",repairs)
+    print("Six-bit changes that reached another valid word",missed)
+    assert(caught==111104 and repairs==3360 and missed==672)

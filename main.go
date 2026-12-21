@@ -25,6 +25,7 @@ Start here
 
 Start a project
   zmath studio                         Open the beginner workspace on this computer
+  zmath demo symbols                   Test mirrors and V14 error detection
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
   zmath serve [folder]                 Preview a project locally
@@ -336,9 +337,9 @@ func cli(a []string) error {
 			n = a[0]
 		}
 		switch n {
-		case "hello", "chip", "website", "bell", "app":
+		case "hello", "chip", "website", "bell", "app", "symbols":
 		default:
-			return errors.New("choose hello, chip, bell, website or app")
+			return errors.New("choose hello, chip, bell, website, app or symbols")
 		}
 		return printResult(process(request{Source: resource("examples/" + n + ".zm"), Args: defaults(n)}, DefaultBudget))
 	case "keys":

@@ -46,6 +46,8 @@ jobs:
           PY
       - name: Test packages, CLI debugger and the language server
         run: python tests/tooling.py
+      - name: Test the six-symbol mapping and all bounded V14 changes
+        run: python tests/symbols.py
       - name: Build the editor extension
         run: python tools/vsix.py
       - name: Install and test the VSIX in a fresh VS Code instance
