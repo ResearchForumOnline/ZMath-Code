@@ -300,20 +300,24 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
 #if defined(__ARM_FEATURE_DOTPROD)
-    /* Sum the four byte counts in each word without a narrow carry
-     * chain. Even an all-ones maximum input counts only 8,388,608. */
-    /* Independent accumulators for sixteen 16-byte vectors of input. */
-    uint32x4_t lanes[16]={0};
+    /* Three popcounts per byte are at most 24. Widen once per
+     * group, spreading the unsigned dot products across four lanes. */
+    uint32x4_t lanes[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+256<=n;i+=256){
-        for(int j=0;j<16;j++){
-            uint8x16_t counts=vcntq_u8(vld1q_u8(input+i+16*j));
-            lanes[j]=vdotq_u32(lanes[j],counts,vdupq_n_u8(1));
+    for(;i+192<=n;i+=192){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+        for(int j=0;j<4;j++){
+            uint8x16_t w=vcntq_u8(vld1q_u8(input+i+16*j));
+            w=vaddq_u8(w,vcntq_u8(vld1q_u8(input+i+16*j+64)));
+            w=vaddq_u8(w,vcntq_u8(vld1q_u8(input+i+16*j+128)));
+            lanes[j]=vdotq_u32(lanes[j],w,vdupq_n_u8(1));
         }
     }
-    for(int j=0;j<16;j++)sum=vaddq_u32(sum,lanes[j]);
+    for(int j=0;j<4;j++)sum=vaddq_u32(sum,lanes[j]);
 #else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){

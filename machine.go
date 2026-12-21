@@ -340,6 +340,43 @@ func mirrorGap(x, y int64) int64 {
 	return (delta ^ flip) - flip
 }
 
+// Convert nonzero XORs to one. Unsigned negation works for every
+// possible 64-bit difference, including exactly the high bit.
+func mismatch(a, b int64) uint64 {
+	u := uint64(a ^ b)
+	return (u | -u) >> 63
+}
+
+// This reduction packs four Boolean results per step. It keeps integer
+// equality exact even for vector inputs outside the octet range.
+func (m *machine) matchLanes(x, y []int64, literal int64) uint64 {
+	n := len(x)
+	if n == 0 {
+		return 0
+	}
+	m.auto.byteTerms += int64(n)
+	m.auto.cycles += int64((n+3)/4) + 1
+	var out uint64
+	if y == nil {
+		for i := 3; i < n; i += 4 {
+			v := mismatch(x[i-3], literal) | mismatch(x[i-2], literal)<<1 | mismatch(x[i-1], literal)<<2 | mismatch(x[i], literal)<<3
+			out |= v << uint(i-3)
+		}
+		for i := n &^ 3; i < n; i++ {
+			out |= mismatch(x[i], literal) << uint(i)
+		}
+		return ^out & ((uint64(1) << uint(n)) - 1)
+	}
+	for i := 3; i < n; i += 4 {
+		v := mismatch(x[i-3], y[i-3]) | mismatch(x[i-2], y[i-2])<<1 | mismatch(x[i-1], y[i-1])<<2 | mismatch(x[i], y[i])<<3
+		out |= v << uint(i-3)
+	}
+	for i := n &^ 3; i < n; i++ {
+		out |= mismatch(x[i], y[i]) << uint(i)
+	}
+	return out
+}
+
 func (m *machine) resetQ(n int64) {
 	if n < 1 || n > maxQubits {
 		m.stop("qubit count must be 1 through 14")
@@ -661,19 +698,11 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 			m.stop("invalid comparison span")
 		}
 		m.charge(n)
-		var mask uint64
-		for j := int64(0); j < n; j++ {
-			equal := false
-			if name == "eqmask" {
-				equal = v[off+j] == b
-			} else {
-				equal = v[off+j] != v[b+j]
-			}
-			if equal {
-				mask |= 1 << j
-			}
+		left := v[off : off+n : off+n]
+		if name == "eqmask" {
+			return int64(m.matchLanes(left, nil, b))
 		}
-		return int64(mask)
+		return int64(m.matchLanes(left, v[b:b+n:b+n], 0))
 	case "qsample":
 		return m.sampleQ(a[0], a[1])
 	case "qinit":

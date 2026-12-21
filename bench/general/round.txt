@@ -1,2 +1,2 @@
-27
-Rebase the byte kernels on round 22. Collapse mirror thresholds to byte differences. Reuse aligned vector reads with 32-bit accumulators, four independent ARM lanes and a smaller wide Linux filter loop. Frozen protocol, first complete correct run.
+28
+Extend four-way grouping to signed row broadcasts, ARM bit counts, mask packing and VM comparisons. Keep the original protocol and first complete correct run.

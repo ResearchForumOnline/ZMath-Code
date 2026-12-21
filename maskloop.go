@@ -119,7 +119,9 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 {
     I chunks=r%[1]d.n/%[2]d;
     charge(2+chunks*%[3]d);
-#if defined(__clang__) && defined(__aarch64__) && defined(__ARM_NEON)
+#if defined(__clang__) && defined(ZM_DOT_MASK)
+#pragma clang loop unroll(disable)
+#elif defined(__clang__) && defined(__aarch64__) && defined(__ARM_NEON)
 #pragma clang loop unroll_count(%[9]d)
 #elif defined(__clang__) && defined(__AVX2__)
 #pragma clang loop unroll_count(%[8]d)
