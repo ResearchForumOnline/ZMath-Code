@@ -107,6 +107,23 @@ int main(int argc,char **argv){
         }
     }
     puts("262144 union masks and 2232320 aligned and overlapping spans passed.");
+    /* Independent starts around two full 512-byte groups, including
+     * alignments where an initial right load would require a prefix. */
+    int long_checks=0;
+    for(int i=0;i<8256;i++)storage[i]=(uint8_t)rnd();
+    for(int a=0;a<64;a++)for(int b=0;b<64;b++){
+        V v={storage,8256};
+        I expected=0;
+        for(int n=0;n<=4096;n++){
+            if((n>=545 && n<=704) || (n>=1024 && n<=1216) || n>=4094){
+                I fuel=n;
+                if(zm_sad8(&fuel,v,a,4096+b,n)!=expected || fuel!=0)return 14;
+                long_checks++;
+            }
+            expected+=abs(storage[a+n]-storage[4096+b+n]);
+        }
+    }
+    printf("%d long byte-distance checks passed.\n",long_checks);
     /* Vary alignment independently of length. Exercise every head and
      * tail around the Arm groups and successive AVX2 carry pairs. */
     int bit_checks=0;

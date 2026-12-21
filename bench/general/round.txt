@@ -1,2 +1,2 @@
-23
-Align separate native byte kernels and reuse eight independent accumulators in wide distance scans. Same .zm, host, flags and frozen scoring. First correct complete result.
+24
+Retain round 22 on Windows. Reuse aligned vectors on Linux VBMI and group bit counts by three on Apple Arm. First complete correct run, original protocol.

@@ -110,7 +110,7 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
  * vector may have a null data pointer. Keep bulky walks outside dispatch
  * so unused reductions need no vector saves or spill area at entry. */
 #ifdef ZM_BYTES
-#define ZM_WALK ZM_KERNEL
+#define ZM_WALK ZM_OUTLINE
 #else
 #define ZM_WALK ZM_SHORT
 #endif
@@ -135,20 +135,53 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-        /* Read eight aligned vectors before reusing an accumulator.
-         * The leading partial vector stays separate in s. */
+#if defined(__linux__) && defined(__AVX512VBMI__)
+        /* After aligning left, right may straddle consecutive lines.
+         * Reuse each aligned line twice. The index selects bytes
+         * [offset,offset+64) in the concatenation of two lines. */
+        I offset=(I)((uintptr_t)(right+i)&63);
+        if(offset>i){
+            /* Do not round a load down before the beginning of right. */
+            __m512i x=_mm512_load_si512(left+i);
+            __m512i y=_mm512_loadu_si512(right+i);
+            s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
+            i+=64;
+        }
+        const __m512i order=_mm512_set_epi8(
+            63,62,61,60,59,58,57,56,55,54,53,52,51,50,49,48,
+            47,46,45,44,43,42,41,40,39,38,37,36,35,34,33,32,
+            31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,
+            15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0);
+        const __m512i index=_mm512_add_epi8(_mm512_set1_epi8((char)offset),order);
+        /* i<=127, n>=256. Include the entire final lookahead line
+         * in the loop bound, even when only one byte is selected. */
+        __m512i prev=_mm512_load_si512(right+(i-offset));
         __m512i sums[8]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-        for(;i+512<=n;i+=512){
+        for(;i+576-offset<=n;i+=512){
             for(int j=0;j<8;j++){
-                __m512i a=_mm512_load_si512(left+i+64*j);
-                __m512i b=_mm512_loadu_si512(right+i+64*j);
-                sums[j]=_mm512_add_epi64(sums[j],_mm512_sad_epu8(a,b));
+                __m512i next=_mm512_load_si512(right+(i-offset)+64+64*j);
+                __m512i x=_mm512_load_si512(left+i+64*j);
+                __m512i y=_mm512_permutex2var_epi8(prev,index,next);
+                sums[j]=_mm512_add_epi64(sums[j],_mm512_sad_epu8(x,y));
+                prev=next;
             }
         }
         for(int j=0;j<8;j++)s=_mm512_add_epi64(s,sums[j]);
+#else
+        __m512i sums[4]={0};
+        for(;i+256<=n;i+=256){
+            for(int k=0;k<4;k++){
+                __m512i x=_mm512_load_si512(left+i+64*k);
+                __m512i y=_mm512_loadu_si512(right+i+64*k);
+                sums[k]=_mm512_add_epi64(sums[k],_mm512_sad_epu8(x,y));
+            }
+        }
+        s=_mm512_add_epi64(s,_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
+                                               _mm512_add_epi64(sums[2],sums[3])));
+#endif
     }
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);
@@ -262,6 +295,23 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(__ARM_FEATURE_DOTPROD)
     /* Sum the four byte counts in each word without a narrow carry
      * chain. Even an all-ones maximum input counts only 8,388,608. */
+#if defined(__APPLE__)
+    /* Combine three counts per byte (at most 24) before widening
+     * with a dot product. Four independent chains cover 192 bytes. */
+    uint32x4_t lanes[4]={0};
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(;i+192<=n;i+=192){
+        for(int j=0;j<4;j++){
+            uint8x16_t u=vdupq_n_u8(0);
+            for(int k=0;k<3;k++)
+                u=vaddq_u8(u,vcntq_u8(vld1q_u8(input+i+(j+4*k)*16)));
+            lanes[j]=vdotq_u32(lanes[j],u,vdupq_n_u8(1));
+        }
+    }
+    for(int j=0;j<4;j++)sum=vaddq_u32(sum,lanes[j]);
+#else
     /* Independent accumulators for sixteen 16-byte vectors of input. */
     uint32x4_t lanes[16]={0};
 #ifdef __clang__
@@ -274,6 +324,7 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         }
     }
     for(int j=0;j<16;j++)sum=vaddq_u32(sum,lanes[j]);
+#endif
 #else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){
