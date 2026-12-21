@@ -1,0 +1,83 @@
+# Ordinary read-only byte tasks. Each result is an integer.
+fn links(a: vec) -> i64:
+    let total = 0
+    for i in range(len(a)-5):
+        if a[i]==104 and a[i+1]==114 and a[i+2]==101 and a[i+3]==102 and a[i+4]==61 and a[i+5]==34:
+            total += 1
+    return total
+
+fn cells(a: vec) -> i64:
+    let i = 0
+    let n = len(a)
+    let total = 0
+    while i<n:
+        while i<n and a[i]!=10:
+            i += 1
+        i += 1
+        let x = 0
+        let y = 0
+        while i<n and a[i]!=44:
+            x = x*10+a[i]-48
+            i += 1
+        i += 1
+        while i<n and a[i]!=44:
+            y = y*10+a[i]-48
+            i += 1
+        if i<n:
+            let product = x*y
+            while i<n and a[i]!=10:
+                i += 1
+            if i<n:
+                total += product
+    return total
+
+fn energy(a: vec) -> i64:
+    let w = 1200
+    let total = 0
+    for y in range(1,len(a)/w-1):
+        let j = w*y
+        for i in range(j+1,j+w-1):
+            let tl = a[i-w-1]
+            let tr = a[i-w+1]
+            let bl = a[i+w-1]
+            let br = a[i+w+1]
+            let gx = tr+br-tl-bl+2*(a[i+1]-a[i-1])
+            let gy = bl+br-tl-tr+2*(a[i+w]-a[i-w])
+            total += max(gx,-gx)+max(gy,-gy)
+    return total
+
+fn patch_cost(a: vec) -> i64:
+    let h = len(a)/2
+    let total = 0
+    let prev = 0
+    for i in range(h):
+        let changed = a[i]!=a[h+i]
+        total += changed + 8*(changed & (1-prev))
+        prev = changed
+    return total
+
+fn watts(a: vec, i: i64) -> i64:
+    let x = a[i]+a[i+1]*256
+    return x-1065535*(x==65535)
+
+fn peak(a: vec) -> i64:
+    let total = 0
+    let best = -1
+    for i in range(0,len(a)-1,2):
+        total += watts(a,i)
+        if i>=30:
+            total -= watts(a,i-30)
+        if i>=28:
+            best = max(best,total)
+    return best
+
+fn main(a: vec, task: i64) -> i64:
+    if task==1:
+        return links(a)
+    if task==2:
+        return cells(a)
+    if task==3:
+        return energy(a)
+    if task==4:
+        return patch_cost(a)
+    return peak(a)
