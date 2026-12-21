@@ -106,6 +106,13 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
     zm_byte_bounds(ZM_PASS v,a,b,n);
     return zm_dot8_core(v,a,b,n);
 }
+/* The AVX2 heads and remainders have a small fixed upper bound. Avoid
+ * generating another vector loop and cleanup loop to handle them. */
+#if defined(ZM_BYTES) && defined(__AVX2__) && defined(__clang__)
+#define ZM_SHORT_TAIL _Pragma("clang loop vectorize(disable) interleave(disable) unroll(disable)")
+#else
+#define ZM_SHORT_TAIL
+#endif
 static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     zm_byte_bounds(ZM_PASS v,a,b,n);
     I total=0,i=0;
@@ -147,7 +154,7 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
 #elif defined(ZM_BYTES) && defined(__AVX2__)
     const __m256i pos=_mm256_setr_epi8(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
                                       16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31);
-    __m256i lanes[4]={0};
+    __m256i lanes[2]={0};
     if(n>=128){
         I lead=(I)((0-(uintptr_t)(v.p+a))&31);
         if(lead){
@@ -158,19 +165,19 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
             i=lead;
         }
     }
-    for(;i+128<=n;i+=128){
-        for(int j=0;j<4;j++){
+    for(;i+64<=n;i+=64){
+        for(int j=0;j<2;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i+32*j));
             lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
         }
     }
-    __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
-                               _mm256_add_epi64(lanes[2],lanes[3]));
-    for(;i+32<=n;i+=32) {
+    __m256i s=_mm256_add_epi64(lanes[0],lanes[1]);
+    if(i+32<=n){
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
         __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i));
         s=_mm256_add_epi64(s,_mm256_sad_epu8(x,y));
+        i+=32;
     }
     if(i<n && n>=32){
         /* Reread the last in-bounds vector, zeroing prior lanes. */
@@ -206,6 +213,7 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     }
     total=vaddvq_u32(s);
 #endif
+    ZM_SHORT_TAIL
     for(;i<n;i++){I d=zm_octet(v.p[a+i])-zm_octet(v.p[b+i]);total+=d<0?-d:d;}
     return total;
 }
@@ -304,6 +312,7 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
         /* Peel at most 31 bytes, keeping their count separate from
          * the weighted binary planes. All vector loads now align. */
         I head=(I)((0-(uintptr_t)(v.p+a))&31);
+        ZM_SHORT_TAIL
         for(;i<head;i++)total+=zm_popcount(v.p[a+i]);
         __m256i one=sum,two=sum,four=sum,eight=sum;
 #ifdef __clang__
@@ -332,16 +341,17 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
         sum=_mm256_add_epi64(sum,_mm256_slli_epi64(zm_count_lanes(two,table,mask),1));
         sum=_mm256_add_epi64(sum,zm_count_lanes(one,table,mask));
     }
-    /* Keep independent byte counters until widening. At most 8*8 set
+    /* Keep independent byte counters until widening. At most 4*8 set
      * bits per lane, including an all-ones input. */
-    for(;i+256<=n;i+=256){
+    for(;i+128<=n;i+=128){
         __m256i lane=_mm256_setzero_si256();
-        for(int j=0;j<256;j+=32){
+        for(int j=0;j<128;j+=32){
             __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i+j));
             lane=_mm256_add_epi8(lane,zm_lane_bits(x,table,mask));
         }
         sum=_mm256_add_epi64(sum,_mm256_sad_epu8(lane,_mm256_setzero_si256()));
     }
+    ZM_SHORT_TAIL
     for(;i+32<=n;i+=32){
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
         sum=_mm256_add_epi64(sum,zm_count_lanes(x,table,mask));
@@ -350,11 +360,14 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     total+=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
 #endif
 #ifdef ZM_BYTES
+    ZM_SHORT_TAIL
     for(;i+8<=n;i+=8){U w;memcpy(&w,v.p+a+i,8);total+=zm_popcount((I)w);}
 #endif
+    ZM_SHORT_TAIL
     for(;i<n;i++)total+=zm_popcount(zm_octet(v.p[a+i]));
     return total;
 }
+#undef ZM_SHORT_TAIL
 
 #ifdef ZM_BYTES
 /* When a guarded loop cannot run, retain the input checks and exact

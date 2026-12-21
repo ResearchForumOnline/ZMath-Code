@@ -1,2 +1,2 @@
-13
-Transpose adjacent matrix panels together on AVX2 and split independent dot and energy sums on VNNI and Arm. Same .zm source and protocol. Score the first complete correct run.
+14
+Use paired rows in the Arm dot grid and compact short remainders for AVX2 difference and bit count. Same .zm source and protocol. Score the first complete correct run.
