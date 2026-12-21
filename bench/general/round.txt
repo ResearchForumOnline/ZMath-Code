@@ -1,2 +1,2 @@
-24
-Retain round 22 on Windows. Reuse aligned vectors on Linux VBMI and group bit counts by three on Apple Arm. First complete correct run, original protocol.
+25
+Compact Linux AVX2 matrix preparation and process eight pairs of 32-byte vectors per distance loop. Preserve Windows from 22, Apple Arm and VBMI from 24. Original protocol, first complete correct run.

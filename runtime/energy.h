@@ -56,7 +56,17 @@ static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
      * two 128-bit lanes. The three interleaves reverse the three bits
      * of the pair index. Widen the panels into adjacent column pairs. */
     uint16_t left[512];
+#if defined(__linux__) && defined(__clang__)
+    /* Widen in short pairs. Keep the preparation loop compact enough
+     * to share the front end with the column transpose. */
+#pragma clang loop unroll_count(2)
+    for(int k=0;k<512;k+=16){
+        __m128i part=_mm_loadu_si128((const __m128i*)(x+k));
+        _mm256_storeu_si256((__m256i*)(left+k),_mm256_cvtepu8_epi16(part));
+    }
+#else
     for(int i=0;i<512;i++)left[i]=x[i];
+#endif
     __m256i cols[32];
     for(int k=0;k<2;k++){
         __m256i p[8],q[8],b[8];
