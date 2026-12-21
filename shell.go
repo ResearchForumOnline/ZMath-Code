@@ -75,6 +75,8 @@ func helpTopic(topic string) string {
 		return shellHelp
 	case "guide", "start", "learn", "beginner":
 		return quickStart
+	case "pkg", "package", "packages":
+		return pkgGuide
 	case "ssh":
 		return sshHelp
 	case "new", "studio", "projects", "website", "app", "chip":

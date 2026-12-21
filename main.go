@@ -31,6 +31,7 @@ Start a project
   zmath preview FILE [--no-open]       View .zm, .html or a site folder on loopback
 
 Use the language
+  zmath pkg                            Add, pin and verify function libraries
   zmath check FILE                     Check source or bytecode
   zmath run FILE [ARG ...]             Run source, translated code or a build
   zmath ssh HOST FILE.zm [ARG ...]     Run on a trusted server via OpenSSH
@@ -92,7 +93,11 @@ func source(path string) (string, error) {
 	if lang != "zm" {
 		return translate(string(b), lang)
 	}
-	return string(b), nil
+	dir := filepath.Dir(path)
+	if path == "-" {
+		dir = ""
+	}
+	return withPackages(dir, string(b))
 }
 func load(path string) (*program, error) {
 	ext := strings.ToLower(filepath.Ext(path))
@@ -270,6 +275,8 @@ func cli(a []string) error {
 	cmd := a[0]
 	a = a[1:]
 	switch cmd {
+	case "pkg":
+		return packageCLI(".", a, os.Stdout)
 	case "shell", "repl", "learn":
 		if len(a) > 0 {
 			return fmt.Errorf("use zmath %s with no other words, then type help", cmd)

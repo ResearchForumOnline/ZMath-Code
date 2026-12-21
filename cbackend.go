@@ -350,6 +350,9 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			}
 			lines[pc] = out.String()[prev:]
 		}
+		if bytesMode && os.Getenv("ZMATH_SCALAR") != "1" {
+			groupProducts(g.Code, start, lines)
+		}
 		header := out.String()[:blockStart]
 		out.Reset()
 		out.WriteString(header)

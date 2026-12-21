@@ -168,7 +168,11 @@ static inline I zm_decimal_pair(I value,I sep){
 #else
 #define ZM_N 4
 #endif
+#if defined(__AVX512BW__)
+#define ZM_S 32
+#else
 #define ZM_S (2*ZM_N)
+#endif
 typedef uint8_t zm_octets __attribute__((ext_vector_type(ZM_S)));
 typedef int16_t zm_short __attribute__((ext_vector_type(ZM_S)));
 typedef int32_t zm_sum __attribute__((ext_vector_type(ZM_S)));

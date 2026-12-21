@@ -1,2 +1,2 @@
-01
-First general workload suite. Preserve all completed hosted rounds.
+02
+Share dot product bounds with an exact fallback, use wider SIMD on supporting x64, unroll reductions and group Arm bit counts. Same inputs, timing, schedule and references. No mixed rounds.

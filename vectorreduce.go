@@ -147,6 +147,7 @@ func vectorReduction(body []instruction, loads map[int]string, idx, step int) st
 		// The complete horizontal sum including every lane fits int32.
 		w("if(r%d==1 && repeat>ZM_S && repeat<=%d){", step, 2147483647/limit)
 		w("zm_sum local={0};")
+		w("#pragma clang loop unroll_count(4)")
 		w("while(repeat>ZM_S){")
 		out.WriteString(lane.String())
 		w("local+=__builtin_convertvector(v%d,zm_sum);", add.B)

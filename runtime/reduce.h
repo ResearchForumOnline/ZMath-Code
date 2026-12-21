@@ -21,9 +21,20 @@ static inline I zm_octet(Cell c) {
     if ((U)x > 255) stop("byte out of range");
     return x;
 }
-static ZM_SHORT I zm_dot8(V v, I a, I b, I n) {
-    zm_byte_bounds(v,a,b,n);
+static ZM_SHORT I zm_dot8_core(V v, I a, I b, I n) {
     I total=0,i=0;
+    /* VNNI multiplies unsigned by signed bytes. Subtract 128 from the
+     * right operand, then restore 128 times each left byte. */
+#if defined(ZM_BYTES) && defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    if(n==64){
+        __m512i x=_mm512_loadu_si512((const void*)(v.p+a));
+        __m512i y=_mm512_loadu_si512((const void*)(v.p+b));
+        __m512i ones=_mm512_set1_epi8(1),zero=_mm512_setzero_si512();
+        __m512i bias=_mm512_slli_epi32(_mm512_dpbusd_epi32(zero,x,ones),7);
+        __m512i signedY=_mm512_xor_si512(y,_mm512_set1_epi8(-128));
+        return _mm512_reduce_add_epi32(_mm512_dpbusd_epi32(bias,x,signedY));
+    }
+#endif
     /* Accumulate at most 4096 products between widenings. */
 #if defined(ZM_BYTES) && defined(__AVX2__)
     if(n<=4096){
@@ -87,10 +98,22 @@ static ZM_SHORT I zm_dot8(V v, I a, I b, I n) {
     for(;i<n;i++) total+=zm_octet(v.p[a+i])*zm_octet(v.p[b+i]);
     return total;
 }
+static ZM_SHORT I zm_dot8(V v,I a,I b,I n){
+    zm_byte_bounds(v,a,b,n);
+    return zm_dot8_core(v,a,b,n);
+}
 static ZM_SHORT I zm_sad8(V v, I a, I b, I n) {
     zm_byte_bounds(v,a,b,n);
     I total=0,i=0;
-#if defined(ZM_BYTES) && defined(__AVX2__)
+#if defined(ZM_BYTES) && defined(__AVX512BW__)
+    __m512i s=_mm512_setzero_si512();
+    for(;i+64<=n;i+=64){
+        __m512i x=_mm512_loadu_si512((const void*)(v.p+a+i));
+        __m512i y=_mm512_loadu_si512((const void*)(v.p+b+i));
+        s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
+    }
+    total=_mm512_reduce_add_epi64(s);
+#elif defined(ZM_BYTES) && defined(__AVX2__)
     __m256i s=_mm256_setzero_si256();
     for(;i+32<=n;i+=32) {
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
@@ -113,8 +136,24 @@ static ZM_SHORT I zm_sad8(V v, I a, I b, I n) {
 static ZM_SHORT I zm_bits8(V v, I a, I n) {
     zm_byte_bounds(v,a,a,n);
     I total=0,i=0;
-#if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
+#if defined(ZM_BYTES) && defined(__AVX512VPOPCNTDQ__)
+    __m512i sum=_mm512_setzero_si512();
+    for(;i+64<=n;i+=64){
+        __m512i x=_mm512_loadu_si512((const void*)(v.p+a+i));
+        sum=_mm512_add_epi64(sum,_mm512_popcnt_epi64(x));
+    }
+    total=_mm512_reduce_add_epi64(sum);
+#elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
+    /* A byte lane sees at most 16*8 bits before widening. */
+    for(;i+256<=n;i+=256){
+        uint8x16_t a0=vdupq_n_u8(0),a1=a0;
+        for(int j=0;j<256;j+=32){
+            a0=vaddq_u8(a0,vcntq_u8(vld1q_u8(v.p+a+i+j)));
+            a1=vaddq_u8(a1,vcntq_u8(vld1q_u8(v.p+a+i+j+16)));
+        }
+        sum=vpadalq_u16(sum,vpaddlq_u8(vaddq_u8(a0,a1)));
+    }
     for (;i+16<=n;i+=16)
         sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(v.p+a+i))));
     total=vaddvq_u32(sum);

@@ -20,7 +20,7 @@ clang -std=c17 -O3 lines.c docs/byte-kernel/count.c -o count
 ./count
 ```
 
-On Windows, use `-o count.exe` and run `.\count.exe`. The expected result is 2. The compiler leaves existing output files alone, so choose a fresh file name when running the example again. The host calls this function serially.
+On Windows, use `-o count.exe` and run `.\count.exe`. The expected result is 2. The compiler leaves existing output files alone, so choose a fresh file name when running the example again. From 0.1.5 multiple host threads can call the byte entry point with immutable buffers. Each call gets a thread-local budget.
 
 ```c
 #include <stdint.h>
@@ -28,7 +28,7 @@ On Windows, use `-o count.exe` and run `.\count.exe`. The expected result is 2. 
 int64_t zmath_bytes(const uint8_t *data, size_t n, int64_t arg);
 ```
 
-Pass 10 for the example's target. Keep data valid throughout the call. The compiler rejects writes through aliases, new vector allocations, printed output and incompatible entry signatures. Use a 64-bit target. The ABI accepts zero through 1,048,576 bytes. The 50 million unit budget includes one unit per input byte. As with the stand-alone numeric backend, invalid operations terminate the worker with exit status 1. A process owns mutable runtime state. Use separate workers for concurrency. Treat generated C as trusted application code and use your normal isolation for external programs.
+Pass 10 for the example's target. Keep data valid throughout the call. The compiler rejects writes through aliases, new vector allocations, printed output and incompatible entry signatures. Use a 64-bit target. The ABI accepts zero through 1,048,576 bytes. The 50 million unit budget includes one unit per input byte. As with the stand-alone numeric backend, invalid operations terminate the worker with exit status 1. A failing call terminates the process, including other threads. Use separate processes if errors must be isolated. Treat generated C as trusted application code and use your normal isolation for external programs.
 
 ## General operations
 
