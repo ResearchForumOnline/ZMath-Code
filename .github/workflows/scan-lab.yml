@@ -22,13 +22,13 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 554891af74470b626729368eb6fe8f3a3e79308c
+          ref: 3212151543ba6ae8d71b974b17dd0f75a7fedff8
           fetch-depth: 0
           path: development-compiler
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 0f0a03fbb81e2696b6b915bf890c8ccde1c51946
+          ref: 554891af74470b626729368eb6fe8f3a3e79308c
           path: baseline-compiler
           persist-credentials: false
       - uses: actions/setup-go@v5
@@ -38,8 +38,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install ziglang==0.15.2 numpy==2.2.6
-      - name: Check full process timings, driver overhead and a duplicate binary
-        run: python bench/lab/mirror_phases.py
+      - name: Match three VM revisions under the same input and instruction budgets
+        run: python bench/lab/vm_trial.py
       - uses: actions/upload-artifact@v4
         with:
           name: unscored-${{ matrix.os }}
