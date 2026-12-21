@@ -361,14 +361,43 @@ func (m *machine) sampleQ(shots, seed int64) int64 {
 	histogram := m.vector(out)
 	cumulative := make([]float64, n)
 	total := 0.0
+	// When the CDF has only one or two nonempty intervals we can
+	// sample by direct comparison. Test the same cumulative sums as
+	// the generic path. No epsilon threshold or state approximation.
+	active, first, second := 0, 0, 0
 	for i, x := range m.q {
-		total += norm(x)
+		next := total + norm(x)
+		if next > total {
+			if active == 0 {
+				first = i
+			} else if active == 1 {
+				second = i
+			}
+			active++
+		}
+		total = next
 		cumulative[i] = total
 	}
 	if !(total > 0) || math.IsInf(total, 0) {
 		m.stop("invalid quantum state")
 	}
+	if active == 1 {
+		histogram[first] = shots
+		return out
+	}
 	rng := rand.NewPCG(uint64(seed), 0x5a4d41544851)
+	if active == 2 {
+		cutoff := cumulative[first]
+		var left int64
+		for j := int64(0); j < shots; j++ {
+			u := float64(rng.Uint64()>>11) * (1.0 / (1 << 53)) * total
+			if u < cutoff {
+				left++
+			}
+		}
+		histogram[first], histogram[second] = left, shots-left
+		return out
+	}
 	for j := int64(0); j < shots; j++ {
 		u := float64(rng.Uint64()>>11) * (1.0 / (1 << 53)) * total
 		if u >= total {

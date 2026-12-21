@@ -7,6 +7,7 @@ import (
 	"math/bits"
 	"math/cmplx"
 	"math/rand"
+	rng2 "math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -189,6 +190,54 @@ func TestQCircuitReference(t *testing.T) {
 		for i, x := range v {
 			if cmplx.Abs(actual.q[i]-x) > 1e-12 {
 				t.Fatal(trial, i, x, actual.q[i], src)
+			}
+		}
+	}
+}
+
+// Compare every bin against a linear inverse-CDF walk. The sparse
+// shortcut must preserve the exact seeded samples of the full method.
+func TestQSamplingReference(t *testing.T) {
+	for width := 1; width <= 14; width++ {
+		n := 1 << width
+		for _, active := range []int{1, 2, 3, 7, 32} {
+			if active > n {
+				continue
+			}
+			for seed := 0; seed < 11; seed++ {
+				const shots = 32761
+				m := &machine{fuel: DefaultBudget}
+				m.resetQ(int64(width))
+				m.q[0] = 0
+				for j := 0; j < active; j++ {
+					m.q[(n-1+5*j+seed)%n] = complex(float64(j+1)/13, float64(j-seed)/17)
+				}
+				var indices []int
+				var cdf []float64
+				sum := 0.0
+				for i, v := range m.q {
+					if v != 0 {
+						sum += real(v)*real(v) + imag(v)*imag(v)
+						cdf = append(cdf, sum)
+						indices = append(indices, i)
+					}
+				}
+				counts := make([]int64, n)
+				rng := rng2.NewPCG(uint64(seed), 0x5a4d41544851)
+				for j := 0; j < shots; j++ {
+					u := float64(rng.Uint64()>>11) / (1 << 53) * sum
+					k := 0
+					for k+1 < len(indices) && u >= cdf[k] {
+						k++
+					}
+					counts[indices[k]]++
+				}
+				got := m.vector(m.sampleQ(shots, int64(seed)))
+				for i, w := range counts {
+					if w != got[i] {
+						t.Fatal(width, active, seed, i, w, got[i])
+					}
+				}
 			}
 		}
 	}
