@@ -387,12 +387,14 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				if !start[pc] {
 					continue
 				}
-				if fast := rowEnergy(g.Code, pc); fast != "" {
+				if tile := tileLoop(g.Code, pc, start); tile != "" {
+					fused[pc] = tile
+				} else if fast := rowEnergy(g.Code, pc); fast != "" {
 					fused[pc] = fast
 					for k := pc + 2; k < g.Code[pc+1].D-2; k++ {
 						lines[k] = strings.Replace(lines[k], "=zm_dot8(", "=zm_checked_dot(", 1)
 					}
-				} else if fast := maskLoop(g.Code, pc, lines); fast != "" {
+				} else if fast := maskLoop(g.Code, pc, lines, start); fast != "" {
 					fused[pc] = fast
 					for k := pc + 2; k < g.Code[pc+1].D-2; k++ {
 						lines[k] = strings.Replace(lines[k], "=zm_eqmask(", "=zm_checked_mask(", 1)

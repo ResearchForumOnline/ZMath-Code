@@ -11,7 +11,7 @@ import (
 // maskLoop versions a straight-line loop of fixed-size comparisons. A single
 // checked slice covers each group. Prove the address, shift and literal for
 // every intrinsic. No assumptions about delimiter meanings or quote state.
-func maskLoop(code []instruction, pc int, lines []string) string {
+func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) string {
 	if pc+6 >= len(code) || code[pc].Op != "within" {
 		return ""
 	}
@@ -107,6 +107,23 @@ func maskLoop(code []instruction, pc int, lines []string) string {
 		if q.D == vec {
 			return ""
 		}
+	}
+	if end < len(code) && wholeBlocks(code, pc, start, vec) == span {
+		return fmt.Sprintf(`/* Grouped mask spans. Complete mask blocks. */
+{
+    I chunks=r%[1]d.n/%[2]d;
+    charge(2+chunks*%[3]d);
+#if defined(__clang__) && defined(__AVX2__)
+#pragma clang loop unroll_count(2)
+#endif
+    for(I k=0;k<chunks;k++){
+        r%[4]d=1;
+%[5]s        r%[6]d+=%[2]d;
+    }
+    r%[4]d=0;
+    goto L%[7]d;
+}
+`, vec, span, cost, t.D, strings.Join(body, ""), idx, end)
 	}
 	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){

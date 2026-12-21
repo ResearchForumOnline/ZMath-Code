@@ -20,6 +20,17 @@ func TestByteLoopSelection(t *testing.T) {
 		want               bool
 	}{
 		{"", "", "Tiled row energy.", true},
+		{"", "", "Complete energy tiles.", true},
+		{"", "", "Complete mask blocks.", true},
+		{"0,len(a)/1024", "1,len(a)/1024", "Complete energy tiles.", false},
+		{"*1024,1024", "*1024,512", "Complete energy tiles.", false},
+		{"1024*1024,1024", "960*960,960", "Complete energy tiles.", false},
+		{"0,512,64", "0,1025,64", "Complete energy tiles.", false},
+		{"0,512,64", "0,511,64", "Complete energy tiles.", true},
+		{"base+896", "base+895", "Complete energy tiles.", false},
+		{"len(a)/128", "len(a)/64", "Complete mask blocks.", false},
+		{"0,stop,128", "0,stop,64", "Complete mask blocks.", false},
+		{"stop = len(a)/128*128", "stop = len(a)", "Complete mask blocks.", false},
 		{"", "", "Grouped mask spans.", true},
 		{"", "", "zm_filter5(r", true},
 		{"6*a[i]", "7*a[i]", "zm_filter5(r", true},

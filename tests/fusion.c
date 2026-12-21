@@ -34,6 +34,18 @@ static void verify(const unsigned char *p,int n){
             exit(2);
         }
     }
+    /* Count the bytecode instructions and intrinsic charges independently.
+     * Include the entry, final false test and return, even for empty input. */
+    V v={p,n};
+    I matrix_fuel=17+4678*(n/1024);
+    I stencil_fuel=13+31*(n>4?n-4:0);
+    I masks_fuel=26+439*(n/128)+21*(n%128);
+    if((U)f0(&matrix_fuel,v)!=correct[0] || matrix_fuel ||
+       (U)f1(&stencil_fuel,v)!=correct[3] || stencil_fuel ||
+       (U)f2(&masks_fuel,v)!=correct[4] || masks_fuel){
+        fprintf(stderr,"operation budget mismatch at length %d\n",n);
+        exit(6);
+    }
 }
 int main(void){
     int cases=0;
@@ -83,4 +95,5 @@ int main(void){
         }
     }
     printf("%d independent results and 936 rectangular products passed.\n",5*cases);
+    printf("%d exact loop budgets passed.\n",3*cases);
 }
