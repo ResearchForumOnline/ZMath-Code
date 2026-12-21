@@ -4,7 +4,8 @@ import tempfile,sys,os,hashlib,subprocess as sp,tarfile,zipfile,platform
 base=Path(__file__).resolve().parents[1]
 system={'win32':'windows','linux':'linux','darwin':'darwin'}[sys.platform]
 cpu={'amd64':'amd64','x86_64':'amd64','arm64':'arm64','aarch64':'arm64'}[platform.machine().lower()]
-label=f'zmath-0.1.5-{system}-{cpu}'
+patch_version=5
+label=f'zmath-0.1.{patch_version}-{system}-{cpu}'
 windows=system=='windows'
 with tempfile.TemporaryDirectory() as td:
     d=Path(td)
@@ -29,7 +30,7 @@ with tempfile.TemporaryDirectory() as td:
     assert b'Correct 4 of 4' in sp.check_output([exe,'demo'])
     assert exe.read_bytes()==Path(os.environ['ZMATH']).read_bytes()
     if not windows:
-        for patch in range(4):
+        for patch in range(patch_version):
             mine=target/f'share/zmath-code/0.1.{patch}/zmath'
             mine.parent.mkdir(parents=True)
             mine.write_bytes(b'original')
@@ -38,6 +39,13 @@ with tempfile.TemporaryDirectory() as td:
             sp.run(cmd,env=env,check=True)
             assert exe.read_bytes()==Path(os.environ['ZMATH']).read_bytes()
             assert mine.read_bytes()==b'original'
+        # Do not redirect the link of a newer installation back to this release.
+        newer=target/f'share/zmath-code/0.1.{patch_version+1}/zmath'
+        newer.parent.mkdir(parents=True)
+        newer.write_bytes(b'newer')
+        exe.unlink()
+        exe.symlink_to(newer)
+        assert sp.run(cmd,env=env,capture_output=True).returncode!=0 and exe.read_bytes()==b'newer'
         exe.unlink()
         exe.write_bytes(b'unrelated')
         assert sp.run(cmd,env=env,capture_output=True).returncode!=0 and exe.read_bytes()==b'unrelated'
