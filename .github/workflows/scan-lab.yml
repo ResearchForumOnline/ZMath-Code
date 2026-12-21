@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 0f0a03fbb81e2696b6b915bf890c8ccde1c51946
+          ref: 2ca7250e713f1a29e0c315f66ad25ee0e5db4309
           fetch-depth: 0
           path: development-compiler
           persist-credentials: false
@@ -33,8 +33,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install ziglang==0.15.2 numpy==2.2.6
-      - name: Test four offset dot products, factored differences and memory orientation from round 22
-        run: python bench/lab/phase_study.py
+      - name: Compare native programs and C17 workloads from round 22 on matching hosts
+        run: python bench/lab/matched_transfer.py
       - uses: actions/upload-artifact@v4
         with:
           name: unscored-${{ matrix.os }}
