@@ -143,6 +143,19 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 	put("};")
 	if bytesMode {
 		put("#define ZM_BYTES 1")
+	}
+	// Construct the exact reverse lookup at build time. Most programs
+	// never use it, so the linker can now discard it altogether.
+	if table, ok := compactWords(); ok {
+		put("#define ZM_TAGS 1")
+		put("static const unsigned int tags[64]={")
+		for index, v := range table {
+			if v != 0 {
+				put("[%d]=%d,", index, v)
+			}
+		}
+		put("};")
+	} else {
 		put("static const unsigned char rev[16384]={")
 		for index, v := range codewords {
 			put("[%d]=%d,", v, index+1)
@@ -461,7 +474,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		put("#undef stop")
 		return []byte(out.String()), nil
 	}
-	put("int main(int argc,char **argv){if(argc!=%d)stop(\"wrong argument count\");for(int i=0;i<32;i++)rev[W[i]]=i+1;", f.Params+1)
+	put("int main(int argc,char **argv){if(argc!=%d)stop(\"wrong argument count\");", f.Params+1)
 	var args []string
 	for j, t := range f.Types[:f.Params] {
 		args = append(args, fmt.Sprintf("scalar(argv[%d],%d)", j+1, truth(t == "z5")))

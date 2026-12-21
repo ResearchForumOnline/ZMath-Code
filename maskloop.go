@@ -109,12 +109,16 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 		}
 	}
 	if end < len(code) && wholeBlocks(code, pc, start, vec) == span {
-		prefixCarry(code[pc+2:end-2], body, rangeEntry(code, pc, start, vec))
+		carry := prefixCarry(code[pc+2:end-2], body, rangeEntry(code, pc, start, vec))
 		// Interleave independent loads and polynomial prefixes across
 		// several complete blocks. Cap the expansion on large bodies.
 		width := 2
 		if end-pc <= 64 && span <= 256 {
 			width = 4
+		}
+		avxWidth := width
+		if carry && width == 4 {
+			avxWidth = 5
 		}
 		return fmt.Sprintf(`/* Grouped mask spans. Complete mask blocks. */
 {
@@ -122,6 +126,8 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     charge(2+chunks*%[3]d);
 #if defined(__clang__) && defined(__aarch64__) && defined(__ARM_NEON)
 #pragma clang loop unroll_count(%[9]d)
+#elif defined(__clang__) && defined(__AVX2__) && !defined(__AVX512BW__)
+#pragma clang loop unroll_count(%[10]d)
 #elif defined(__clang__) && defined(__AVX2__)
 #pragma clang loop unroll_count(%[8]d)
 #endif
@@ -132,7 +138,7 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     r%[4]d=0;
     goto L%[7]d;
 }
-`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width, min(3, width))
+`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width, min(3, width), avxWidth)
 	}
 	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){

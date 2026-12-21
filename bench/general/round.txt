@@ -1,2 +1,2 @@
-34
-Start with R22. Keep the wide difference reduction from R33. Use three-load phase pairs on x86 and guarded prefix composition on AVX2. Native V14 ring operations and CLI reader improvements are separate. Unchanged tasks, flags, fixtures, driver, oracle, timing and first complete correct run.
+35
+Emit exact constant V14 tags with no startup scatter for C17. Keep the live first prefix and shorten only the validated outgoing carry, with five-way AVX2 grouping. Retain the R34 sliding pair filter. No changes to tasks, controls, driver, scoring or schedule. First complete correct run.

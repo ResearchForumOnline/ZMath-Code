@@ -110,12 +110,12 @@ func prefixCarry(block []instruction, lines []string, entry map[int]rangeFact) b
 	}
 	// traceSign proves z is live from outer to the final shift, and
 	// proves x is live from the earlier XOR through that same point.
-	// A four-block schedule benefited the narrower vector target.
+	// Schedule a single independent carry in the narrower vector path.
 	// Preserve the original chain on wider x86 and ARM.
 	selectPrefix := func(idx int, line string) {
 		lines[idx] = "#if defined(__AVX2__) && !defined(__AVX512BW__)\n" + line + "#else\n" + lines[idx] + "#endif\n"
 	}
-	selectPrefix(t.outer, fmt.Sprintf("r%d=(r%d^(r%d>>63))^r%d;\n", block[t.outer].D, t.z, t.x, state))
+
 	selectPrefix(n-2, fmt.Sprintf("r%d=((r%d^r%d)>>63)^r%d;\n", block[n-2].D, t.z, t.x, state))
 	return true
 }

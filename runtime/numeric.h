@@ -31,7 +31,6 @@ static I used, allocations, written;
 #define ZM_FUEL
 #define ZM_PASS
 static I budget=50000000;
-static uint8_t rev[16384];
 #endif
 #if defined(__clang__) || defined(__GNUC__)
 __attribute__((cold,noreturn))
@@ -47,8 +46,18 @@ static void stop(const char *msg){fprintf(stderr,"zmath: %s\n",msg);exit(1);}
 static inline void zm_charge(ZM_FUEL I n){if(n<0||budget<n)stop("execution budget exceeded");budget-=n;}
 #define charge(n) zm_charge(ZM_PASS (n))
 static inline I word(I x){if((U)x>=32)stop("z5 out of range");return W[x];}
-static inline I valid(I x){return (U)x<16384&&rev[x];}
-static inline I dec(I x){if(!valid(x))stop("invalid V14");return rev[x]-1;}
+#ifdef ZM_TAGS
+/* A projection is only an address. Empty slots have tag zero. Full
+ * equality with the original 64-bit input rejects aliases and high bits. */
+static inline I readrank(I x){
+    unsigned t=tags[((U)x>>2)&63];
+    return t && (I)(t>>6)==x ? (I)(t&31) : -1;
+}
+#else
+static inline I readrank(I x){return (U)x<16384?(I)rev[x]-1:-1;}
+#endif
+static inline I valid(I x){return readrank(x)>=0;}
+static inline I dec(I x){I r=readrank(x);if(r<0)stop("invalid V14");return r;}
 #ifdef ZM_SIGNAL
 static inline Cell tagged(I x){if((U)x>=32)stop("z5 out of range");return (Cell)(64+x);}
 static inline I raw(Cell t){return ((t&64)?W[t&31]:0)^((t&32)?ZM_SIGNAL:0);}

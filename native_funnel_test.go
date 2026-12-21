@@ -157,7 +157,7 @@ func TestPrefixCarryGuard(t *testing.T) {
 	ops := []instruction{{Op: "^", D: 4, A: 1, B: 2}, {Op: "move", D: 5, A: 4}, {Op: "const", D: 6, Imm: 63}, {Op: ">>", D: 7, A: 5, B: 6}, {Op: "^", D: 8, A: 3, B: 7}, {Op: "move", D: 9, A: 8}, {Op: ">>", D: 10, A: 9, B: 6}, {Op: "move", D: 2, A: 10}}
 	entry := map[int]rangeFact{2: {'c', 0}}
 	lines := make([]string, len(ops))
-	if !prefixCarry(ops, lines, entry) || !strings.Contains(lines[4], "r1>>63") || !strings.Contains(lines[6], "r3^r1") {
+	if !prefixCarry(ops, lines, entry) || lines[4] != "" || !strings.Contains(lines[6], "r3^r1") {
 		t.Fatal(lines)
 	}
 	for _, init := range []rangeFact{{'c', 1}, {'n', 0}, {'c', -2}, {}} {
