@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 0f0a03fbb81e2696b6b915bf890c8ccde1c51946
+          ref: 5bc59a652bea3a0c03373eb7e6e375c043ea4189
           path: development-compiler
           persist-credentials: false
       - uses: actions/setup-go@v5

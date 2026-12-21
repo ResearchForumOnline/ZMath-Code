@@ -7,7 +7,7 @@ compiler and passed the full cross-platform protocol independently.
 """
 import hashlib,json,os,platform,random,statistics,subprocess as sp,sys,time
 from pathlib import Path
-from byte_sweep import plans,FULL
+from abi_mask import plans,FULL
 import resource
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'general'))
 from build import HERE,ROOT,OUT,ZIG,EXT,BIN,prepare
@@ -20,7 +20,7 @@ def run(args):
     sp.run(args,timeout=120,check=True)
 
 def main():
-    rnd=random.Random(92225788)
+    rnd=random.Random(98552311)
     source=OUT/'lab.c'
     prepare()
     os.chdir(ROOT/'development-compiler')
@@ -30,7 +30,7 @@ def main():
         run([BIN,'emit-bytes',HERE/'task.zm','-o',source])
     base=source.read_text()
     emitted=digest(base.encode())
-    assert emitted=='5251c6c1ec45bb9baf38bf51ec1c860d71af7b9f6dbda0c3bb8a949d4aafd6b2'
+    assert emitted=='94c864cf2d0bf668fcfbbda1bd9d3da3f23afd32cf7c5017032118f16febd7c6'
     cc=[ZIG,'cc','-O3']
     c17=cc+['-std=c17','-c']
     link=cc+([] if EXT else ['-pthread'])
@@ -62,7 +62,7 @@ def main():
     info.update(builds=builds)
     Path('host.json').write_text(json.dumps(info,indent=2))
     print('Built',len(builds),'different source candidates.',flush=True)
-    for kind,windows in [('kernel',71),]:
+    for kind,windows in [('kernel',45),('full',81)]:
         samples=[]
         order_rng=random.Random(963432)
         for i in range(windows):
