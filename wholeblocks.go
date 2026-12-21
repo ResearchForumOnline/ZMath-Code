@@ -5,22 +5,19 @@ package main
 
 import "fmt"
 
-// wholeBlocks proves a zero-based walk to len(v)/width*width, with stride
-// width. The emitted loop precedes the header label. Only the immediate
-// fallthrough may take it. Jumps to the header retain the original checks.
-func wholeBlocks(code []instruction, pc int, start map[int]bool, v int) int {
-	if pc <= 0 || pc >= len(code) || code[pc].Op != "within" {
-		return 0
-	}
+type rangeFact struct {
+	kind byte
+	n    int64
+}
+
+// Only straight-line facts reaching the fallthrough immediately before
+// a loop header are usable. 'n' denotes len(v) minus a constant margin.
+func rangeEntry(code []instruction, pc int, start map[int]bool, v int) map[int]rangeFact {
 	first := pc - 1
 	for first > 0 && !start[first] {
 		first--
 	}
-	type fact struct {
-		kind byte
-		n    int64
-	}
-	known := map[int]fact{}
+	known := map[int]rangeFact{}
 	for _, q := range code[first:pc] {
 		a, b := known[q.A], known[q.B]
 		if q.Op == "step" {
@@ -33,26 +30,41 @@ func wholeBlocks(code []instruction, pc int, start map[int]bool, v int) int {
 		delete(known, q.D)
 		switch q.Op {
 		case "const":
-			known[q.D] = fact{'c', q.Imm}
+			known[q.D] = rangeFact{'c', q.Imm}
 		case "move":
 			known[q.D] = a
 		case "builtin":
 			if q.S == "len" && q.Args[0] == v {
-				known[q.D] = fact{'n', 1}
+				known[q.D] = rangeFact{'n', 0}
+			}
+		case "-":
+			if a == (rangeFact{'n', 0}) && b.kind == 'c' && b.n >= 0 && b.n <= maxCells {
+				known[q.D] = rangeFact{'n', b.n}
 			}
 		case "/", "//":
-			if a.kind == 'n' && b.kind == 'c' && b.n > 0 && b.n <= maxCells {
-				known[q.D] = fact{'q', b.n}
+			if a == (rangeFact{'n', 0}) && b.kind == 'c' && b.n > 0 && b.n <= maxCells {
+				known[q.D] = rangeFact{'q', b.n}
 			}
 		case "*":
 			if a.kind == 'q' && b.kind == 'c' && b.n == a.n {
-				known[q.D] = fact{'b', a.n}
+				known[q.D] = rangeFact{'b', a.n}
 			}
 		}
 	}
+	return known
+}
+
+// wholeBlocks proves a zero-based walk to len(v)/width*width, with stride
+// width. The emitted loop precedes the header label. Only the immediate
+// fallthrough may take it. Jumps to the header retain the original checks.
+func wholeBlocks(code []instruction, pc int, start map[int]bool, v int) int {
+	if pc <= 0 || pc >= len(code) || code[pc].Op != "within" {
+		return 0
+	}
+	known := rangeEntry(code, pc, start, v)
 	t := code[pc]
 	end := known[t.B]
-	if known[t.A] != (fact{'c', 0}) || end.kind != 'b' || known[t.Args[0]] != (fact{'c', end.n}) {
+	if known[t.A] != (rangeFact{'c', 0}) || end.kind != 'b' || known[t.Args[0]] != (rangeFact{'c', end.n}) {
 		return 0
 	}
 	return int(end.n)

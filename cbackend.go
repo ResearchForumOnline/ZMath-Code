@@ -424,7 +424,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 				if bytesMode {
 					out.WriteString(sparseSum(g.Code, j))
 					out.WriteString(fused[j])
-					out.WriteString(byteLoop(g.Code, j, lines))
+					out.WriteString(byteLoop(g.Code, j, lines, start))
 				} else {
 					out.WriteString(unrollSeries(g.Code, j, lines))
 				}

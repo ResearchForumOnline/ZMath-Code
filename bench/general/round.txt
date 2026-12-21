@@ -1,2 +1,2 @@
-17
-Start from round 13, move vector setup out of the byte entry and pass the remaining budget to single-use terminal loops by value. Identical .zm, driver, flags and scoring. First complete correct result.
+18
+Prove unit-stride windows and shrink the remainder of byte scans without an extra carry tree. Same .zm source and frozen protocol. First correct complete result.

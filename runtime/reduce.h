@@ -114,6 +114,13 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
 #else
 #define ZM_WALK ZM_SHORT
 #endif
+/* Never clone short cleanup loops. The wide scan has already
+ * consumed all but a bounded remainder on the AVX2 path. */
+#if defined(ZM_BYTES) && defined(__clang__) && defined(__AVX2__)
+#define ZM_CLEANUP _Pragma("clang loop unroll(disable) interleave(disable) vectorize(disable)")
+#else
+#define ZM_CLEANUP
+#endif
 static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     I total=0,i=0;
 #if defined(ZM_BYTES) && defined(__AVX512BW__)
@@ -174,6 +181,7 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     }
     __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
                                _mm256_add_epi64(lanes[2],lanes[3]));
+    ZM_CLEANUP
     for(;i+32<=n;i+=32) {
         __m256i x=_mm256_loadu_si256((const __m256i*)(left+i));
         __m256i y=_mm256_loadu_si256((const __m256i*)(right+i));
@@ -213,6 +221,7 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     }
     total=vaddvq_u32(s);
 #endif
+    ZM_CLEANUP
     for(;i<n;i++){I d=zm_octet(left[i])-zm_octet(right[i]);total+=d<0?-d:d;}
     return total;
 }
@@ -229,11 +238,6 @@ static ZM_SHORT __m256i zm_carry(__m256i *a,__m256i b,__m256i c){
     __m256i carry=_mm256_or_si256(_mm256_and_si256(*a,b),_mm256_and_si256(x,c));
     *a=_mm256_xor_si256(x,c);
     return carry;
-}
-static ZM_SHORT __m256i zm_lane_bits(__m256i x,__m256i table,__m256i mask){
-    __m256i lo=_mm256_shuffle_epi8(table,_mm256_and_si256(x,mask));
-    __m256i hi=_mm256_shuffle_epi8(table,_mm256_and_si256(_mm256_srli_epi16(x,4),mask));
-    return _mm256_add_epi8(lo,hi);
 }
 static ZM_SHORT __m256i zm_count_lanes(__m256i x,__m256i table,__m256i mask){
     /* Both nibble counts are in [0,4]. Their sum is exactly the
@@ -315,12 +319,16 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         /* Peel at most 31 bytes, keeping their count separate from
          * the weighted binary planes. All vector loads now align. */
         I head=(I)((0-(uintptr_t)(input))&31);
+        ZM_CLEANUP
         for(;i<head;i++)total+=zm_popcount(input[i]);
+        /* A multiple of two passes needs no second copy of the
+         * carry tree for an odd final block. */
+        I planeEnd=i+((n-i)/1024)*1024;
         __m256i one=sum,two=sum,four=sum,eight=sum;
 #ifdef __clang__
 #pragma clang loop unroll_count(2)
 #endif
-        for(;i+512<=n;i+=512){
+        for(;i<planeEnd;i+=512){
             __m256i c8[2];
             for(int h=0;h<2;h++){
                 __m256i c4[2];
@@ -343,26 +351,23 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         sum=_mm256_add_epi64(sum,_mm256_slli_epi64(zm_count_lanes(two,table,mask),1));
         sum=_mm256_add_epi64(sum,zm_count_lanes(one,table,mask));
     }
-    /* Keep independent byte counters until widening. At most 8*8 set
-     * bits per lane, including an all-ones input. */
-    for(;i+256<=n;i+=256){
-        __m256i lane=_mm256_setzero_si256();
-        for(int j=0;j<256;j+=32){
-            __m256i x=_mm256_loadu_si256((const __m256i*)(input+i+j));
-            lane=_mm256_add_epi8(lane,zm_lane_bits(x,table,mask));
-        }
-        sum=_mm256_add_epi64(sum,_mm256_sad_epu8(lane,_mm256_setzero_si256()));
-    }
+    /* On targets with scalar popcount, the bounded remainder
+     * goes straight to the word loop. Otherwise keep vector counts. */
+#ifndef __POPCNT__
+    ZM_CLEANUP
     for(;i+32<=n;i+=32){
         __m256i x=_mm256_loadu_si256((const __m256i*)(input+i));
         sum=_mm256_add_epi64(sum,zm_count_lanes(x,table,mask));
     }
+#endif
     __m128i h=_mm_add_epi64(_mm256_castsi256_si128(sum),_mm256_extracti128_si256(sum,1));
     total+=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
 #endif
 #ifdef ZM_BYTES
+    ZM_CLEANUP
     for(;i+8<=n;i+=8){U w;memcpy(&w,input+i,8);total+=zm_popcount((I)w);}
 #endif
+    ZM_CLEANUP
     for(;i<n;i++)total+=zm_popcount(zm_octet(input[i]));
     return total;
 }
@@ -372,6 +377,7 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     return zm_bits8_walk(v.p+a,n);
 }
 #undef ZM_WALK
+#undef ZM_CLEANUP
 
 #ifdef ZM_BYTES
 /* When a guarded loop cannot run, retain the input checks and exact
