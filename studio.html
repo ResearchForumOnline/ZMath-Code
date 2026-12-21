@@ -129,10 +129,13 @@ async function tryLine(){
   answer.textContent='Result  '+out.slice(0,512)+(out.length>512?'…':'')
  }catch(e){if(n===trial)answer.textContent='Could not run this line. '+e.message}
 }
-practice.oninput=()=>{trial++;answer.textContent='Press Enter or choose Try it.'}
-find('#one-line').onsubmit=e=>{e.preventDefault();tryLine()}
-for(const b of document.querySelectorAll('[data-try]')){
- b.onclick=()=>{practice.value=b.dataset.try;tryLine()}
+// A cached page can predate the optional lesson panel. Keep the editor usable.
+if(practice && answer && find('#one-line')){
+ practice.oninput=()=>{trial++;answer.textContent='Press Enter or choose Try it.'}
+ find('#one-line').onsubmit=e=>{e.preventDefault();tryLine()}
+ for(const b of document.querySelectorAll('[data-try]')){
+  b.onclick=()=>{practice.value=b.dataset.try;tryLine()}
+ }
 }
 async function run(action='run'){
  const id=++seq;note('Checking…')
@@ -165,7 +168,19 @@ find('#fields').onsubmit=e=>{e.preventDefault();run()}
 find('#intent').onsubmit=async e=>{e.preventDefault();try{let r=await request('suggest');if(r.project)select(r.project);else note('No clear match. Choose Website, App or AI chip above.')}catch(e){note(e.message,true)}}
 // Keep a visible, user-activated link for browsers which do not start a
 // download after asynchronous compilation. Never retain an obsolete draft.
-const exportPanel=find('#exportPanel'), exportFile=find('#exportFile')
+// Rolling updates can serve an older HTML document with a newer script.
+// Create the panel when absent so starter selection cannot fail at boot.
+const exportPanel=find('#exportPanel') || document.createElement('div')
+const exportFile=find('#exportFile') || document.createElement('a')
+if(!exportPanel.isConnected){
+ exportPanel.id='exportPanel'
+ exportPanel.hidden=true
+ find('#fields').before(exportPanel)
+}
+if(!exportPanel.contains(exportFile)){
+ exportFile.id='exportFile'
+ exportPanel.append(exportFile,'  Use this link if the download did not start.')
+}
 let exportID=0, exportURL=''
 function clearExport(){
  exportID++
