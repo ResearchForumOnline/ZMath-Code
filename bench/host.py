@@ -17,6 +17,6 @@ def script(name,*args):
     sp.run([sys.executable,root/'bench'/(name+'.py'),*args],cwd=root,check=True)
 script('controls')
 build([zmath,'fast','task.zm','-o','fast'+ext])
-script('batch','--label','host-batch','--fresh','--seed','81772')
-script('match','--matched','--fresh','--label','host-latency','--reps','31')
+script('batch','--label','host-batch','--fresh','--seed','561197','--reps','31')
+script('match','--matched','--fresh','--label','host-latency','--reps','101','--seed','580433')
 script('summary',OUT/'host-batch.json',OUT/'host-latency.json')

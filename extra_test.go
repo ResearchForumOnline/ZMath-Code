@@ -75,11 +75,11 @@ func TestOpenAI(t *testing.T) {
 	}
 }
 func TestPreview(t *testing.T) {
-	p := page{"127.0.0.1:10001", []byte("<html>example</html>")}
-	for _, path := range []string{"/", "/main.zm", "/keys", "/api"} {
+	p := page{"127.0.0.1:10001", "/local-session", []byte("<html>example</html>")}
+	for _, path := range []string{p.path, "/", "/main.zm", "/keys", "/api"} {
 		w := httptest.NewRecorder()
 		p.ServeHTTP(w, httptest.NewRequest("GET", "http://"+p.host+path, nil))
-		if path == "/" {
+		if path == p.path {
 			if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), p.data) || !strings.Contains(w.Header().Get("Content-Security-Policy"), "sandbox") {
 				t.Fatal(w)
 			}

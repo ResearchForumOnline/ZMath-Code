@@ -1,5 +1,5 @@
 """Build a self-contained static playground. No API keys, app server or analytics."""
-import argparse,json,os,shutil,subprocess
+import argparse,json,os,shutil,subprocess,re
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -31,4 +31,13 @@ async function dispatchWasm(body){await ready;return window.zmathRun(body)}
 </script>"""
 html=html.replace('</head>',head+'</head>').replace('Stop Studio with Ctrl+C in its terminal.','The compiler runs in your browser. For the optional OpenAI agent install the desktop version.').replace('ZMath Code Studio</title>','ZMath Code • Browser playground</title>')
 footer="""<p style="margin-bottom:45px">Runs locally in WebAssembly · <a style="color:#8cefd9" href="https://github.com/ResearchForumOnline/ZMath-Code">Code &amp; install</a> · <a style="color:#8cefd9" href="https://github.dev/ResearchForumOnline/ZMath-Code">Edit on github.dev</a> · <a style="color:#8cefd9" href="NOTICE.txt">Attribution</a></p>"""
+scripts=[]
+def external(match):
+    name=f"playground-{len(scripts)}.js"
+    scripts.append(name)
+    (dest/name).write_text(match[1],encoding="utf8")
+    return f'<script src="{name}"></script>'
+html=re.sub(r'<script>(.*?)</script>',external,html,flags=re.S)
+if len(scripts)!=2:raise RuntimeError("unexpected playground script count")
+html=html.replace("'wasm-unsafe-eval' 'unsafe-inline'", "'wasm-unsafe-eval'")
 (dest/'index.html').write_text(html.replace('</main>',footer+'</main>'),encoding='utf8')

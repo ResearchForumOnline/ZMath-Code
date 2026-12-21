@@ -16,6 +16,12 @@ fn main():
 
 The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
 
+## Give AI a workbench with limits
+
+**An AI-written loop can spend its instruction budget. It cannot ask the ZMath VM for a shell, your files or your network.** Those operations are absent from the language. The interpreter checks vector bounds, allocation sizes and output limits. Studio runs locally with a fresh private link. Review a generated change before applying it and preview websites in a script-disabled frame.
+
+Want to see the checks? Run [the safety tests](safety_test.go) with `go test -run 'TestToolSecrets|TestPrivateStudio|TestVMLimits|TestSealIntegrity' -v .` in the checkout. Use optional two-key sealing for a private compiled file. [Read the limits](docs/SECURITY.md) before running unfamiliar code. Host tools, exported pages and native executables have different permissions. No independent security audit or comparative exploit-resistance study has been conducted.
+
 ## Start in the browser
 
 Open the playground and click Website, App or AI chip. Or load the six-petal drawing, a Bell state, a V14 table, a wholesale calculator or a four-lane inference example. Edit and press Ctrl+Enter. For websites, switch between phone width and a full preview. Export your project before closing the tab. Browser execution uses WebAssembly and needs no account or API key. The [github.dev editor](https://docs.github.com/en/codespaces/the-githubdev-web-based-editor) is for editing repository files. Use the playground for execution.

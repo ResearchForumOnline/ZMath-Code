@@ -37,7 +37,9 @@ http {{
     try:
         p=launch(z,'preview','index.html','--no-open')
         procs.append(p)
-        zport=int(p.stdout.readline().decode().strip().rstrip('/').rsplit(':',1)[1])
+        from urllib.parse import urlsplit
+        address=urlsplit(p.stdout.readline().decode().strip().split()[-1])
+        zport=address.port
         q=launch(nginx,'-p',d.as_posix()+'/','-c','loopback.conf')
         procs.append(q)
         for name,number in [('NGINX',port),('ZMath preview',zport)]:
@@ -58,7 +60,7 @@ http {{
                 sock=c.sock
                 begin=time.perf_counter()
                 for _ in range(400):
-                    c.request('GET','/')
+                    c.request('GET','/' if k=='NGINX' else address.path)
                     r=c.getresponse()
                     assert r.status==200 and r.read()==page and c.sock is sock
                 value=400/(time.perf_counter()-begin)

@@ -5,7 +5,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -105,6 +104,7 @@ func openURL(addr string) error {
 	default:
 		cmd = exec.Command("xdg-open", addr)
 	}
+	cmd.Env = toolEnvironment(true)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -124,6 +124,7 @@ type studioInput struct {
 type workspace struct {
 	key         string
 	addr, token string
+	path        string
 	home        []byte
 	slots       chan struct{}
 	scorer      *program
@@ -154,11 +155,7 @@ func createWorkspace(path, host string) (*workspace, error) {
 	if e != nil {
 		return nil, e
 	}
-	key := make([]byte, 24)
-	if _, e = rand.Read(key); e != nil {
-		return nil, e
-	}
-	token := hex.EncodeToString(key)
+	token := rand.Text()
 	extras := map[string]string{}
 	for _, n := range []string{"rose", "ledger", "bell", "zero", "hello", "likeness", "entangle", "codebook"} {
 		extras[n] = resource("examples/" + n + ".zm")
@@ -168,7 +165,7 @@ func createWorkspace(path, host string) (*workspace, error) {
 		return nil, e
 	}
 	page := strings.Replace(resource("studio.html"), "__ZM_SETTINGS__", string(settings), 1)
-	return &workspace{os.Getenv("OPENAI_API_KEY"), host, token, []byte(page), make(chan struct{}, 2), scorer}, nil
+	return &workspace{os.Getenv("OPENAI_API_KEY"), host, token, "/" + rand.Text(), []byte(page), make(chan struct{}, 2), scorer}, nil
 }
 
 // Small supervised bag-of-words model. A word can belong to multiple categories.
@@ -242,14 +239,19 @@ func (w *workspace) ServeHTTP(o http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Frame-Options", "DENY")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' blob:; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+	h.Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	if r.Host != w.addr {
 		http.Error(o, "invalid host", 403)
 		return
 	}
-	if r.URL.Path == "/" && r.Method == "GET" {
+	if r.URL.Path == w.path && r.Method == "GET" {
+		nonce := rand.Text()
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		h.Set("Content-Type", "text/html; charset=utf-8")
-		o.Write(w.home)
+		o.Write(bytes.Replace(w.home, []byte("<script>"), []byte("<script nonce=\""+nonce+"\">"), 1))
 		return
 	}
 	if r.URL.Path != "/api" || r.Method != "POST" || r.Header.Get("Origin") != "http://"+w.addr || r.Header.Get("X-ZMath") != w.token || r.Header.Get("Content-Type") != "application/json" {
@@ -361,9 +363,9 @@ func studio(path string, open bool) error {
 	if e != nil {
 		return e
 	}
-	u := "http://" + addr + "/"
+	u := "http://" + addr + w.path
 	fmt.Println("ZMath Code Studio", u)
-	fmt.Println("Local session. Press Ctrl+C here to stop.")
+	fmt.Println("Keep this session link private. Press Ctrl+C here to stop.")
 	if open {
 		if e := openURL(u); e != nil {
 			fmt.Println("Open the link above in your browser.")

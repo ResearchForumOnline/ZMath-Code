@@ -217,7 +217,7 @@ func native(p *program, out string) error {
 	tmp := filepath.Join(dir, "result.exe")
 	cmd := exec.Command(goexe, "build", "-trimpath", "-buildvcs=false", "-o", tmp, "main.go", "machine.go", "codebook.go")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "CGO_ENABLED=0", "GOFLAGS=", "GOWORK=off", "GOENV=off", "GOPROXY=off")
+	cmd.Env = append(toolEnvironment(false), "GOTOOLCHAIN=local", "CGO_ENABLED=0", "GOFLAGS=", "GOWORK=off", "GOENV=off", "GOPROXY=off")
 	if msg, e := cmd.CombinedOutput(); e != nil {
 		return fmt.Errorf("native compilation: %v %s", e, msg)
 	}

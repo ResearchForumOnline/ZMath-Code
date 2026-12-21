@@ -44,7 +44,9 @@ with tempfile.TemporaryDirectory() as tmp, ZMath(z) as lib:
         print(a[i])
     return seed
 """
-        test(src,[[n,rng.randrange(1,m)] for n in [*range(25),47,65,128,1025,4099]]+[[17,-19],[19,m+3],[33,0],[34,9223372036854775807]],True)
+        test(src,[[n,rng.randrange(1,m)] for n in [*range(25),*range(30,35),47,63,64,65,127,128,129,1025,4099]]+[[17,-19],[19,m+3],[33,0],[34,9223372036854775807]],True)
+    for transform in ("zdist(a)","zmirrors(a)","value5(zcenter(a))"):
+        test("fn main(n:i64)->i64 {let a=zeros(n);for i in range(n){a[i]=v14(17);}return "+transform+";}",[[n] for n in (1,511,512,513,514,515,516,9999,65537)])
     test("fn main(a:i64,b:i64){print(a/b,a%b,a//b,a*b,a+b,a-b);}",[[x,y] for x in (0,-1,1,42,-42,-2**63,2**63-1) for y in (-19,-1,0,1,17)])
     test("fn main(n:i64)->i64 {let a=zeros(n);let b=a; for i in range(n){b[i]=i-10;} return dot(a,b);}",[[0],[1],[9],[999],[4096]])
     test("fn main(a:z5,b:z5){print(~a,a+b,a-b,a*b,a&b,a|b,a^b);}",[[i,31-i] for i in range(32)])

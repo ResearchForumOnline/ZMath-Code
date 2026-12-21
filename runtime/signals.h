@@ -24,6 +24,7 @@ static inline void signals8(Cell *out,I x,const uint32_t *c,int k,uint32_t m){
 #elif defined(ZM_SIGNAL) && defined(__aarch64__) && defined(__ARM_NEON)
 #include <arm_neon.h>
 #define ZM_SIMD8 1
+#define ZM_NEON32 1
 static inline uint32x2_t fold2(uint32_t x,const uint32_t *c,int k,uint32_t m){
     uint64x2_t v=vmull_u32(vdup_n_u32(x),vld1_u32(c));
     uint32x2_t u=vadd_u32(vand_u32(vmovn_u64(v),vdup_n_u32(m)),vmovn_u64(vshlq_u64(v,vdupq_n_s64(-k))));

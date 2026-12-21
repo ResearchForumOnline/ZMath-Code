@@ -70,7 +70,20 @@ static void histogram(V v,I *h){
  charge(v.n);
 #ifdef ZM_SIGNAL
  unsigned bad=0;
- for(I i=0;i<v.n;i++){unsigned x=v.p[i];bad|=(x^64)&96;h[x&31]++;}
+ I i=0;
+#if defined(__aarch64__) && defined(__ARM_NEON)
+ // Separate bins prevent a stream of identical words from serializing every increment.
+ if(v.n>=512){
+   uint32_t groups[4][32]={{0}};
+   for(;i+4<=v.n;i+=4){
+     for(int j=0;j<4;j++){
+       unsigned x=v.p[i+j];bad|=(x^64)&96;groups[j][x&31]++;
+     }
+   }
+   for(int j=0;j<4;j++)for(int b=0;b<32;b++)h[b]+=groups[j][b];
+ }
+#endif
+ for(;i<v.n;i++){unsigned x=v.p[i];bad|=(x^64)&96;h[x&31]++;}
  if(bad)stop("invalid V14");
 #else
  for(I i=0;i<v.n;i++)h[index5(v.p[i])]++;

@@ -1,5 +1,19 @@
 # Security and keys
 
+## What runs where
+
+| Component | Default controls | What to protect |
+| --- | --- | --- |
+| VM and local AI checks | Defined language operations, instruction budget, vector bounds, allocation and output limits. No language functions for shell, filesystem, network or environment access. | Only pass the source and values you intend to process. Use OS isolation for genuinely untrusted workloads. |
+| Studio | Loopback only, random session URL, independent request token, exact host and origin checks, per-response script nonce, script-disabled preview frame. | Keep the local link private. It can unlock access to code and optional API requests while Studio runs. Close Studio in the terminal when finished. |
+| Preview | Random loopback link, no-store, no referrer, restrictive sandbox and content policy. | Browser history and local processes may see links. Exported HTML opened elsewhere has no Studio sandbox. |
+| Native builds | Go and C compilers receive an explicit list of OS, SDK and tool configuration variables. Private API variables are omitted. | Compilers and executables still have your OS account privileges. Use trusted tools and projects. |
+| Optional agent | Explicit requests, bounded source and prompt, output parsed and checked locally. No automatic shell or filesystem tools for the model. | Check the selected source for secrets. API billing and data sharing apply. Inspect edits before applying. |
+
+The regression suite checks expected behavior, including wrong keys and modified sealed data. It does not establish security against all attacks or establish a ranking against other languages.
+
+## Optional protection at rest
+
 The default workflow uses local plaintext. A public .zmb includes a checksum for accidental changes. Anyone can replace both data and checksum. V14 distance detects certain bit changes. It provides no secrecy or sender authentication.
 
 To protect a compiled artifact at rest, run the following in your own trusted directory.

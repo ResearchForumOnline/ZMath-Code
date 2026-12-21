@@ -28,7 +28,7 @@ jobs:
           python-version: '3.12'
       - name: Install the reference C and C++ toolchain
         run: python -m pip install ziglang==0.15.2
-      - name: Compile and compare native programs
+      - name: Compare native programs over 31 batches and 101 single launches per task
         run: python bench/host.py
       - uses: actions/upload-artifact@v4
         if: always()

@@ -369,6 +369,7 @@ func cBuild(p *program, out string, emit bool) error {
 	}
 	cmd := exec.Command(cc, args...)
 	cmd.Dir = dir
+	cmd.Env = toolEnvironment(false)
 	if msg, e := cmd.CombinedOutput(); e != nil {
 		return fmt.Errorf("C compilation: %v %s", e, msg)
 	}

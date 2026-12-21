@@ -6,6 +6,7 @@ args.add_argument('--exe',default='fast'+ext)
 args.add_argument('--reps',type=int,default=31)
 args.add_argument('--label',default='paired')
 args.add_argument('--fresh',action='store_true')
+args.add_argument('--seed',type=int)
 args.add_argument('--matched',action='store_true')
 opts=args.parse_args()
 targets={'C':'c'+ext,'C++':'cpp'+ext,'Rust':'rs'+ext,'ZMath':opts.exe}
@@ -16,7 +17,7 @@ def measure(name,task,n,seed):
     value=int(sp.check_output([str(OUT/targets[name]),str(task),str(n),str(seed)],timeout=30))
     return value, (time.perf_counter_ns()-start)/1e6
 data=[]
-rng=random.Random(33217 if opts.fresh else 14309)
+rng=random.Random(opts.seed if opts.seed is not None else (33217 if opts.fresh else 14309))
 for rep in range(-2,opts.reps):
     tasks=list(range(1,6))
     rng.shuffle(tasks)
