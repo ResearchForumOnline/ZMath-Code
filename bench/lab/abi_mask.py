@@ -7,7 +7,7 @@ static inline U arm_pack(uint8x16_t *c){
 '''
     if mode=='interleave':
         words+='''    uint8x16_t lo=vbslq_u8(vdupq_n_u8(0x11),c[0],c[1]);
-    uint8x16_t hi=vbslq_u8(vdupq_n_u8(0x11),c[2],c[3]);
+    uint8x16_t hi=vbslq_u8(vdupq_n_u8(0x44),c[2],c[3]);
     uint8x16_t twin=vbslq_u8(vdupq_n_u8(0x33),lo,hi);
     return vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(twin),4)),0);
 }
@@ -89,7 +89,16 @@ def plans(base,flags):
                 src=pack(base,m)
                 add(m+str(n),src if n==3 else scan(src,arm,n),[5])
     else:
-        for n in (1,2,3,5,6,8):
-            add('groups'+str(n),scan(base,arm,n),[5])
+        from byte_sweep import prefetch,distance
+        if '__AVX2__ ' in flags:
+            if '__AVX512BW__ ' not in flags:
+                for n in (1,2,4,8):
+                    add('pair'+str(n),distance(base,n,32),[2])
+                for offset in (256,512,1024,2048,4096):
+                    for i,which in enumerate([['right'],['left','right']]):
+                        add(f'look{offset}_{i}',prefetch(base,32,offset,which),[2])
+            else:
+                for n in (1,2,3,5,6,8):
+                    add('groups'+str(n),scan(base,arm,n),[5])
     return out
 FULL={'base','hot','front','coalesce','narrow','stdio'}

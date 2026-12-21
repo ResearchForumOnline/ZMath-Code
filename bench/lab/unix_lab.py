@@ -7,6 +7,7 @@ compiler and passed the full cross-platform protocol independently.
 """
 import hashlib,json,os,platform,random,statistics,subprocess as sp,sys,time
 from pathlib import Path
+from independent import check
 from abi_mask import plans,FULL
 import resource
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'general'))
@@ -20,7 +21,7 @@ def run(args):
     sp.run(args,timeout=120,check=True)
 
 def main():
-    rnd=random.Random(98552311)
+    rnd=random.Random(98552315)
     source=OUT/'lab.c'
     prepare()
     os.chdir(ROOT/'development-compiler')
@@ -48,6 +49,8 @@ def main():
     for name,(src,tasks) in suite.items():
         p=Path(name+'.c')
         p.write_bytes(src.encode())
+        if name=='base' or name.startswith(('interleave','dot','short')):
+            check(p,c17,cc,sys.platform=='darwin')
         obj=name+'.o'
         run(c17+[p,'-o',obj])
         opts=['kernel','full'] if name in FULL else ['kernel']
