@@ -1,5 +1,5 @@
 """Build a self-contained static playground. No API keys, app server or analytics."""
-import argparse,json,os,shutil,subprocess,re
+import argparse,json,os,shutil,subprocess,re,hashlib
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -29,15 +29,25 @@ const runtime=new Go();
 let ready=fetch('zmath.wasm').then(r=>{if(!r.ok)throw Error('Compiler download failed');if(typeof WebAssembly.instantiateStreaming==='function'&&(r.headers.get('content-type')||'').trim().toLowerCase()==='application/wasm')return WebAssembly.instantiateStreaming(r,runtime.importObject);return r.arrayBuffer().then(b=>WebAssembly.instantiate(b,runtime.importObject))}).then(({instance})=>{runtime.run(instance);if(!window.zmathRun)throw Error('WebAssembly could not start.')})
 async function dispatchWasm(body){await ready;return window.zmathRun(body)}
 </script>"""
+# Keep stable paths for older pages, and give every fresh page cache keys
+# for its exact runtime, compiler and scripts. This matters on rolling deploys.
+def asset_url(name):
+    digest = hashlib.sha256((dest/name).read_bytes()).hexdigest()[:16]
+    return f"{name}?v={digest}"
+
+for name in ("wasm_exec.js", "zmath.wasm"):
+    if head.count(name) != 1:
+        raise RuntimeError(f"unexpected loader reference for {name}")
+    head = head.replace(name, asset_url(name))
 html=html.replace('</head>',head+'</head>').replace('Stop Studio with Ctrl+C in its terminal.','The compiler runs in your browser. For the optional OpenAI agent install the desktop version.').replace('ZMath Code Studio</title>','ZMath Code • Browser playground</title>')
 footer="""<p style="margin-bottom:45px">Runs locally in WebAssembly · <a style="color:#8cefd9" href="https://github.com/ResearchForumOnline/ZMath-Code">Code &amp; install</a> · <a style="color:#8cefd9" href="https://github.dev/ResearchForumOnline/ZMath-Code">Edit on github.dev</a> · <a style="color:#8cefd9" href="NOTICE.txt">Attribution</a></p>"""
 scripts=[]
 def external(match):
     name=f"playground-{len(scripts)}.js"
     scripts.append(name)
-    (dest/name).write_text(match[1],encoding="utf8")
-    return f'<script src="{name}"></script>'
+    (dest/name).write_text(match[1],encoding="utf8",newline="\n")
+    return f'<script src="{asset_url(name)}"></script>'
 html=re.sub(r'<script>(.*?)</script>',external,html,flags=re.S)
 if len(scripts)!=2:raise RuntimeError("unexpected playground script count")
 html=html.replace("'wasm-unsafe-eval' 'unsafe-inline'", "'wasm-unsafe-eval'")
-(dest/'index.html').write_text(html.replace('</main>',footer+'</main>'),encoding='utf8')
+(dest/'index.html').write_text(html.replace('</main>',footer+'</main>'),encoding='utf8',newline='\n')
