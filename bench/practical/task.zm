@@ -2,17 +2,23 @@
 fn links(a: vec) -> i64:
     let total = 0
     let end = len(a)-5
-    for i in range(0,end,64):
-        let span = min(end-i,64)
-        let starts = eqmask(a,i,104,span) & eqmask(a,i+1,114,span)
-        if starts:
-            let middle = eqmask(a,i+2,101,span) & eqmask(a,i+3,102,span)
-            let tail = eqmask(a,i+4,61,span) & eqmask(a,i+5,34,span)
-            total += popcount(starts & middle & tail)
+    # Check two discriminating positions in parallel. Leave enough
+    # bytes for every eight-byte load, even at the last set bit.
+    let stop = max(0,(len(a)-7)/64*64)
+    for base in range(0,stop,64):
+        let hits = eqmask(a,base,104,64) & eqmask(a,base+4,61,64)
+        while hits:
+            let word = u64le(a,base+ctz(hits))
+            # Low 48 bits encode the six literal bytes of href="
+            total += (word & 281474976710655)==37647106273896
+            hits = hits & (hits-1)
+    for i in range(stop,end):
+        if a[i]==104 and a[i+1]==114 and a[i+2]==101 and a[i+3]==102 and a[i+4]==61 and a[i+5]==34:
+            total += 1
     return total
 
-# First two unsigned integers on a validated record. Read digit pairs
-# up front and keep a general loop for wider fields.
+# First two unsigned integers on a validated record. Use pairs
+# of digits up front and a general loop for wider fields.
 fn wide_product(a: vec, i: i64) -> i64:
     let firstpair = u16le(a,i)
     let x = (firstpair & 255)-48
@@ -45,6 +51,14 @@ fn product(a: vec, i: i64) -> i64:
         return x*y
     if (markers & 1095486144767)==189248045100:
         return x*(10*y+((b>>40)&15))
+    # Also accept a single digit followed by two or three digits.
+    if ((b>>8)&255)==44:
+        let right = ((b>>16)&15)*10+((b>>24)&15)
+        if ((b>>24)&255)!=44:
+            if ((b>>32)&255)==44:
+                return (b&15)*right
+            if ((b>>40)&255)==44:
+                return (b&15)*(right*10+((b>>32)&15))
     return wide_product(a,i)
 
 fn cells(a: vec) -> i64:
@@ -82,13 +96,18 @@ fn energy(a: vec) -> i64:
 
 fn patch_cost(a: vec) -> i64:
     let h = len(a)/2
+    let stop = h/64*64
     let total = 0
     let prev = 0
-    for i in range(0,h,64):
-        let changed = diffmask(a,i,h+i,min(64,h-i))
+    for i in range(0,stop,64):
+        let changed = diffmask(a,i,h+i,64)
         let starts = changed & ~((changed<<1) | prev)
         total += popcount(changed)+8*popcount(starts)
         prev = (changed>>63) & 1
+    for j in range(stop,h):
+        let bit = a[j]!=a[h+j]
+        total += bit+8*(bit & (1-prev))
+        prev = bit
     return total
 
 fn watts(a: vec, i: i64) -> i64:

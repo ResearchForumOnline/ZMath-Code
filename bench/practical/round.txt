@@ -1,1 +1,2 @@
-04  Check a whole block for row starts and read common field pairs in one load
+05  Final candidate for this experiment. Use fixed spans, candidate filtering and a wider ASCII decimal fast path.
+Report all five candidates. Do not rerun or replace any timing for performance reasons.

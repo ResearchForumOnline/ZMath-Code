@@ -1,0 +1,34 @@
+# Native byte buffers in the experimental branch
+
+Build the compiler from this branch with `go build -o zmath .`. Released 0.1.2 binaries predate this interface. These additions are for testing before a release.
+
+Use a short ZMath function to process bytes owned by another program. For example, count the line feeds in a file that has already been loaded into memory.
+
+```python
+fn main(a: vec, target: i64) -> i64:
+    let total = 0
+    for i in range(0,len(a),64):
+        total += popcount(eqmask(a,i,target,min(64,len(a)-i)))
+    return total
+```
+
+Save this as `lines.zm`, then run `./zmath emit-bytes lines.zm -o lines.c`. Compile lines.c and your host with the same C17 compiler. Use the resulting function from a serial worker process.
+
+```c
+#include <stdint.h>
+#include <stddef.h>
+int64_t zmath_bytes(const uint8_t *data, size_t n, int64_t arg);
+```
+
+Pass 10 for the example's target. Keep data valid throughout the call. The compiler rejects writes through aliases, new vector allocations, printed output and incompatible entry signatures. Use a 64-bit target. The ABI accepts zero through 1,048,576 bytes. The 50 million unit budget includes one unit per input byte. As with the stand-alone numeric backend, invalid operations terminate the worker with exit status 1. A process owns mutable runtime state. Use separate workers for concurrency. Treat generated C as trusted application code and use your normal isolation for external programs.
+
+## General operations
+
+* `eqmask(v,start,value,n)` compares n elements with one value. Bit zero represents start. The result is a signed i64 carrying a bit pattern.
+* `diffmask(v,a,b,n)` sets a bit wherever corresponding elements at offsets a and b differ. Both comparison primitives accept 0 through 64 elements, check every span and charge for n comparisons.
+* `popcount(x)` counts bits in the 64-bit representation. `ctz(x)` counts trailing zero bits, with 64 for zero.
+* `u16le(v,i)` and `u64le(v,i)` read two or eight consecutive bytes, least significant first. The wider result preserves all 64 bits. The ordinary integer-vector implementation also checks each element fits a byte.
+
+The compiler can move a range check before certain read-only loops, with a checked fallback. It computes bounds before narrowing vector values. On supported Clang targets it can execute independent byte reductions in parallel or combine a running sum with a prefix maximum using a vector scan. The latter preserves the incoming sum and falls back when the next block might overflow. The source remains ordinary integer code. `ZMATH_SCALAR=1` disables loop transformations for comparison. Explicit comparison masks may still use the CPU's vector instructions.
+
+See [the five applications](../bench/practical/task.zm), [the shared C host](../bench/practical/driver.c), [bounds tests](../bench/practical/check.py) and [additional compiler checks](../bench/practical/vectors.py).
