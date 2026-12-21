@@ -106,11 +106,20 @@ func flowWrite(w io.Writer, b []byte, wire bool) error {
 	return e
 }
 func flowRead(r io.Reader, n int, wire bool) ([]byte, error) {
+	return flowReadInto(r, n, wire, nil)
+}
+
+// The plain stream can reuse separate header and payload buffers. Keep
+// the two slices disjoint until the checksum has consumed both of them.
+func flowReadInto(r io.Reader, n int, wire bool, scratch []byte) ([]byte, error) {
 	size := n
 	if wire {
 		size = (n + 4) / 5 * 14
 	}
-	b := make([]byte, size)
+	if cap(scratch) < size {
+		scratch = make([]byte, size)
+	}
+	b := scratch[:size]
 	if _, e := io.ReadFull(r, b); e != nil {
 		return nil, errFunnel
 	}
@@ -143,6 +152,9 @@ func encodeFlow(in io.Reader, out io.Writer, flags byte) error {
 	}
 	f := flowState{flags: flags, crc: crc32.ChecksumIEEE(prefix)}
 	buf := make([]byte, f.limit())
+	// A selected coding is never longer than the compact representation.
+	// flowWrite consumes this storage before the next record starts.
+	storage := make([]byte, 5+flowCompact+4)
 	for {
 		n, err := io.ReadFull(in, buf)
 		if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
@@ -164,30 +176,32 @@ func encodeFlow(in io.Reader, out io.Writer, flags byte) error {
 				payload = buf[:(n+4)/5*5]
 				clear(payload[n:])
 			}
-			a := flowExpand(payload)
-			coded, e := f.advance(a, nil, false)
-			if e != nil {
-				return e
-			}
-			if len(coded) < len(payload) {
-				payload = coded
-				mode = 1
-			}
-			if flags&flowInput != 0 && pairsFit(a, len(payload)) {
-				if pairs := pairEncode(a); pairs != nil && len(pairs) < len(payload) {
-					payload = pairs
-					mode = 2
+			if flags&(flowFast|flowInput|flowFold) == flowFast && fullWidthTiles(payload) {
+				// The same last rank would survive expansion and widthBlock.
+				f.prev = payload[len(payload)-1] & 31
+			} else {
+				a := flowExpand(payload)
+				coded, e := f.advance(a, nil, false)
+				if e != nil {
+					return e
+				}
+				if len(coded) < len(payload) {
+					payload = coded
+					mode = 1
+				}
+				if flags&flowInput != 0 && pairsFit(a, len(payload)) {
+					if pairs := pairEncode(a); pairs != nil && len(pairs) < len(payload) {
+						payload = pairs
+						mode = 2
+					}
 				}
 			}
 		}
-		header := binary.LittleEndian.AppendUint16(nil, uint16(n))
+		header := binary.LittleEndian.AppendUint16(storage[:0], uint16(n))
 		header = binary.LittleEndian.AppendUint16(header, uint16(len(payload)))
 		header = append(header, mode)
 		crc := f.checksum(header, payload, data)
-		// One allocation covers the header, payload and checksum.
-		frame := make([]byte, 0, len(header)+len(payload)+4)
-		frame = append(frame, header...)
-		frame = append(frame, payload...)
+		frame := append(header, payload...)
 		frame = binary.LittleEndian.AppendUint32(frame, crc)
 		if e := flowWrite(out, frame, wire); e != nil {
 			return e
@@ -219,8 +233,10 @@ func decodeFlow(in io.Reader, out io.Writer) error {
 	}
 	f := flowState{flags: prefix[4], crc: crc32.ChecksumIEEE(prefix)}
 	short := false
+	var head [14]byte
+	var scratch [flowCompact + 4]byte
 	for {
-		h, e := flowRead(in, 5, wire)
+		h, e := flowReadInto(in, 5, wire, head[:])
 		if e != nil {
 			return e
 		}
@@ -228,7 +244,7 @@ func decodeFlow(in io.Reader, out io.Writer) error {
 		if n > f.limit() || m > flowCompact || mode > 2 || (short && n != 0) {
 			return errFunnel
 		}
-		extra, e := flowRead(in, m+4, wire)
+		extra, e := flowReadInto(in, m+4, wire, scratch[:])
 		if e != nil {
 			return e
 		}
@@ -276,11 +292,14 @@ func decodeFlow(in io.Reader, out io.Writer) error {
 				compact = flowProject(a)
 			} else {
 				compact = payload
-				a = flowExpand(payload)
+				if f.flags&flowFast == 0 {
+					a = flowExpand(payload)
+				}
 			}
-			// Stored blocks and subset blocks train exactly like coded ones.
+			// In width mode only the final five bits carry between frames.
+			// This also holds when folded distances resume after stored data.
 			if f.flags&flowFast != 0 {
-				f.prev = a[len(a)-1]
+				f.prev = compact[len(compact)-1] & 31
 			} else if _, e = f.advance(a, nil, false); e != nil {
 				return e
 			}

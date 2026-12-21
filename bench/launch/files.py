@@ -1,4 +1,4 @@
-"""Unscored Windows I/O check. Run with two trusted executable paths in version order."""
+"""Unscored cross-platform I/O check. Run with two trusted executable paths in version order."""
 from pathlib import Path as P
 from tempfile import TemporaryDirectory
 import sys,subprocess as sp,random,statistics as st,time,os,shutil,csv
@@ -7,6 +7,8 @@ with TemporaryDirectory(prefix='ZMath IO ') as stage:
     d=P(stage)
     for key,src in [('prev',old),('next',new)]:
         shutil.copyfile(src,d/(key+'.exe'))
+        if os.name != 'nt':
+            (d/(key+'.exe')).chmod(0o755)
     env=dict(os.environ)
     env.pop('OPENAI_API_KEY',None)
     def call(key,cmd):

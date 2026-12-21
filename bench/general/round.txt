@@ -1,2 +1,2 @@
-45
-Start from the Round 43 backend. Test one copy of a paired carry and popcount loop on x86 and Arm to reduce the cold path. Original common driver, references, fixtures and scoring. First complete correct run.
+46
+Keep compact paired scans. Test AVX-512 masked dual comparisons and a shorter bit-count loop, pair Arm byte counts before widening. Unscored CLI work covers small artifacts, scalar output and reversible files. Fixed protocol. First complete correct run.

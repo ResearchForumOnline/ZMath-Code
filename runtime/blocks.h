@@ -143,8 +143,11 @@ static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
 #endif
 #if defined(__AVX512BW__)
     __m512i x=_mm512_loadu_si512(p);
-    return (I)(_mm512_cmpeq_epi8_mask(x,_mm512_set1_epi8((char)a)) |
-              _mm512_cmpeq_epi8_mask(x,_mm512_set1_epi8((char)b)));
+    /* A lane matches either literal exactly when it does not differ
+     * from both. Predicate the second comparison with the first mask.
+     * Keep the full byte and leave the inversion in the integer domain. */
+    __mmask64 neq=_mm512_cmpneq_epi8_mask(x,_mm512_set1_epi8((char)a));
+    return (I)~(U)_mm512_mask_cmpneq_epi8_mask(neq,x,_mm512_set1_epi8((char)b));
 #elif defined(__AVX2__)
     U answer=0;
     for(int j=0;j<64;j+=32){

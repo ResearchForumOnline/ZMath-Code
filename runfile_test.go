@@ -123,3 +123,28 @@ func TestBufferedFlowArchive(t *testing.T) {
 		t.Fatal("partial output remained")
 	}
 }
+
+type shortScalarWriter struct{}
+
+func (shortScalarWriter) Write(p []byte) (int, error) { return len(p) - 1, nil }
+
+func TestScalarExitBoundary(t *testing.T) {
+	for _, length := range []int{0, 1, 63, 64, 65, 8192} {
+		output := string(bytes.Repeat([]byte("x"), length))
+		for _, v := range []struct {
+			n    int64
+			want string
+		}{
+			{-1 << 63, "-9223372036854775808"}, {1<<63 - 1, "9223372036854775807"}, {0, "0"},
+		} {
+			r := reply{OK: true, Output: output, Value: v.n}
+			w := new(resultSink)
+			if e := writeResult(w, r); e != nil || w.calls != 1 || w.data.String() != output+v.want+"\n" {
+				t.Fatal(length, v, e)
+			}
+			if length <= 64 && writeResult(shortScalarWriter{}, r) != io.ErrShortWrite {
+				t.Fatal("short integer output")
+			}
+		}
+	}
+}

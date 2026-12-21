@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -34,7 +35,7 @@ func readPath(path string, n int) ([]byte, error) {
 	defer f.Close()
 	// A short source or bytecode file usually fits in one page. Avoid a
 	// metadata query in this case. A short read alone does not mean EOF.
-	if n <= maxSource {
+	if n <= maxSource || n == maxArtifact {
 		page := make([]byte, min(n+1, 4096))
 		count, err := io.ReadFull(f, page)
 		if err == io.EOF || err == io.ErrUnexpectedEOF {
@@ -132,6 +133,19 @@ func printResult(r reply) error {
 // Issue at most one write for a completed VM reply, keeping the same
 // concatenation and newline rules even after a print! without a newline.
 func writeResult(w io.Writer, r reply) error {
+	// A returned integer needs at most 20 digits/sign plus the newline.
+	// For a short scalar reply, skip the general format parser at exit.
+	if number, ok := r.Value.(int64); ok && len(r.Output) <= 64 {
+		var buf [64 + 21]byte
+		line := append(buf[:0], r.Output...)
+		line = strconv.AppendInt(line, number, 10)
+		line = append(line, '\n')
+		n, err := w.Write(line)
+		if err == nil && n != len(line) {
+			return io.ErrShortWrite
+		}
+		return err
+	}
 	if r.Value != nil {
 		_, err := fmt.Fprintf(w, "%s%v\n", r.Output, r.Value)
 		return err

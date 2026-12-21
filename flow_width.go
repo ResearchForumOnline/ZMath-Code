@@ -116,3 +116,31 @@ func (f *flowState) widthBlock(a, encoded []byte, read bool) ([]byte, error) {
 	}
 	return s.data, nil
 }
+
+// Each group of eight 5-bit ranks occupies five bytes, big endian.
+// If any high rank bit in every tile is set, each tile needs all five
+// bits plus its header. Such a frame cannot beat the stored bytes.
+// A false result always defers to the exact encoder.
+func fullWidthTiles(b []byte) bool {
+	const top = uint32(1<<31 | 1<<26 | 1<<21 | 1<<16 | 1<<11 | 1<<6 | 1<<1)
+	if len(b) == 0 || len(b)%5 != 0 {
+		return false
+	}
+	for len(b) >= 20 {
+		x := binary.BigEndian.Uint32(b) | binary.BigEndian.Uint32(b[5:]) |
+			binary.BigEndian.Uint32(b[10:]) | binary.BigEndian.Uint32(b[15:])
+		if x&top == 0 && (b[4]|b[9]|b[14]|b[19])&16 == 0 {
+			return false
+		}
+		b = b[20:]
+	}
+	if len(b) == 0 {
+		return true
+	}
+	for ; len(b) > 0; b = b[5:] {
+		if binary.BigEndian.Uint32(b)&top != 0 || b[4]&16 != 0 {
+			return true
+		}
+	}
+	return false
+}

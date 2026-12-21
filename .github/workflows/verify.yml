@@ -80,6 +80,15 @@ jobs:
       - name: Exercise a clean local package install
         shell: bash
         run: python tests/install.py
+      - name: Check stream compatibility with 0.1.6 and measure unscored file times
+        if: github.ref == 'refs/heads/bench/native-tools-015'
+        run: python bench/launch/compare_release.py
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/bench/native-tools-015'
+        with:
+          name: cli-io-${{ matrix.os }}
+          path: build/io-results.csv
+          if-no-files-found: error
   playground:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test

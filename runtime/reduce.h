@@ -302,18 +302,21 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(__ARM_FEATURE_DOTPROD)
     /* Sum the four byte counts in each word without a narrow carry
      * chain. Even an all-ones maximum input counts only 8,388,608. */
-    /* Reduce register pressure and bound the tail to seven vectors. */
-    uint32x4_t lanes[8]={0};
+    /* Two adjacent counts fit in each byte (at most 16). Add them
+     * before widening to halve the number of dot-product reductions. */
+    uint32x4_t lanes[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
     for(;i+128<=n;i+=128){
-        for(int j=0;j<8;j++){
-            uint8x16_t counts=vcntq_u8(vld1q_u8(input+i+16*j));
-            lanes[j]=vdotq_u32(lanes[j],counts,vdupq_n_u8(1));
+        for(int j=0;j<4;j++){
+            const uint8_t *p=input+i+32*j;
+            uint8x16_t a=vcntq_u8(vld1q_u8(p));
+            uint8x16_t b=vcntq_u8(vld1q_u8(p+16));
+            lanes[j]=vdotq_u32(lanes[j],vaddq_u8(a,b),vdupq_n_u8(1));
         }
     }
-    for(int j=0;j<8;j++)sum=vaddq_u32(sum,lanes[j]);
+    sum=vaddq_u32(vaddq_u32(lanes[0],lanes[1]),vaddq_u32(lanes[2],lanes[3]));
 #else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){
@@ -344,11 +347,13 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+512<=n;i+=512){
+    /* A shorter unrolled scan touches four cache lines per trip.
+     * It leaves at most three full lines to the sequential cleanup. */
+    for(;i+256<=n;i+=256){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-        for(int j=0;j<8;j++){
+        for(int j=0;j<4;j++){
             __m512i x=_mm512_loadu_si512(input+i+64*j);
             sums[j%4]=_mm512_add_epi64(sums[j%4],_mm512_popcnt_epi64(x));
         }
