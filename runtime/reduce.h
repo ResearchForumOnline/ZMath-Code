@@ -115,8 +115,8 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
 #define ZM_WALK ZM_SHORT
 #endif
 /* Never clone short cleanup loops. The wide scan has already
- * consumed all but a bounded remainder on vector targets. */
-#if defined(ZM_BYTES) && defined(__clang__) && (defined(__AVX2__) || defined(__ARM_NEON))
+ * consumed all but a bounded remainder on the AVX2 path. */
+#if defined(ZM_BYTES) && defined(__clang__) && defined(__AVX2__)
 #define ZM_CLEANUP _Pragma("clang loop unroll(disable) interleave(disable) vectorize(disable)")
 #else
 #define ZM_CLEANUP
@@ -135,31 +135,25 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-        /* SAD produces at most 255*2^20 even for a complete
-         * byte vector. The high half of each 64-bit lane stays zero. */
-#ifdef _WIN32
-        enum { steps=8, banks=4 };
-#else
-        enum { steps=4, banks=2 };
-#endif
-        __m512i bank[banks]={0};
+        /* Each SAD lane has a zero high half. Even all differences in
+         * the 2^20-byte input together fit in 28 bits. The aligned main
+         * span never reads beyond n. Stripe twelve blocks over four sums. */
+        __m512i sums[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-        for(;i+64*steps<=n;i+=64*steps){
+        for(;i+768<=n;i+=768){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-            for(int k=0;k<steps;k++){
-                I j=i+64*k;
-                __m512i a=_mm512_load_si512(left+j);
-                __m512i b=_mm512_loadu_si512(right+j);
-                bank[k%banks]=_mm512_add_epi32(bank[k%banks],_mm512_sad_epu8(a,b));
+            for(int j=0;j<12;j++){
+                __m512i x=_mm512_load_si512(left+i+64*j);
+                __m512i y=_mm512_loadu_si512(right+i+64*j);
+                sums[j%4]=_mm512_add_epi32(sums[j%4],_mm512_sad_epu8(x,y));
             }
         }
-        for(int k=0;k<banks;k++)s=_mm512_add_epi64(s,bank[k]);
+        for(int j=0;j<4;j++)s=_mm512_add_epi32(s,sums[j]);
     }
-    ZM_CLEANUP
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);
         __m512i y=_mm512_loadu_si512(right+i);
@@ -228,7 +222,6 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     }
     for(int j=0;j<16;j++)s=vaddq_u32(s,partial[j]);
 #endif
-    ZM_CLEANUP
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(left+i), y=vld1q_u8(right+i);
 #ifdef __ARM_FEATURE_DOTPROD
@@ -296,7 +289,6 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         sum=vpadalq_u16(sum,vpaddlq_u8(vaddq_u8(a0,a1)));
     }
 #endif
-    ZM_CLEANUP
     for (;i+16<=n;i+=16)
         sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(input+i))));
     total=vaddvq_u32(sum);
@@ -312,28 +304,14 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         }
     }
 #endif
-    /* Popcount of the maximum supported input is at most 2^23.
-     * A 32-bit addition preserves the zero high half of every lane. */
-#if defined(__linux__)
-    enum { stride=16 };
-#else
-    enum { stride=4 };
-#endif
-#ifdef __clang__
-#pragma clang loop unroll(disable)
-#endif
-    for(;i+64*stride<=n;i+=64*stride){
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-        for(int j=0;j<stride;j++){
+    for(;i+256<=n;i+=256){
+        for(int j=0;j<4;j++){
             __m512i w=_mm512_loadu_si512(input+i+64*j);
-            sums[j%4]=_mm512_add_epi32(sums[j%4],_mm512_popcnt_epi64(w));
+            sums[j]=_mm512_add_epi64(sums[j],_mm512_popcnt_epi64(w));
         }
     }
     __m512i count=_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
                                    _mm512_add_epi64(sums[2],sums[3]));
-    ZM_CLEANUP
     for(;i+64<=n;i+=64)
         count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_loadu_si512(input+i)));
 #if defined(__AVX512BW__)

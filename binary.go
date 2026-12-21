@@ -12,7 +12,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -65,9 +64,20 @@ func encodeIR(p *program) []byte {
 type byteReader []byte
 
 func (r *byteReader) integer() int64 {
+	// The common one-byte zigzag case needs no varint loop.
+	if len(*r) > 0 && (*r)[0] < 128 {
+		u := (*r)[0]
+		*r = (*r)[1:]
+		return int64(u>>1) ^ -int64(u&1)
+	}
 	v, n := binary.Varint(*r)
 	if n <= 0 {
 		fail(0, "invalid or truncated integer")
+	}
+	// A multi-byte base-128 representation with a zero final
+	// group is overlong. Varint already checks the top group for overflow.
+	if n > 1 && (*r)[n-1] == 0 {
+		fail(0, "non-canonical bytecode")
 	}
 	*r = (*r)[n:]
 	return v
@@ -147,10 +157,10 @@ func decodeIR(raw []byte) (p *program, err error) {
 	if len(r) != 0 {
 		fail(0, "trailing instructions")
 	}
+	// Canonicality is checked at the point of consumption. Counts and
+	// lengths use integer(), strings preserve their bytes, and a nonzero
+	// extension is read exactly for the escape word. No fields remain.
 	verify(p)
-	if !bytes.Equal(encodeIR(p), raw) {
-		fail(0, "non-canonical bytecode")
-	}
 	return
 }
 
@@ -410,7 +420,9 @@ func loadArtifact(data []byte, k *keys) (*program, error) {
 	reader := bytes.NewReader(payload)
 	r := flate.NewReader(reader)
 	defer r.Close()
-	raw, err := io.ReadAll(io.LimitReader(r, maxRaw+1))
+	// Estimate expanded length without trusting the compressed input.
+	// Avoid allocating the full format limit for tiny programs.
+	raw, err := readSized(r, maxRaw, min(4*len(payload), 512<<10))
 	if err != nil || len(raw) > maxRaw || reader.Len() != 0 {
 		return nil, fmt.Errorf("invalid compressed bytecode")
 	}

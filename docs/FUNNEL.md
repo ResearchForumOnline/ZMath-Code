@@ -4,10 +4,19 @@ Experimental local command. Run the development executable from this source tree
 
 ```sh
 zmath funnel pack models/optdigits.v14 -o digits.zmf
+zmath funnel quick models/optdigits.v14 -o quick.zmf
 zmath funnel unpack digits.zmf -o copy.v14
 ```
 
-Both commands accept a file or standard input (`-`) and require a new output path. Maximum original size is 8 MiB. The pack command checks the complete round trip in memory before writing. Keep the source file. ZMF1 is experimental and has no long-term compatibility promise. The CLI does not automatically compress normal builds.
+All three commands accept a file or standard input (`-`) and require a new output path. Maximum original size is 8 MiB. Each encoder checks the complete round trip in memory before writing. Keep the source file. ZMF1 is experimental and has no long-term compatibility promise. The CLI does not automatically compress normal builds.
+
+## Quick transport or size search
+
+Use `quick` to skip the entropy models. It validates the 14-bit words, stores their five-bit ranks and keeps the frame checks. Other data is stored literally with 18 bytes of overhead. Use `pack` to search for the smallest frame. A normal program stays a .zmb. Unpacking an archive only writes a file.
+
+For approximate mirrors the size search also tries `mirror-subsets`, mode 14. Earlier experimental decoders reject that mode. Keep the encoder and decoder together. Previous archives remain readable.
+
+Split the rank stream into consecutive blocks of at most 64 pairs. For n pairs, store all n first ranks using five bits each. The default second rank is 31 minus the first. If k predictions fail, store k in bit_length(n) bits. In increasing order, the zero-based exception positions p[i] have colexicographic rank sum C(p[i],i+1). This value lies in [0,C(n,k)) and occupies bit_length(C(n,k)-1) bits, including zero bits for a unique subset. Follow it with each actual second rank in five bits, in ascending position order. Fields are low bit first, with zero padding only at the end. Reject impossible subsets, redundant changes, leftover bytes and nonzero padding. For the ranking method see [Cover, 1973](https://doi.org/10.1109/TIT.1973.1054929).
 
 ## What the shape means
 

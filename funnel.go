@@ -30,9 +30,10 @@ const (
 	ringCausal
 	ringCone
 	ringExact
+	ringPairs
 )
 
-var ringNames = []string{"stored", "deflate", "rank-deflate", "midpoint", "mirror", "delta", "ring", "tree-rank", "sequential", "sequential-fold", "arc", "two-back", "two-sided", "exact-mirrors"}
+var ringNames = []string{"stored", "deflate", "rank-deflate", "midpoint", "mirror", "delta", "ring", "tree-rank", "sequential", "sequential-fold", "arc", "two-back", "two-sided", "exact-mirrors", "mirror-subsets"}
 
 const funnelLimit = 8 << 20
 const frameCost = 18
@@ -46,7 +47,9 @@ type ringInput struct {
 
 // The word branch only runs for an exact sequence of eight-word
 // groups in the published codebook. Arbitrary files remain bytes.
-func funnelInput(data []byte) ringInput {
+func funnelInput(data []byte) ringInput { return splitInput(data, true) }
+
+func splitInput(data []byte, expand bool) ringInput {
 	raw := ringInput{mask: 255, compact: data, ranks: data}
 	kind := byte(1)
 	prefix := 0
@@ -61,6 +64,9 @@ func funnelInput(data []byte) ringInput {
 	compact, err := unpack14(v, len(v)/14*5)
 	if err != nil {
 		return raw
+	}
+	if !expand {
+		return ringInput{kind, 31, data[:prefix], compact, nil}
 	}
 	ranks := make([]byte, 0, len(v)/14*8)
 	var cur uint32
@@ -85,7 +91,7 @@ func ringZip(b []byte) []byte {
 func ringUnzip(b []byte, n int) ([]byte, error) {
 	in := bytes.NewReader(b)
 	r := flate.NewReader(in)
-	out, err := io.ReadAll(io.LimitReader(r, int64(n)+1))
+	out, err := readSized(r, n, min(n, 512<<10))
 	if r.Close() != nil || err != nil || len(out) != n || in.Len() != 0 {
 		return nil, errFunnel
 	}
@@ -95,6 +101,8 @@ func ringPayload(x ringInput, mode byte) []byte {
 	switch mode {
 	case ringRaw:
 		return x.compact
+	case ringPairs:
+		return pairEncode(x.ranks)
 	case ringExact:
 		return exactMirrors(x.ranks)
 	case ringDeflate:
@@ -117,10 +125,12 @@ func ringPayload(x ringInput, mode byte) []byte {
 	}
 }
 func ringAllowed(kind, mode byte) bool {
-	return kind <= 2 && mode <= ringExact && (kind != 0 || mode <= ringWalk && mode != ringRanks)
+	return kind <= 2 && mode <= ringPairs && (kind != 0 || mode <= ringWalk && mode != ringRanks)
 }
 func ringFrame(raw []byte, x ringInput, mode byte, chosen []byte) []byte {
-	b := append([]byte("ZMF1"), x.kind, mode)
+	b := make([]byte, 0, frameCost+len(x.prefix)+len(chosen))
+	b = append(b, "ZMF1"...)
+	b = append(b, x.kind, mode)
 	b = binary.LittleEndian.AppendUint32(b, uint32(len(raw)))
 	b = binary.LittleEndian.AppendUint32(b, crc32.ChecksumIEEE(raw))
 	b = append(b, x.prefix...)
@@ -142,12 +152,12 @@ func funnelPack(data []byte) ([]byte, error) {
 			selected, best, mode = ringInput{mask: 255, compact: data, ranks: data}, b, ringDeflate
 		}
 	}
-	for m := ringDeflate; m <= ringExact; m++ {
+	for m := ringDeflate; m <= ringPairs; m++ {
 		if !ringAllowed(x.kind, m) {
 			continue
 		}
 		b := ringPayload(x, m)
-		if m == ringExact && b == nil {
+		if (m == ringExact || m == ringPairs) && b == nil {
 			continue
 		}
 		if len(b)+len(x.prefix) < len(best)+len(selected.prefix) {
@@ -194,9 +204,15 @@ func funnelUnpack(data []byte) ([]byte, error) {
 		if len(body) != compact {
 			return nil, errFunnel
 		}
-		vals = bytes.Clone(body)
+		if kind == 0 {
+			vals = bytes.Clone(body)
+		} else {
+			vals = body
+		}
 	case ringDeflate:
 		vals, err = ringUnzip(body, compact)
+	case ringPairs:
+		vals, err = pairDecode(body, count)
 	case ringExact:
 		vals, err = expandMirrors(body, count)
 	case ringRanks, ringMiddle, ringMirror, ringWalk:
@@ -234,16 +250,12 @@ func funnelUnpack(data []byte) ([]byte, error) {
 		if mode <= ringDeflate {
 			vals = pack14(vals)
 		} else {
-			out := make([]byte, 0, n-prefix)
-			var acc uint32
-			var bits uint
-			for _, v := range vals {
-				acc = acc<<14 | uint32(codewords[v])
-				bits += 14
-				for bits >= 8 {
-					bits -= 8
-					out = append(out, byte(acc>>bits))
-				}
+			// Every non-byte input has a multiple of eight ranks.
+			out := make([]byte, n-prefix)
+			for i := 0; i < len(out); i += 7 {
+				v := uint64(codewords[vals[0]])<<42 | uint64(codewords[vals[1]])<<28 | uint64(codewords[vals[2]])<<14 | uint64(codewords[vals[3]])
+				save56(out[i:], v)
+				vals = vals[4:]
 			}
 			vals = out
 		}
@@ -257,14 +269,14 @@ func funnelUnpack(data []byte) ([]byte, error) {
 	return vals, nil
 }
 
-const funnelHelp = "zmath funnel pack INPUT -o ARCHIVE.zmf\nzmath funnel unpack ARCHIVE.zmf -o OUTPUT\nExperimental lossless archive for bytes and packed V14 groups. 8 MiB limit. Keeps the input and refuses to overwrite an output. Checksums detect accidental corruption. This is not encryption."
+const funnelHelp = "zmath funnel pack INPUT -o ARCHIVE.zmf\nzmath funnel quick INPUT -o ARCHIVE.zmf\nzmath funnel unpack ARCHIVE.zmf -o OUTPUT\nExperimental lossless archive for bytes and packed V14 groups. 8 MiB limit. Keeps the input and refuses to overwrite an output. Checksums detect accidental corruption. This is not encryption."
 
 func funnelCLI(a []string, out io.Writer) error {
 	if len(a) == 0 || len(a) == 1 && (a[0] == "--help" || a[0] == "help") {
 		fmt.Fprintln(out, funnelHelp)
 		return nil
 	}
-	if len(a) != 4 || (a[0] != "pack" && a[0] != "unpack") || a[2] != "-o" || strings.TrimSpace(a[3]) == "" || a[3] == "-" {
+	if len(a) != 4 || (a[0] != "pack" && a[0] != "quick" && a[0] != "unpack") || a[2] != "-o" || strings.TrimSpace(a[3]) == "" || a[3] == "-" {
 		return errors.New(funnelHelp)
 	}
 	data, err := readPath(a[1], funnelLimit+frameCost)
@@ -273,8 +285,12 @@ func funnelCLI(a []string, out io.Writer) error {
 	}
 	var b []byte
 	frame := data
-	if a[0] == "pack" {
-		b, err = funnelPack(data)
+	if a[0] != "unpack" {
+		if a[0] == "quick" {
+			b, err = funnelQuick(data)
+		} else {
+			b, err = funnelPack(data)
+		}
 		frame = b
 		if err == nil {
 			round, e := funnelUnpack(b)

@@ -90,7 +90,24 @@ func readPath(path string, n int) ([]byte, error) {
 		return nil, e
 	}
 	defer f.Close()
+	// Size is a capacity hint only. Still enforce the live stream limit
+	// and read through EOF if the file changes between stat and read.
+	if info, err := f.Stat(); err == nil && info.Mode().IsRegular() && info.Size() > 512 && info.Size() <= int64(n) {
+		return readSized(f, n, int(info.Size()))
+	}
 	return readLimited(f, n)
+}
+
+func readSized(r io.Reader, limit, hint int) ([]byte, error) {
+	buf := bytes.NewBuffer(make([]byte, 0, min(limit, max(0, hint))+bytes.MinRead))
+	n, err := buf.ReadFrom(io.LimitReader(r, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if n > int64(limit) {
+		return nil, fmt.Errorf("input larger than %d bytes", limit)
+	}
+	return buf.Bytes(), nil
 }
 func source(path string) (string, error) {
 	b, e := readPath(path, maxSource)

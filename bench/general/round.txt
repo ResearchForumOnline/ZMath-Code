@@ -1,2 +1,2 @@
-31
-Round 22 reduction baseline. Shorten wide filter and ARM remainders, retain ARM mask packing, align SAD groups and widen Linux bit-count groups. Specialize checked five-tap spans and reuse checked V14 indices in standalone builds. Preserve files, flags, schedule, score and first complete correct run.
+32
+Round 22 scheduling baseline. Compose proven sign projections for AVX2 without AVX512BW and stripe AVX512BW sums over four independent lanes. Retain original ARM scheduling. Keep file driver, fixtures, kernels in task.zm, controls, flags, ordering, oracle and first complete correct run. CLI reader and optional V14 archives measured separately.
