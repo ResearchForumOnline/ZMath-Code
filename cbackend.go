@@ -17,6 +17,9 @@ var cRuntime string
 //go:embed runtime/signals.h
 var cSignals string
 
+//go:embed runtime/blocks.h
+var cBlocks string
+
 func cQuote(s string) string {
 	var out strings.Builder
 	out.WriteByte('"')
@@ -138,6 +141,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		put("#define ZM_SIGNAL %d", mask)
 	}
 	put("%s", cRuntime)
+	put("%s", cBlocks)
 	put("%s", cSignals)
 	ty := func(t string) string {
 		if t == "vec" {
@@ -280,6 +284,8 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					emit("vec(" + joined + ")")
 				case "len":
 					emit(joined + ".n")
+				case "popcount", "ctz", "eqmask", "diffmask":
+					emit("zm_" + i.S + "(" + joined + ")")
 				case "raw14":
 					emit(joined)
 				case "from14":
@@ -323,7 +329,11 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 		out.WriteString(header)
 		for j, line := range lines {
 			if start[j] && os.Getenv("ZMATH_SCALAR") != "1" {
-				out.WriteString(unrollSeries(g.Code, j, lines))
+				if bytesMode {
+					out.WriteString(byteLoop(g.Code, j, lines))
+				} else {
+					out.WriteString(unrollSeries(g.Code, j, lines))
+				}
 			}
 			out.WriteString(prefix[j])
 			out.WriteString(line)
