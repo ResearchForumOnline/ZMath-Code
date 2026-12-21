@@ -20,6 +20,45 @@ var runtimeSource string
 //go:embed codebook.go
 var wordsSource string
 
+// Bits 2 through 7 separate all 32 V14 words. Keep the full word as
+// a tag and verify it, including the high bits of an arbitrary i64. A
+// vacant slot is zero. The marker bit also distinguishes index zero.
+func compactWords() (table [64]uint32, ok bool) {
+	for i, w := range codewords {
+		idx := (w >> 2) & 63
+		if table[idx] != 0 || w < 0 || w >= 1<<14 {
+			return table, false
+		}
+		table[idx] = uint32(w<<6) | 32 | uint32(i)
+	}
+	return table, true
+}
+
+// Emit constants so process startup need not build any tables. Unused
+// data can be removed by the linker. Preserve the direct lookup for the
+// inner product, including its invalid-word marker.
+func nativeWordTables(s *strings.Builder) {
+	table, ok := compactWords()
+	if ok {
+		fmt.Fprintln(s, "var nativeWords=[64]uint32{")
+		for i, v := range table {
+			if v != 0 {
+				fmt.Fprintf(s, "%d:%d,\n", i, v)
+			}
+		}
+		fmt.Fprintln(s, "}")
+		fmt.Fprintln(s, "func decodeWord(n int64) int64 { t:=nativeWords[(n>>2)&63]; if t==0 || int64(t>>6)!=n {return -1};return int64(t&31) }")
+	} else {
+		// Keep future codebooks correct even if their projections collide.
+		fmt.Fprintln(s, "func decodeWord(n int64) int64 { for i,w:=range codewords{if n==w{return int64(i)}};return -1 }")
+	}
+	fmt.Fprintln(s, "var laneTable=[1<<14]uint8{")
+	for i, w := range codewords {
+		fmt.Fprintf(s, "%d:%d,\n", w, 48+signed5(int64(i)))
+	}
+	fmt.Fprintln(s, "}")
+}
+
 func nativeSource(p *program) ([]byte, error) {
 	main := p.find("main")
 	if main < 0 {
@@ -27,7 +66,8 @@ func nativeSource(p *program) ([]byte, error) {
 	}
 	var s strings.Builder
 	write := func(t string, a ...any) { fmt.Fprintf(&s, t+"\n", a...) }
-	write("package main\nimport (\"os\"; \"fmt\")")
+	write("package main\nimport (\"os\")")
+	nativeWordTables(&s)
 	for n, f := range p.Funcs {
 		r := func(i int) string { return fmt.Sprintf("r%d", i) }
 		sig := []string{"m *machine"}
@@ -54,6 +94,14 @@ func nativeSource(p *program) ([]byte, error) {
 		for pc, i := range f.Code {
 			if targets[pc] {
 				write("L%d:", pc)
+			}
+			// The label precedes the guard, with no new live variables at
+			// a jump target. Insufficient fuel takes the original block
+			// path, preserving native charge order and error locations.
+			if targets[pc] && i.Op == "<" {
+				if w, ok := planWindow(&f, pc); ok {
+					write("if v,n:=m.filterSpan(r%d,r%d,r%d,r%d,%d);n>0 { r%d+=m.auto.filter(v,%d,%d);r%d+=n }", w.source, w.idx, w.limit, w.step, w.cost, w.sum, w.k, w.center, w.idx)
+				}
 			}
 			if starts[pc] {
 				end := pc + 1
@@ -126,9 +174,22 @@ func nativeSource(p *program) ([]byte, error) {
 					put(fmt.Sprintf("zfn%d(m%s)", i.A, args))
 				} else {
 					switch i.S {
-					case "v14":
+					case "zeros":
+						put("m.alloc(" + r(i.Args[0]) + ")")
+					case "len":
+						put("int64(len(m.vector(" + r(i.Args[0]) + ")))")
+					case "pack5":
+						put("m.pack(" + r(i.Args[0]) + ")")
+					case "signed5":
+						put("signed5(m.decode(" + r(i.Args[0]) + "))")
+					case "dot", "zdot":
+						put(fmt.Sprintf("m.vectorDot(m.vector(%s),m.vector(%s),%t)", r(i.Args[0]), r(i.Args[1]), i.S == "zdot"))
+					case "raw14":
+						write("m.decode(%s)", r(i.Args[0]))
+						put(r(i.Args[0]))
+					case "v14", "z5":
 						put("m.word(" + r(i.Args[0]) + ")")
-					case "unv14":
+					case "unv14", "value5":
 						put("m.decode(" + r(i.Args[0]) + ")")
 					case "valid14":
 						put("truth(decodeWord(" + r(i.Args[0]) + ")>=0)")
@@ -190,7 +251,7 @@ func nativeSource(p *program) ([]byte, error) {
 	if f.Result != "void" {
 		write("m.num(v,%q);m.write(\"\\n\")", f.Result)
 	}
-	write("fmt.Print(m.out.String());return nil}\nfunc main(){if err:=start();err!=nil{reportError(err)}}")
+	write("if m.out.Len()!=0 {_,_=os.Stdout.WriteString(m.out.String())};return nil}\nfunc main(){if err:=start();err!=nil{reportError(err)}}")
 	return format.Source([]byte(s.String()))
 }
 

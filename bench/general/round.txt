@@ -1,2 +1,2 @@
-29
-Use striped AVX2 differences and widen small Linux mask loops. Limit Windows row accumulators and use direct wide loads. Same inputs, hosts, references, timing, scoring and first complete correct run.
+30
+Restart from round 22. Stripe twelve AVX-512 byte differences across four sums. Use grouped ARM bit counts and dot-product mask packing. Share verified filter windows with standalone native programs. Same inputs, flags, hosts, references, timing, scoring and first complete correct run.

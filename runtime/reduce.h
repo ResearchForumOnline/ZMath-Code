@@ -135,56 +135,25 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-#if defined(__AVX512VBMI__) && !defined(_WIN32)
-        /* After aligning left, right may straddle consecutive lines.
-         * Reuse each aligned line twice. The index selects bytes
-         * [offset,offset+64) in the concatenation of two lines. */
-        I offset=(I)((uintptr_t)(right+i)&63);
-        if(offset>i){
-            /* Do not round a load down before the beginning of right. */
-            __m512i x=_mm512_load_si512(left+i);
-            __m512i y=_mm512_loadu_si512(right+i);
-            s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
-            i+=64;
-        }
-        const __m512i order=_mm512_set_epi8(
-            63,62,61,60,59,58,57,56,55,54,53,52,51,50,49,48,
-            47,46,45,44,43,42,41,40,39,38,37,36,35,34,33,32,
-            31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,
-            15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0);
-        const __m512i index=_mm512_add_epi8(_mm512_set1_epi8((char)offset),order);
-        /* i<=127, n>=256. Include the entire final lookahead line
-         * in the loop bound, even when only one byte is selected. */
-        __m512i prev=_mm512_load_si512(right+(i-offset));
-        /* Two banks of four. No dword can overflow. Even if all input
-         * octets contributed to a single accumulator, the 1 MiB limit
-         * gives a maximum of 255 * 1048576. PSADBW zeroes high parts. */
-        __m512i sums[8]={0};
+        /* Each SAD occupies the low 32 bits of a 64-bit lane.
+         * Even the entire byte vector contributes at most 255*2^20,
+         * so carries into the high halves are impossible. */
+        __m512i bank[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-        for(;i+576-offset<=n;i+=512){
-            for(int j=0;j<8;j++){
-                __m512i next=_mm512_load_si512(right+(i-offset)+64+64*j);
-                __m512i x=_mm512_load_si512(left+i+64*j);
-                __m512i y=_mm512_permutex2var_epi8(prev,index,next);
-                sums[j]=_mm512_add_epi32(sums[j],_mm512_sad_epu8(x,y));
-                prev=next;
-            }
-        }
-        for(int j=0;j<8;j++)s=_mm512_add_epi64(s,sums[j]);
-#else
-        __m512i sums[4]={0};
-        for(;i+256<=n;i+=256){
-            for(int k=0;k<4;k++){
-                __m512i x=_mm512_load_si512(left+i+64*k);
-                __m512i y=_mm512_loadu_si512(right+i+64*k);
-                sums[k]=_mm512_add_epi64(sums[k],_mm512_sad_epu8(x,y));
-            }
-        }
-        s=_mm512_add_epi64(s,_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
-                                               _mm512_add_epi64(sums[2],sums[3])));
+        for(;i+768<=n;i+=768){
+#ifdef __clang__
+#pragma clang loop unroll(full)
 #endif
+            for(int k=0;k<12;k++){
+                I j=i+64*k;
+                __m512i a=_mm512_loadu_si512(left+j);
+                __m512i b=_mm512_loadu_si512(right+j);
+                bank[k%4]=_mm512_add_epi32(bank[k%4],_mm512_sad_epu8(a,b));
+            }
+        }
+        for(int k=0;k<4;k++)s=_mm512_add_epi64(s,bank[k]);
     }
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);
@@ -212,48 +181,13 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
     }
-    /* A sum of 1 MiB of absolute byte differences fits in 28 bits.
-     * PSADBW zeroes the unused pieces, so dword additions are exact.
-     * Consume full 32-byte vectors only. The tail below is shared. */
-#ifdef _WIN32
-#ifdef __clang__
-#pragma clang loop unroll(disable)
-#endif
-    for(;i+512<=n;i+=512){
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-        for(int j=0;j<16;j++){
+    for(;i+128<=n;i+=128){
+        for(int j=0;j<4;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
-            lanes[j%4]=_mm256_add_epi32(lanes[j%4],_mm256_sad_epu8(x,y));
+            lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
         }
     }
-#else
-    /* Four disjoint stripes, two consecutive vectors per step. */
-    I span=((n-i)/256)*64;
-#ifdef __clang__
-#pragma clang loop unroll(disable)
-#endif
-    for(I k=span;k>0;k-=64){
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-        for(int j=0;j<4;j++){
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-            for(int u=0;u<2;u++){
-                I p=i+j*span+(k-64)+32*u;
-                __m256i x=_mm256_loadu_si256((const __m256i*)(left+p));
-                __m256i y=_mm256_loadu_si256((const __m256i*)(right+p));
-                int h=(j*2+u)%4;
-                lanes[h]=_mm256_add_epi32(lanes[h],_mm256_sad_epu8(x,y));
-            }
-        }
-    }
-    i+=4*span;
-#endif
     __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
                                _mm256_add_epi64(lanes[2],lanes[3]));
     ZM_CLEANUP
@@ -275,23 +209,19 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t s=vdupq_n_u32(0);
 #ifdef __ARM_FEATURE_DOTPROD
-    /* Each Boolean threshold mismatch contributes one. The count
-     * over a byte pair collapses to UABD. Dot with ones to distribute
-     * eight vectors over four independent 32-bit accumulators. */
-    uint32x4_t partial[4]={0};
+    /* Each 256-byte group uses 16 independent accumulators. Each
+     * lane sum is bounded by 255 times the vector length. */
+    uint32x4_t partial[16]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+128<=n;i+=128){
-#ifdef __clang__
-#pragma clang loop unroll(full)
-#endif
-        for(int j=0;j<8;j++){
+    for(;i+256<=n;i+=256){
+        for(int j=0;j<16;j++){
             uint8x16_t x=vld1q_u8(left+i+16*j),y=vld1q_u8(right+i+16*j);
-            partial[j%4]=vdotq_u32(partial[j%4],vabdq_u8(x,y),vdupq_n_u8(1));
+            partial[j]=vdotq_u32(partial[j],vabdq_u8(x,y),vdupq_n_u8(1));
         }
     }
-    for(int j=0;j<4;j++)s=vaddq_u32(s,partial[j]);
+    for(int j=0;j<16;j++)s=vaddq_u32(s,partial[j]);
 #endif
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(left+i), y=vld1q_u8(right+i);

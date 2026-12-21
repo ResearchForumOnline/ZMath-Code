@@ -144,19 +144,6 @@ func (m *machine) index(n, max int64, what string) int64 {
 	return n
 }
 
-var decodeTable = func() (a [1 << 14]uint8) {
-	for i, w := range codewords {
-		a[w] = uint8(i + 1)
-	}
-	return
-}()
-
-func decodeWord(n int64) int64 {
-	if n < 0 || n >= 1<<14 {
-		return -1
-	}
-	return int64(decodeTable[n]) - 1
-}
 func (m *machine) word(n int64) int64 { return codewords[m.index(n, 32, "five-bit input")] }
 func (m *machine) decode(x int64) int64 {
 	b := decodeWord(x)
@@ -215,16 +202,6 @@ func (e *vectorEngine) retire(n int, words bool) {
 	}
 	e.cycles += int64((n+3)/4) + 1
 }
-
-// Set bit five on valid entries. The low five bits are a signed
-// value biased by 16, so a single AND checks both words, including
-// encoded zero. Unused entries (including unused phase pairs) stay 0.
-var laneTable = func() (table [1 << 14]uint8) {
-	for i, w := range codewords {
-		table[w] = uint8(48 + signed5(int64(i)))
-	}
-	return
-}()
 
 func (m *machine) laneProduct(x, y int64) int32 {
 	a, b := laneTable[x&16383], laneTable[y&16383]
@@ -922,4 +899,41 @@ func (m *machine) advance(x, step int64) int64 {
 		m.stop("range counter overflow")
 	}
 	return y
+}
+
+// Exact modular i64 arithmetic. In particular, -MinInt64 remains MinInt64,
+// just as it does for the source expression max(d,-d).
+func response(a, b, c, d, e, k, center int64) int64 {
+	r := a + e + center*c - k*(b+d)
+	return max(r, -r)
+}
+
+func (e *vectorEngine) filter(v []int64, k, center int64) int64 {
+	var a, b, c, d int64
+	for i := 0; i+7 < len(v); i += 4 {
+		w := v[i : i+8]
+		a += response(w[0], w[1], w[2], w[3], w[4], k, center)
+		b += response(w[1], w[2], w[3], w[4], w[5], k, center)
+		c += response(w[2], w[3], w[4], w[5], w[6], k, center)
+		d += response(w[3], w[4], w[5], w[6], w[7], k, center)
+	}
+	// Two multiplies per output, four lanes per issue group.
+	e.retire(2*(len(v)-4), false)
+	return a + b + c + d
+}
+
+// filterSpan proves the window and the available work before any side
+// effects. Tail samples run normally to restore every visible temporary.
+func (m *machine) filterSpan(id, begin, limit, step, cost int64) ([]int64, int64) {
+	if begin < 2 || limit <= begin || limit > maxCells || limit-begin < 256 || step != 1 ||
+		id < 0 || id >= int64(len(m.ram)) {
+		return nil, 0
+	}
+	n := (limit - begin - 1) &^ 3
+	v := m.ram[id]
+	if limit+2 > int64(len(v)) || m.fuel < n*cost {
+		return nil, 0
+	}
+	m.charge(n * cost)
+	return v[begin-2 : begin+n+2], n
 }
