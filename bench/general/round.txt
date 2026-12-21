@@ -1,2 +1,2 @@
-14
-Use paired rows in the Arm dot grid and compact short remainders for AVX2 difference and bit count. Same .zm source and protocol. Score the first complete correct run.
+15
+Track exact address displacements through moves, constants and scalar arithmetic. Eliminate redundant checks only inside proven unit-stride windows. Same .zm source and protocol. Score the first complete correct run.

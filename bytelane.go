@@ -12,7 +12,7 @@ import (
 // span before running a loop without per-element branches. Any uncertain
 // span goes through the ordinary checked code in its original error order.
 // Registers and affine offsets have the language's modular i64 semantics.
-func byteLoop(code []instruction, at int, lines []string) string {
+func byteLoop(code []instruction, at int, lines []string, start map[int]bool) string {
 	if at < 1 || at+6 >= len(code) {
 		return ""
 	}
@@ -50,21 +50,25 @@ func byteLoop(code []instruction, at int, lines []string) string {
 	// Track only an invariant expression or counter + invariant. Once a
 	// value depends on an input byte or loop-carried state it is unknown.
 	type expr struct {
-		affine bool
-		base   string
+		affine       bool
+		base         string
+		exact        bool
+		displacement int64
 	}
-	defs := map[int]expr{idx: {true, "0"}}
+	defs := map[int]expr{idx: {true, "0", true, 0}}
 	lookup := func(k int) expr {
 		if e, ok := defs[k]; ok {
 			return e
 		}
 		if !changed[k] {
-			return expr{false, fmt.Sprintf("(U)r%d", k)}
+			return expr{base: fmt.Sprintf("(U)r%d", k)}
 		}
 		return expr{}
 	}
 	var guards []string
 	var bodyC strings.Builder
+	spanVec, lower, upper := -1, int64(0), int64(0)
+	fixed := end < len(code)
 	loads := map[int]string{}
 	for i, op := range body {
 		a, b := lookup(op.A), lookup(op.B)
@@ -74,9 +78,19 @@ func byteLoop(code []instruction, at int, lines []string) string {
 			result = a
 		case "const":
 			result.base = fmt.Sprintf("UINT64_C(%d)", uint64(op.Imm))
+			result.exact = op.Imm >= -maxCells && op.Imm <= maxCells
+			result.displacement = op.Imm
 		case "+", "-":
 			if a.base != "" && b.base != "" && (!b.affine || (!a.affine && op.Op == "+")) && len(a.base)+len(b.base) < 256 {
-				result = expr{a.affine || b.affine, "(" + a.base + op.Op + b.base + ")"}
+				result = expr{affine: a.affine || b.affine, base: "(" + a.base + op.Op + b.base + ")"}
+				if a.exact && b.exact {
+					d := a.displacement + b.displacement
+					if op.Op == "-" {
+						d = a.displacement - b.displacement
+					}
+					result.displacement = d
+					result.exact = d >= -maxCells && d <= maxCells
+				}
 			}
 		case "load", "builtin":
 			v, off, extra := op.A, op.B, 0
@@ -89,6 +103,14 @@ func byteLoop(code []instruction, at int, lines []string) string {
 			}
 			if changed[v] || !b.affine || b.base == "" {
 				return ""
+			}
+			if spanVec < 0 {
+				spanVec = v
+			}
+			fixed = fixed && spanVec == v && b.exact
+			if fixed {
+				lower = min(lower, b.displacement)
+				upper = max(upper, b.displacement+int64(extra))
 			}
 			// The first offset may wrap to a valid index. The maximum span is
 			// below 2^20, and the guard checks before adding the last delta.
@@ -110,11 +132,24 @@ func byteLoop(code []instruction, at int, lines []string) string {
 	}
 	var out strings.Builder
 	w := func(f string, a ...any) { fmt.Fprintf(&out, f+"\n", a...) }
+	if fixed {
+		entry := rangeEntry(code, at, start, spanVec)
+		left, right := entry[idx], entry[limit]
+		// The smallest possible address is left+lower. The largest
+		// is len(v)-margin-1+upper. A short slice can give zero trips.
+		fixed = left.kind == 'c' && left.n >= -lower && left.n <= maxCells &&
+			right.kind == 'n' && right.n >= upper && entry[step] == (rangeFact{'c', 1})
+	}
 	w("/* Checked byte spans with exact fuel. */")
-	w("if(r%d>0 && r%d<=1048576 && r%d>=0 && r%d>r%d && r%d<=1048576){", step, step, idx, limit, idx, limit)
-	w("I repeat=1+(r%d-r%d-1)/r%d;", limit, idx, step)
-	w("U delta=(U)((repeat-1)*r%d);", step)
-	w("if(%s){", strings.Join(guards, " && "))
+	if fixed {
+		w("{ /* Proven unit-stride window. */")
+		w("I repeat=r%d>r%d?r%d-r%d:0;", limit, idx, limit, idx)
+	} else {
+		w("if(r%d>0 && r%d<=1048576 && r%d>=0 && r%d>r%d && r%d<=1048576){", step, step, idx, limit, idx, limit)
+		w("I repeat=1+(r%d-r%d-1)/r%d;", limit, idx, step)
+		w("U delta=(U)((repeat-1)*r%d);", step)
+		w("if(%s){", strings.Join(guards, " && "))
+	}
 	// After the span checks this region is a total, read-only expression.
 	// Bytes already fit u16le. Arithmetic is modular and the final
 	// increment cannot exceed 2*maxCells. Only fuel exhaustion can fail.
@@ -133,6 +168,10 @@ func byteLoop(code []instruction, at int, lines []string) string {
 	if end < len(code) {
 		w("r%d=0; goto L%d;", test.D, end)
 	}
-	w("}}")
+	if fixed {
+		w("}")
+	} else {
+		w("}}")
+	}
 	return out.String()
 }
