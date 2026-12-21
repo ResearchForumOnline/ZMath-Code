@@ -47,7 +47,21 @@ static void verify(const unsigned char *p,int n){
         exit(6);
     }
 }
-int main(void){
+int main(int argc,char **argv){
+    if(argc==3){
+        /* Deliberately one instruction short on empty, partial and
+         * complete vector groups. All paths must stop before returning. */
+        int t=atoi(argv[1]),n=atoi(argv[2]);
+        if(n<0 || n>1048576)return 3;
+        V v={storage,n};
+        I a=16+4678*(n/1024);
+        I b=12+31*(n>4?n-4:0);
+        I c=25+439*(n/128)+21*(n%128);
+        if(t==1)f0(&a,v);
+        else if(t==4)f1(&b,v);
+        else if(t==5)f2(&c,v);
+        return 9;
+    }
     int cases=0;
 #if defined(ZM_I8MM) && defined(__ARM_FEATURE_DOTPROD)
     puts("Matrix backend ARM I8MM");
@@ -121,6 +135,25 @@ int main(void){
         }
     }
     printf("%d quote-boundary scans passed.\n",scans);
+#ifdef ZM_FILTER
+    /* Exhaust all accepted coefficient pairs with signed responses
+     * at the extremes and with independent source alignments. */
+    int filters=0;
+    for(int pat=0;pat<3;pat++){
+        for(int i=0;i<4096;i++)storage[i]=(uint8_t)(pat==0?255:pat==1?255*(i%2):rnd());
+        for(int k=1;k<=16;k++)for(int m=0;2*k+2+m<=64;m++){
+            for(int groups=1;groups<=17;groups++){
+                const uint8_t *p=storage+(rnd()%64);
+                U want=0;
+                for(int i=0;i<groups*ZM_FILTER;i++)
+                    want+=abs(p[i]+p[i+4]+m*p[i+2]-k*(p[i+1]+p[i+3]));
+                if(zm_filter5(p,groups,k,m)!=want)return 10;
+                filters++;
+            }
+        }
+    }
+    printf("%d independent five-tap sums passed.\n",filters);
+#endif
     for(int pat=0;pat<6;pat++){
         for(size_t i=0;i<sizeof storage;i++){
             storage[i]=(uint8_t)(pat==0?255:pat==1?0:pat==2?(i%2)*255:

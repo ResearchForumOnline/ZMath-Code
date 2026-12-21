@@ -1,2 +1,2 @@
-11
-Interleave short mask loops and lower same-parity alternatives to a midpoint-distance test on Arm. Same .zm source and protocol. Score the first complete correct run.
+12
+Share interior byte pairs across adjacent filter outputs and charge proven read-only walks through the final test. Same .zm source and protocol. Score the first complete correct run.

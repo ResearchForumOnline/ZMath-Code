@@ -10,7 +10,7 @@ import (
 
 // byteLoop versions a read-only, straight-line range. It proves an entire
 // span before running a loop without per-element branches. Any uncertain
-// span or insufficient fuel goes through the ordinary checked code.
+// span goes through the ordinary checked code in its original error order.
 // Registers and affine offsets have the language's modular i64 semantics.
 func byteLoop(code []instruction, at int, lines []string) string {
 	if at < 1 || at+6 >= len(code) {
@@ -114,14 +114,25 @@ func byteLoop(code []instruction, at int, lines []string) string {
 	w("if(r%d>0 && r%d<=1048576 && r%d>=0 && r%d>r%d && r%d<=1048576){", step, step, idx, limit, idx, limit)
 	w("I repeat=1+(r%d-r%d-1)/r%d;", limit, idx, step)
 	w("U delta=(U)((repeat-1)*r%d);", step)
-	w("if(budget>=repeat*%d && %s){", end-at, strings.Join(guards, " && "))
-	w("charge(repeat*%d);", end-at)
+	w("if(%s){", strings.Join(guards, " && "))
+	// After the span checks this region is a total, read-only expression.
+	// Bytes already fit u16le. Arithmetic is modular and the final
+	// increment cannot exceed 2*maxCells. Only fuel exhaustion can fail.
+	// Include the last false test when a direct exit label is available.
+	if end < len(code) {
+		w("charge(2+repeat*%d);", end-at)
+	} else {
+		w("charge(repeat*%d);", end-at)
+	}
 	out.WriteString(vectorReduction(body, loads, idx, step))
 	w("for(I it=0;it<repeat;it++){")
 	w("r%d=1;", test.D)
 	out.WriteString(bodyC.String())
 	w("r%d+=r%d;", idx, step)
-	w("}}}")
-	// Fall through to the original loop, including the final false test.
+	w("}")
+	if end < len(code) {
+		w("r%d=0; goto L%d;", test.D, end)
+	}
+	w("}}")
 	return out.String()
 }

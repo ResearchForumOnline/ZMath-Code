@@ -14,20 +14,28 @@ typedef __m256i zm_fblock;
 #endif
 static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
     const zm_fblock a=ZF(set1_epi16)((short)(1-256*k)),b=ZF(set1_epi16)((short)(m-256*k));
+    const zm_fblock c=ZF(set1_epi16)((short)(256*(m+1)-k)),d=ZF(set1_epi16)((short)(512-k));
     zm_fblock sum=ZF(set1_epi32)(0);
 #ifdef __clang__
-#pragma clang loop unroll_count(4)
+#pragma clang loop unroll_count(8)
 #endif
     for(I j=0;j<blocks;j++){
-        /* Compute even and odd outputs separately. Reuse the high
-         * byte of the last pair for the right endpoint in each phase. */
+        /* Both phases use exactly the same interior pairs. Given six
+         * bytes ABCDEF, even uses A + (-k,m)BC + (-k,1)DE and odd
+         * uses (1,-k)BC + (m,-k)DE + F. No load at offset two. */
         const uint8_t *s=p+j*ZM_FILTER;
-        zm_fblock x[5];
-        for(int l=0;l<5;l++)memcpy(x+l,s+l,ZM_FILTER);
-        zm_fblock u=ZF(add_epi16)(ZF(maddubs_epi16)(x[0],a),ZF(maddubs_epi16)(x[2],b));
-        zm_fblock v=ZF(add_epi16)(ZF(maddubs_epi16)(x[1],a),ZF(maddubs_epi16)(x[3],b));
-        zm_fblock even=ZF(abs_epi16)(ZF(add_epi16)(u,ZF(srli_epi16)(x[3],8)));
-        zm_fblock odd=ZF(abs_epi16)(ZF(add_epi16)(v,ZF(srli_epi16)(x[4],8)));
+        zm_fblock first,bc,de,last;
+        memcpy(&first,s,ZM_FILTER);memcpy(&bc,s+1,ZM_FILTER);
+        memcpy(&de,s+3,ZM_FILTER);memcpy(&last,s+4,ZM_FILTER);
+        zm_fblock u=ZF(add_epi16)(ZF(maddubs_epi16)(bc,c),ZF(maddubs_epi16)(de,d));
+        zm_fblock v=ZF(add_epi16)(ZF(maddubs_epi16)(bc,a),ZF(maddubs_epi16)(de,b));
+#if defined(__AVX512BW__)
+        first=_mm512_and_si512(first,ZF(set1_epi16)(255));
+#else
+        first=_mm256_and_si256(first,ZF(set1_epi16)(255));
+#endif
+        zm_fblock even=ZF(abs_epi16)(ZF(add_epi16)(u,first));
+        zm_fblock odd=ZF(abs_epi16)(ZF(add_epi16)(v,ZF(srli_epi16)(last,8)));
         sum=ZF(add_epi32)(sum,ZF(madd_epi16)(ZF(add_epi16)(even,odd),ZF(set1_epi16)(1)));
     }
     /* At most 32768 groups of four responses per lane. */
