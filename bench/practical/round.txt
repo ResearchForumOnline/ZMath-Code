@@ -1,1 +1,1 @@
-02  Bounded comparison masks and checked span loop versioning
+03  Bounded vector sums, peak prefix scans and paired digit loads

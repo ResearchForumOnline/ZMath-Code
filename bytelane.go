@@ -34,7 +34,7 @@ func byteLoop(code []instruction, at int, lines []string) string {
 		switch op.Op {
 		case "move", "const", "load", "+", "-", "*", "<", "<=", ">", ">=", "==", "!=", "&", "|", "^", "neg", "not", "inv", "bool":
 		case "builtin":
-			if op.S != "min" && op.S != "max" && op.S != "len" {
+			if op.S != "min" && op.S != "max" && op.S != "len" && op.S != "u16le" {
 				return ""
 			}
 		default:
@@ -63,6 +63,7 @@ func byteLoop(code []instruction, at int, lines []string) string {
 	}
 	var guards []string
 	var bodyC strings.Builder
+	loads := map[int]string{}
 	for i, op := range body {
 		a, b := lookup(op.A), lookup(op.B)
 		var result expr
@@ -75,17 +76,30 @@ func byteLoop(code []instruction, at int, lines []string) string {
 			if a.base != "" && b.base != "" && (!b.affine || (!a.affine && op.Op == "+")) && len(a.base)+len(b.base) < 256 {
 				result = expr{a.affine || b.affine, "(" + a.base + op.Op + b.base + ")"}
 			}
-		case "load":
-			if changed[op.A] || !b.affine || b.base == "" {
+		case "load", "builtin":
+			v, off, extra := op.A, op.B, 0
+			if op.Op == "builtin" {
+				if op.S != "u16le" {
+					break
+				}
+				v, off, extra = op.Args[0], op.Args[1], 1
+				b = lookup(off)
+			}
+			if changed[v] || !b.affine || b.base == "" {
 				return ""
 			}
 			// The first offset may wrap to a valid index. The maximum span is
 			// below 2^20, and the guard checks before adding the last delta.
-			guards = append(guards, fmt.Sprintf("zm_span(r%d,(U)r%d+%s,delta)", op.A, idx, b.base))
-			fmt.Fprintf(&bodyC, "r%d=r%d.p[(U)r%d];\n", op.D, op.A, op.B)
+			guards = append(guards, fmt.Sprintf("zm_span(r%d,(U)r%d+%s,delta+%d)", v, idx, b.base, extra))
+			loads[op.D] = fmt.Sprintf("r%d.p+((U)r%d+%s)", v, idx, b.base)
+			if extra == 0 {
+				fmt.Fprintf(&bodyC, "r%d=r%d.p[(U)r%d];\n", op.D, v, off)
+			} else {
+				fmt.Fprintf(&bodyC, "r%d=r%d.p[(U)r%d]+256*r%d.p[(U)r%d+1];\n", op.D, v, off, v, off)
+			}
 		}
 		defs[op.D] = result
-		if op.Op != "load" {
+		if op.Op != "load" && !(op.Op == "builtin" && op.S == "u16le") {
 			bodyC.WriteString(lines[at+2+i])
 		}
 	}
@@ -100,6 +114,7 @@ func byteLoop(code []instruction, at int, lines []string) string {
 	w("U delta=(U)((repeat-1)*r%d);", step)
 	w("if(budget>=repeat*%d && %s){", end-at, strings.Join(guards, " && "))
 	w("charge(repeat*%d);", end-at)
+	out.WriteString(vectorReduction(body, loads, idx, step))
 	w("for(I it=0;it<repeat;it++){")
 	w("r%d=1;", test.D)
 	out.WriteString(bodyC.String())

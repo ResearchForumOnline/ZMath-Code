@@ -271,8 +271,9 @@ func (m *machine) expect(mask int) int64 {
 // Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
 // The first character describes the result.
 var intrinsic = map[string]string{
-	"pair": "wii",
-	"v14":  "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
+	"u16le": "ivi",
+	"pair":  "wii",
+	"v14":   "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
 	"pack5": "ii", "signed5": "ii", "mac": "-iii", "lane": "ii", "sync": "i", "macs": "i", "clear": "-",
 	"zeros": "vi", "len": "iv", "dot": "ivv",
 	"eqmask": "iviii", "diffmask": "iviii", "popcount": "ii", "ctz": "ii",
@@ -362,6 +363,15 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 		return int64(len(m.vector(a[0])))
 	case "popcount":
 		return int64(bits.OnesCount64(uint64(a[0])))
+	case "u16le":
+		v, off := m.vector(a[0]), a[1]
+		if off < 0 || off >= int64(len(v))-1 {
+			m.stop("invalid byte pair")
+		}
+		if (uint64(v[off]) | uint64(v[off+1])) > 255 {
+			m.stop("byte out of range")
+		}
+		return v[off] + 256*v[off+1]
 	case "ctz":
 		return int64(bits.TrailingZeros64(uint64(a[0])))
 	case "eqmask", "diffmask":

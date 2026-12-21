@@ -284,7 +284,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					emit("vec(" + joined + ")")
 				case "len":
 					emit(joined + ".n")
-				case "popcount", "ctz", "eqmask", "diffmask":
+				case "popcount", "ctz", "eqmask", "diffmask", "u16le":
 					emit("zm_" + i.S + "(" + joined + ")")
 				case "raw14":
 					emit(joined)

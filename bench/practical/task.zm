@@ -11,6 +11,28 @@ fn links(a: vec) -> i64:
             total += popcount(starts & middle & tail)
     return total
 
+# First two unsigned integers on a validated record. Read digit pairs
+# up front and keep a general loop for wider fields.
+fn product(a: vec, i: i64) -> i64:
+    let firstpair = u16le(a,i)
+    let x = (firstpair & 255)-48
+    i += 2
+    if (firstpair>>8)!=44:
+        x = x*10+(firstpair>>8)-48
+        while a[i]!=44:
+            x = x*10+a[i]-48
+            i += 1
+        i += 1
+    let otherpair = u16le(a,i)
+    let y = (otherpair & 255)-48
+    if (otherpair>>8)!=44:
+        y = y*10+(otherpair>>8)-48
+        i += 2
+        while a[i]!=44:
+            y = y*10+a[i]-48
+            i += 1
+    return x*y
+
 fn cells(a: vec) -> i64:
     let n = len(a)
     let total = 0
@@ -18,29 +40,10 @@ fn cells(a: vec) -> i64:
     for base in range(0,n,64):
         let newlines = eqmask(a,base,10,min(64,n-base))
         while newlines:
-            let end = base+ctz(newlines)
-            newlines = newlines & (newlines-1)
             if start>=0:
-                let i = start
-                let x = a[i]-48
-                i += 1
-                if a[i]!=44:
-                    x = x*10+a[i]-48
-                    i += 1
-                    while a[i]!=44:
-                        x = x*10+a[i]-48
-                        i += 1
-                i += 1
-                let y = a[i]-48
-                i += 1
-                if a[i]!=44:
-                    y = y*10+a[i]-48
-                    i += 1
-                    while a[i]!=44:
-                        y = y*10+a[i]-48
-                        i += 1
-                total += x*y
-            start = end+1
+                total += product(a,start)
+            start = base+ctz(newlines)+1
+            newlines = newlines & (newlines-1)
     return total
 
 fn energy(a: vec) -> i64:
@@ -70,7 +73,7 @@ fn patch_cost(a: vec) -> i64:
     return total
 
 fn watts(a: vec, i: i64) -> i64:
-    let x = a[i]+a[i+1]*256
+    let x = u16le(a,i)
     return x-1065535*(x==65535)
 
 fn peak(a: vec) -> i64:
@@ -82,8 +85,8 @@ fn peak(a: vec) -> i64:
         total += watts(a,i)
     let best = max(total,-1)
     for j in range(30,2*n,2):
-        let x = a[j]+a[j+1]*256
-        let y = a[j-30]+a[j-29]*256
+        let x = u16le(a,j)
+        let y = u16le(a,j-30)
         let missing = (x==65535)-(y==65535)
         total += x-y-missing*1065535
         best = max(best,total)

@@ -2,6 +2,12 @@
 static inline int zm_span(V v,U first,U delta){
     return first<(U)v.n && delta<(U)v.n-first;
 }
+static inline I zm_u16le(V v,I i){
+    if(i<0 || i>=v.n-1)stop("invalid byte pair");
+    I a=raw(v.p[i]),b=raw(v.p[i+1]);
+    if(((U)a|(U)b)>255)stop("byte out of range");
+    return a+256*b;
+}
 static inline I zm_popcount(I x){
 #if defined(__GNUC__) || defined(__clang__)
     return __builtin_popcountll((U)x);
@@ -61,3 +67,38 @@ static inline I zm_compare(V v,I a,I b,I n,int diff){
 }
 static inline I zm_eqmask(V v,I a,I value,I n){return zm_compare(v,a,value,n,0);}
 static inline I zm_diffmask(V v,I a,I b,I n){return zm_compare(v,a,b,n,1);}
+
+/* Clang vector expressions are an optional path for proven integer ranges. */
+#if defined(ZM_BYTES) && defined(__clang__) && __clang_major__ >= 16 && \
+    (__BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__) && (defined(__AVX2__) || defined(__ARM_NEON) || defined(__SSE2__))
+#define ZM_VECTOR 1
+#ifdef __AVX2__
+#define ZM_N 8
+#else
+#define ZM_N 4
+#endif
+#define ZM_S (2*ZM_N)
+typedef uint8_t zm_octets __attribute__((ext_vector_type(ZM_S)));
+typedef int16_t zm_short __attribute__((ext_vector_type(ZM_S)));
+typedef int32_t zm_sum __attribute__((ext_vector_type(ZM_S)));
+typedef uint16_t zm_halves __attribute__((ext_vector_type(ZM_N)));
+typedef int32_t zm_int __attribute__((ext_vector_type(ZM_N)));
+static inline zm_short zm_octet_lanes(const uint8_t *ptr){
+    zm_octets x; memcpy(&x,ptr,sizeof x);return __builtin_convertvector(x,zm_short);
+}
+static inline zm_int zm_word_lanes(const uint8_t *ptr){
+    zm_halves x; memcpy(&x,ptr,sizeof x);return __builtin_convertvector(x,zm_int);
+}
+static inline zm_int zm_prefix(zm_int x){
+    zm_int z={0};
+#if ZM_N==8
+    x+=__builtin_shufflevector(z,x,0,8,9,10,11,12,13,14);
+    x+=__builtin_shufflevector(z,x,0,0,8,9,10,11,12,13);
+    x+=__builtin_shufflevector(z,x,0,0,0,0,8,9,10,11);
+#else
+    x+=__builtin_shufflevector(z,x,0,4,5,6);
+    x+=__builtin_shufflevector(z,x,0,0,4,5);
+#endif
+    return x;
+}
+#endif
