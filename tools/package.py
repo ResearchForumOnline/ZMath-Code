@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.0'
+version='0.1.1'
 artifacts=[]
 for system in ['windows','linux','darwin']:
     for arch in ['amd64','arm64']:

@@ -33,13 +33,13 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.0/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.1/install.ps1')))
 ~~~
 
 **macOS or Linux**
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.1/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**
@@ -94,7 +94,7 @@ The benchmark file lives in the source checkout. Its first test should return 87
 - Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
 - Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **21.6% to 58.4% less median time per batched request** than the fastest of the tested C, C++ and Rust programs. All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
 
-Version 0.1.0 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
+Version 0.1.1 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
 
 ## Security, licensing and credit
 

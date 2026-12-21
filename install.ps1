@@ -1,7 +1,7 @@
-# ZMath Code v0.1.0. User-level, no admin. Verify the release archive before extracting.
+# ZMath Code v0.1.1. User-level, no admin. Verify the release archive before extracting.
 param([string]$ArchiveDir='', [string]$Destination='', [switch]$NoPath)
 $ErrorActionPreference='Stop'
-$version='0.1.0'
+$version='0.1.1'
 $cpu=$env:PROCESSOR_ARCHITECTURE
 if ($env:PROCESSOR_ARCHITEW6432) { $cpu=$env:PROCESSOR_ARCHITEW6432 }
 if($cpu -notin @('AMD64','ARM64')){throw 'Windows x64 or ARM64 is required.'}

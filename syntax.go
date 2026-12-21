@@ -527,6 +527,9 @@ func (p *parser) statement() *stmt {
 	case "print", "println", "console", "printf", "std":
 		p.take()
 		s.op = "print"
+		if t.s == "print" && p.lang == "zm" && p.eat("!") {
+			s.op = "emit"
+		}
 		if t.s == "std" {
 			p.want("::")
 			p.want("cout")

@@ -4,7 +4,7 @@ import tempfile,sys,os,hashlib,subprocess as sp,tarfile,zipfile,platform
 base=Path(__file__).resolve().parents[1]
 system={'win32':'windows','linux':'linux','darwin':'darwin'}[sys.platform]
 cpu={'amd64':'amd64','x86_64':'amd64','arm64':'arm64','aarch64':'arm64'}[platform.machine().lower()]
-label=f'zmath-0.1.0-{system}-{cpu}'
+label=f'zmath-0.1.1-{system}-{cpu}'
 windows=system=='windows'
 with tempfile.TemporaryDirectory() as td:
     d=Path(td)
@@ -28,4 +28,16 @@ with tempfile.TemporaryDirectory() as td:
     for _ in range(2):sp.run(cmd,env=env,check=True)
     assert b'Correct 4 of 4' in sp.check_output([exe,'demo'])
     assert exe.read_bytes()==Path(os.environ['ZMATH']).read_bytes()
+    if not windows:
+        mine=target/'share/zmath-code/0.1.0/zmath'
+        mine.parent.mkdir(parents=True)
+        mine.write_bytes(b'original')
+        exe.unlink()
+        exe.symlink_to(mine)
+        sp.run(cmd,env=env,check=True)
+        assert exe.read_bytes()==Path(os.environ['ZMATH']).read_bytes()
+        assert mine.read_bytes()==b'original'
+        exe.unlink()
+        exe.write_bytes(b'unrelated')
+        assert sp.run(cmd,env=env,capture_output=True).returncode!=0 and exe.read_bytes()==b'unrelated'
     print('Installer verified on',system,cpu)

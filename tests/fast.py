@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory() as tmp, ZMath(z) as lib:
             HITS+=1
     for fname,vs in [('zero',[[]]),('codebook',[[]]),('app',[[4,8],[89,2],[-3,2]]),('functions',[[5],[20],[50000]]),('distance',[[3],[8000]])]:
         test((base/'examples'/f'{fname}.zm').read_text(encoding='utf8'),vs)
+    test('fn main(n:i64){print!("<b>",n,"</b>");print!(" ✓");print(n,n);print!("end");}',[[0],[1],[-42],[1234567]])
     for k,m in [(48271,2147483647),(17,127),(3,65535),(1,9),(23,271),(2147483647,19999)]:
         src=f"""fn main(n:i64,seed:i64) -> i64:
     let a=zeros(n)

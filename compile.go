@@ -416,9 +416,9 @@ func (b *builder) statement(s *stmt) bool {
 		b.emit(instruction{Op: "move", D: d, A: a})
 	case "eval":
 		b.expression(s.args[0])
-	case "print":
+	case "print", "emit":
 		for i, a := range s.args {
-			if i > 0 {
+			if i > 0 && s.op == "print" {
 				b.emit(instruction{Op: "text", S: " "})
 			}
 			if a.op == "str" {
@@ -432,7 +432,9 @@ func (b *builder) statement(s *stmt) bool {
 				b.emit(instruction{Op: "print", A: r})
 			}
 		}
-		b.emit(instruction{Op: "text", S: "\n"})
+		if s.op == "print" {
+			b.emit(instruction{Op: "text", S: "\n"})
+		}
 	case "return":
 		a := -1
 		if len(s.args) > 0 {

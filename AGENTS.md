@@ -22,6 +22,7 @@ Declare variables with let n = 1. Use if, else, while and for i in range(n).
 Operators include + - * / // % & | ^ << >> and comparisons. Integers are signed 64-bit.
 Use i64(x) and f64(x) for conversions. Conditions use integers. True is 1, false is 0.
 Use print("label", value), zeros(n), a[i], len(a), dot(x,y) and assert(condition).
+Use print!("part", n, "end") to emit exact fragments with no spaces or final newline. Escape HTML yourself.
 V14 encodes values 0..31. Use v14, mirror, unv14 and showword. zdist takes a vector of V14 words.
 For a typed word use let a: z5 = pair("−0", "0") or z5(1). Its mirror is ~a. Arithmetic wraps at 32.
 Use value5(a), raw14(a), from14(w), first(a), second(a). pair takes two valid indexes or literal phase names.

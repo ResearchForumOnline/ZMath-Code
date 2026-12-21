@@ -1,0 +1,10 @@
+# Run zmath web examples/signal-card.zm -o card.html
+fn main():
+    print("<!doctype html><html lang='en'><meta charset='UTF-8'><title>V14 card</title>")
+    print("<style>body{background:#0d1726;color:#adf8e4;font:24px monospace;padding:3em}b{padding:0.25em}</style>")
+    let x = v14(1)
+    print!("<h1>Signal ", unv14(x), "</h1><p>")
+    for i in range(14):
+        let bit = (x >> (13-i)) & 1
+        print!("<b data-bit='",bit,"'>",bit,"</b>")
+    print!("</p></html>")

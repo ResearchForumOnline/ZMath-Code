@@ -1,7 +1,7 @@
 #!/bin/sh
 # Per-user ZMath Code installation, no sudo and no changes to shell startup files.
 set -eu
-version=0.1.0
+version=0.1.1
 case "$(uname -s)" in
  Linux) system=linux ;;
  Darwin) system=darwin ;;
@@ -28,12 +28,23 @@ grep -Fqx "$digest  $name" "$tmp/SHA256SUMS.txt" || { echo 'Checksum failed' >&2
 tar -xzf "$tmp/$name" -C "$tmp"
 target="$dest/share/zmath-code/$version"
 mkdir -p "$dest/bin" "$dest/share/zmath-code"
+prior=$(readlink "$dest/bin/zmath" 2>/dev/null || true)
 if [ -e "$dest/bin/zmath" ] || [ -L "$dest/bin/zmath" ]; then
- test "$(readlink "$dest/bin/zmath" || true)" = "$target/zmath" || { echo "Existing zmath found. Choose ZMATH_PREFIX." >&2; exit 1; }
+ case "$prior" in
+   "$target/zmath"|"$dest/share/zmath-code/0.1.0/zmath") ;;
+   *) echo "Existing zmath found. Choose ZMATH_PREFIX." >&2; exit 1 ;;
+ esac
 fi
 if [ -e "$target" ]; then cmp "$target/zmath" "$tmp/$label/zmath" || exit 1
 else mv "$tmp/$label" "$target"; fi
-if [ ! -L "$dest/bin/zmath" ]; then ln -s "$target/zmath" "$dest/bin/zmath"; fi
+if [ "$prior" != "$target/zmath" ]; then
+ if [ -n "$prior" ]; then
+  linkdir=$(mktemp -d "$dest/bin/.zmath-upgrade.XXXXXX")
+  ln -s "$target/zmath" "$linkdir/zmath"
+  mv -f "$linkdir/zmath" "$dest/bin/zmath"
+  rmdir "$linkdir"
+ else ln -s "$target/zmath" "$dest/bin/zmath"; fi
+fi
 "$dest/bin/zmath" version
 printf 'Ready. Run %s/bin/zmath studio\n' "$dest"
 case ":$PATH:" in *":$dest/bin:"*) ;; *) printf 'To use zmath by name run\nexport PATH="%s/bin:$PATH"\n' "$dest" ;; esac

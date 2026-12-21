@@ -22,6 +22,12 @@ with tempfile.TemporaryDirectory() as temp:
             run(exe,'web',folder/'main.zm','-o',folder/'test.html')
             assert (folder/'test.html').read_bytes()==(folder/'index.html').read_bytes()
     assert not (root/'keys').exists()
+    text='✧β<> 2026\\word "quotes"\r\n'*6500
+    src='fn main():\n'+''.join('    print!('+json.dumps(text[i:i+1900],ensure_ascii=False)+')\n' for i in range(0,len(text),1900))
+    (root/'page.zm').write_text(src,encoding='utf8')
+    run(exe,'web',root/'page.zm','-o',root/'page.html')
+    assert (root/'page.html').read_bytes()==text.encode()
+    print('Exact multi-fragment web output verified')
     matrix={'app':[17,3],'ledger':[72,2],'functions':[50000],'distance':[8000]}
     native=0
     for file in sorted((base/'examples').glob('*.zm')):

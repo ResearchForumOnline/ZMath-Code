@@ -85,7 +85,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deploy
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.0'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.1'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -103,8 +103,8 @@ jobs:
         run: |
           cd dist/release
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.0" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz SHA256SUMS.txt
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.0") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.1" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz SHA256SUMS.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.1") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
           while read -r digest name; do
             grep -Fx "$(printf 'sha256:%s\t%s' "$digest" "$name")" uploaded.tsv
           done < <(cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt)
