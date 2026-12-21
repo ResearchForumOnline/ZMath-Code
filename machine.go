@@ -1,0 +1,589 @@
+// Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+// This runtime is also compiled into standalone native programs.
+package main
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"strconv"
+	"strings"
+)
+
+const DefaultBudget int64 = 50000000
+const maxCells = 1 << 20
+const maxOutput = 1 << 20
+const maxQubits = 14
+
+type trap struct {
+	line    int
+	message string
+}
+
+func (t trap) Error() string {
+	if t.line > 0 {
+		return fmt.Sprintf("line %d: %s", t.line, t.message)
+	}
+	return t.message
+}
+
+type machine struct {
+	fuel                int64
+	depth, line         int
+	out                 strings.Builder
+	ram                 [][]int64
+	used                int
+	q                   []complex128
+	lanes               [4]int64
+	ready               [4]int64
+	issue               [4]int64
+	macs, gates, cycles int64
+}
+
+func (m *machine) stop(msg string) { panic(trap{m.line, msg}) }
+func (m *machine) charge(n int64) {
+	if n < 0 || n > m.fuel {
+		m.stop("execution budget exceeded")
+	}
+	m.fuel -= n
+}
+func (m *machine) enter() {
+	m.charge(1)
+	m.depth++
+	if m.depth > 256 {
+		m.stop("call depth limit exceeded")
+	}
+}
+func (m *machine) write(s string) {
+	if len(s) > maxOutput-m.out.Len() {
+		m.stop("output limit exceeded")
+	}
+	m.out.WriteString(s)
+}
+func (m *machine) num(x int64, typ string) {
+	if typ == "z5" {
+		n := m.decode(x)
+		p := phases[n]
+		m.write(fmt.Sprintf("%05b [%s, %s] %014b", n, phaseNames[p[0]], phaseNames[p[1]], x))
+		return
+	}
+	if typ == "f64" {
+		m.write(strconv.FormatFloat(real64(x), 'g', -1, 64))
+	} else {
+		m.write(strconv.FormatInt(x, 10))
+	}
+}
+func truth(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+func real64(x int64) float64 { return math.Float64frombits(uint64(x)) }
+func asBits(x float64) int64 { return int64(math.Float64bits(x)) }
+func (m *machine) finite(x float64) int64 {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		m.stop("non-finite floating point result")
+	}
+	return asBits(x)
+}
+func (m *machine) idiv(a, b int64) int64 {
+	if b == 0 {
+		m.stop("integer division by zero")
+	}
+	return a / b
+}
+func (m *machine) floor(a, b int64) int64 {
+	q := m.idiv(a, b)
+	if a%b != 0 && ((a < 0) != (b < 0)) {
+		q--
+	}
+	return q
+}
+func (m *machine) rem(a, b int64) int64 {
+	if b == 0 {
+		m.stop("remainder by zero")
+	}
+	return a % b
+}
+func (m *machine) shift(x int64) uint {
+	if x < 0 || x >= 64 {
+		m.stop("shift count must be 0 through 63")
+	}
+	return uint(x)
+}
+func (m *machine) alloc(n int64) int64 {
+	if n < 0 || n > maxCells || int(n) > maxCells-m.used || len(m.ram) >= 8192 {
+		m.stop("vector allocation limit exceeded")
+	}
+	m.charge(n)
+	m.used += int(n)
+	m.ram = append(m.ram, make([]int64, int(n)))
+	return int64(len(m.ram) - 1)
+}
+func (m *machine) vector(id int64) []int64 {
+	if id < 0 || id >= int64(len(m.ram)) {
+		m.stop("invalid vector")
+	}
+	return m.ram[id]
+}
+func (m *machine) cell(id, i int64) *int64 {
+	v := m.vector(id)
+	if i < 0 || i >= int64(len(v)) {
+		m.stop("vector index out of range")
+	}
+	return &v[i]
+}
+func (m *machine) index(n, max int64, what string) int64 {
+	if n < 0 || n >= max {
+		m.stop(what + " out of range")
+	}
+	return n
+}
+
+var decodeTable = func() (a [1 << 14]uint8) {
+	for i, w := range codewords {
+		a[w] = uint8(i + 1)
+	}
+	return
+}()
+
+func decodeWord(n int64) int64 {
+	if n < 0 || n >= 1<<14 {
+		return -1
+	}
+	return int64(decodeTable[n]) - 1
+}
+func (m *machine) word(n int64) int64 { return codewords[m.index(n, 32, "five-bit input")] }
+func (m *machine) decode(x int64) int64 {
+	b := decodeWord(x)
+	if b < 0 {
+		m.stop("invalid V14 word")
+	}
+	return b
+}
+func signed5(n int64) int64 { return (n ^ 16) - 16 }
+func (m *machine) pack(n int64) int64 {
+	if n < -16 || n > 15 {
+		m.stop("signed lane input must be -16 through 15")
+	}
+	return codewords[n&31]
+}
+
+// Issue one four-lane bundle at a time. Independent lanes can share a
+// simulated issue cycle, but another operation on that lane needs a new one.
+// The second cycle retires the product. Cycle counts are a model only.
+func (m *machine) mac(l, a, b int64) int64 {
+	l = m.index(l, 4, "lane")
+	x := signed5(m.decode(a))
+	y := signed5(m.decode(b))
+	start := max(m.cycles, m.issue[l])
+	m.issue[l] = start + 1
+	m.ready[l] = start + 2
+	m.cycles = start
+	m.lanes[l] += x * y
+	m.macs++
+	return m.lanes[l]
+}
+func (m *machine) sync() int64 {
+	for _, x := range m.ready {
+		m.cycles = max(m.cycles, x)
+	}
+	return m.cycles
+}
+func (m *machine) resetQ(n int64) {
+	if n < 1 || n > maxQubits {
+		m.stop("qubit count must be 1 through 14")
+	}
+	m.charge(1 << n)
+	m.q = make([]complex128, 1<<n)
+	m.q[0] = 1
+}
+func (m *machine) mask(bit int64) int {
+	if bit < 0 || bit >= maxQubits || 1<<bit >= len(m.q) {
+		m.stop("qubit index out of range or qinit missing")
+	}
+	return 1 << bit
+}
+func (m *machine) gate(name string, a []int64) {
+	mask := m.mask(a[0])
+	m.charge(int64(len(m.q)))
+	m.gates++
+	if name == "cx" || name == "cz" {
+		v := m.mask(a[1])
+		if mask == v {
+			m.stop("gate needs two different qubits")
+		}
+		for i := range m.q {
+			if i&mask != 0 && i&v != 0 {
+				if name == "cx" {
+					m.q[i], m.q[i^v] = m.q[i^v], m.q[i]
+				} else {
+					m.q[i] = -m.q[i]
+				}
+			}
+		}
+		return
+	}
+	var p, r, s, t complex128
+	switch name {
+	case "h":
+		k := complex(1/math.Sqrt2, 0)
+		p, r, s, t = k, k, k, -k
+	case "x":
+		r, s = 1, 1
+	case "z":
+		p, t = 1, -1
+	case "ry", "rz":
+		sin, cos := math.Sincos(real64(a[1]) / 2)
+		if name == "ry" {
+			p, r, s, t = complex(cos, 0), complex(-sin, 0), complex(sin, 0), complex(cos, 0)
+		} else {
+			p, t = complex(cos, -sin), complex(cos, sin)
+		}
+	default:
+		m.stop("unknown gate")
+	}
+	for i := range m.q {
+		if i&mask == 0 {
+			j := i | mask
+			u, v := m.q[i], m.q[j]
+			m.q[i] = p*u + r*v
+			m.q[j] = s*u + t*v
+		}
+	}
+}
+func norm(x complex128) float64 { return real(x)*real(x) + imag(x)*imag(x) }
+func (m *machine) expect(mask int) int64 {
+	m.charge(int64(len(m.q)))
+	z := 0.0
+	for i, x := range m.q {
+		if t := i & mask; t == 0 || t&(t-1) != 0 {
+			z += norm(x)
+		} else {
+			z -= norm(x)
+		}
+	}
+	return m.finite(z)
+}
+
+// Signature characters: i = i64, f = f64, v = integer vector, - = no return value.
+// The first character describes the result.
+var intrinsic = map[string]string{
+	"pair": "wii",
+	"v14":  "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
+	"pack5": "ii", "signed5": "ii", "mac": "-iii", "lane": "ii", "sync": "i", "macs": "i", "clear": "-",
+	"zeros": "vi", "len": "iv", "dot": "ivv",
+	"zdist":    "iv",
+	"zmirrors": "iv", "zcenter": "wv", "zinvalid": "iv", "zdot": "ivv", "zhist": "vv",
+	"z5": "wi", "from14": "wi", "raw14": "iw", "value5": "iw", "first": "iw", "second": "iw",
+	"qinit": "-i", "h": "-i", "x": "-i", "z": "-i", "ry": "-if", "rz": "-if", "cx": "-ii", "cz": "-ii",
+	"prob": "fi", "ez": "fi", "ezz": "fii", "gates": "i",
+	"sqrt": "ff", "sin": "ff", "cos": "ff", "exp": "ff", "tanh": "ff", "floor": "ff", "round": "ff",
+	"f64": "fi", "i64": "if", "assert": "-i", "min": "iii", "max": "iii",
+	"fabs": "ff", "tan": "ff", "log": "ff", "log2": "ff", "ceil": "ff", "pow": "fff", "hypot": "fff", "atan2": "fff", "pymod": "iii",
+}
+
+func (m *machine) callBuiltin(name string, a ...int64) int64 {
+	switch name {
+	case "z5":
+		return m.word(a[0])
+	case "from14":
+		m.decode(a[0])
+		return a[0]
+	case "raw14":
+		m.decode(a[0])
+		return a[0]
+	case "value5":
+		return m.decode(a[0])
+	case "pair":
+		for i, p := range phases {
+			if p[0] == a[0] && p[1] == a[1] {
+				return codewords[i]
+			}
+		}
+		m.stop("unused V14 phase pair")
+		return 0
+	case "first":
+		return phases[m.decode(a[0])][0]
+	case "second":
+		return phases[m.decode(a[0])][1]
+	case "v14":
+		return m.word(a[0])
+	case "unv14":
+		return m.decode(a[0])
+	case "valid14":
+		return truth(decodeWord(a[0]) >= 0)
+	case "mirror":
+		return m.word(m.decode(a[0]) ^ 31)
+	case "phase":
+		return phases[m.decode(a[0])][m.index(a[1], 2, "phase position")]
+	case "showword":
+		n := m.decode(a[0])
+		p := phases[n]
+		m.write(fmt.Sprintf("%05b  [%s, %s]  %014b\n", n, phaseNames[p[0]], phaseNames[p[1]], a[0]))
+	case "pack5":
+		return m.pack(a[0])
+	case "signed5":
+		return signed5(m.decode(a[0]))
+	case "mac":
+		return m.mac(a[0], a[1], a[2])
+	case "lane":
+		l := m.index(a[0], 4, "lane")
+		m.cycles = max(m.cycles, m.ready[l])
+		return m.lanes[l]
+	case "sync":
+		return m.sync()
+	case "macs":
+		return m.macs
+	case "clear":
+		m.sync()
+		m.lanes = [4]int64{}
+	case "zeros":
+		return m.alloc(a[0])
+	case "zdist":
+		return m.zdist(m.vector(a[0]))
+	case "zmirrors", "zcenter", "zinvalid", "zhist":
+		return m.wordStats(name, m.vector(a[0]))
+	case "zdot":
+		v, w := m.vector(a[0]), m.vector(a[1])
+		if len(v) != len(w) {
+			m.stop("zdot requires equal lengths")
+		}
+		m.charge(int64(len(v)))
+		var total int64
+		for i, c := range v {
+			total += signed5(m.decode(c)) * signed5(m.decode(w[i]))
+		}
+		return total
+	case "len":
+		return int64(len(m.vector(a[0])))
+	case "dot":
+		v, w := m.vector(a[0]), m.vector(a[1])
+		if len(v) != len(w) {
+			m.stop("dot needs equal lengths")
+		}
+		m.charge(int64(len(v)))
+		sum := int64(0)
+		for i, n := range v {
+			sum += n * w[i]
+		}
+		return sum
+	case "qinit":
+		m.resetQ(a[0])
+	case "h", "x", "z", "ry", "rz", "cx", "cz":
+		m.gate(name, a)
+	case "prob":
+		return m.finite(norm(m.q[m.index(a[0], int64(len(m.q)), "basis state")]))
+	case "ez":
+		return m.expect(m.mask(a[0]))
+	case "ezz":
+		return m.expect(m.mask(a[0]) ^ m.mask(a[1]))
+	case "gates":
+		return m.gates
+	case "sqrt":
+		return m.finite(math.Sqrt(real64(a[0])))
+	case "fabs":
+		return m.finite(math.Abs(real64(a[0])))
+	case "log":
+		return m.finite(math.Log(real64(a[0])))
+	case "log2":
+		return m.finite(math.Log2(real64(a[0])))
+	case "tan":
+		return m.finite(math.Tan(real64(a[0])))
+	case "ceil":
+		return m.finite(math.Ceil(real64(a[0])))
+	case "pow":
+		return m.finite(math.Pow(real64(a[0]), real64(a[1])))
+	case "hypot":
+		return m.finite(math.Hypot(real64(a[0]), real64(a[1])))
+	case "atan2":
+		return m.finite(math.Atan2(real64(a[0]), real64(a[1])))
+	case "pymod":
+		return a[0] - m.floor(a[0], a[1])*a[1]
+	case "sin":
+		return m.finite(math.Sin(real64(a[0])))
+	case "cos":
+		return m.finite(math.Cos(real64(a[0])))
+	case "exp":
+		return m.finite(math.Exp(real64(a[0])))
+	case "tanh":
+		return m.finite(math.Tanh(real64(a[0])))
+	case "floor":
+		return m.finite(math.Floor(real64(a[0])))
+	case "round":
+		return m.finite(math.Round(real64(a[0])))
+	case "f64":
+		return asBits(float64(a[0]))
+	case "i64":
+		x := real64(a[0])
+		if x >= 0x1p63 || x < -0x1p63 {
+			m.stop("floating point conversion out of range")
+		}
+		return int64(x)
+	case "assert":
+		if a[0] == 0 {
+			m.stop("assertion failed")
+		}
+	case "min":
+		return min(a[0], a[1])
+	case "max":
+		return max(a[0], a[1])
+	default:
+		m.stop("unknown operation")
+	}
+	return 0
+}
+func argValue(text, typ string) (int64, error) {
+	switch typ {
+	case "z5":
+		x, e := strconv.ParseUint(text, 10, 5)
+		if e != nil {
+			return 0, fmt.Errorf("expected 0 through 31")
+		}
+		return codewords[x], nil
+	case "i64":
+		return strconv.ParseInt(text, 10, 64)
+	case "f64":
+		x, err := strconv.ParseFloat(text, 64)
+		if err != nil || math.IsInf(x, 0) || math.IsNaN(x) {
+			return 0, fmt.Errorf("expected finite f64")
+		}
+		return asBits(x), nil
+	}
+	return 0, fmt.Errorf("only numeric parameters can enter through the command line")
+}
+func arguments(raw []string, types []string) ([]int64, error) {
+	if len(raw) != len(types) {
+		return nil, fmt.Errorf("expected %d arguments, received %d", len(types), len(raw))
+	}
+	vals := make([]int64, len(types))
+	for i, s := range raw {
+		n, err := argValue(s, types[i])
+		if err != nil {
+			return nil, fmt.Errorf("argument %d: %w", i+1, err)
+		}
+		vals[i] = n
+	}
+	return vals, nil
+}
+func runtimeError(err *error) {
+	if e := recover(); e != nil {
+		if f, ok := e.(trap); ok {
+			*err = f
+		} else {
+			panic(e)
+		}
+	}
+}
+func reportError(err error) { fmt.Fprintln(os.Stderr, "zmath:", err); os.Exit(1) }
+
+// This mask acts on the stored signals and leaves both marker bits alone.
+func (m *machine) zmirror(w int64) int64 {
+	m.decode(w)
+	return w ^ 0x3ffc
+}
+func (m *machine) zalu(op string, x, y int64) int64 {
+	a, b := m.decode(x), m.decode(y)
+	switch op {
+	case "z+":
+		return codewords[(a+b)&31]
+	case "z-":
+		return codewords[(a-b)&31]
+	case "z*":
+		return codewords[(a*b)&31]
+	case "z&":
+		return codewords[a&b]
+	case "z|":
+		return codewords[a|b]
+	case "z^":
+		return codewords[a^b]
+	case "z==":
+		return truth(x == y)
+	case "z!=":
+		return truth(x != y)
+	}
+	m.stop("unknown ZBA operation")
+	return 0
+}
+
+// Sum Hamming distances over unordered pairs without enumerating the pairs.
+// At each bit, all different pairs consist of a one paired with a zero.
+func (m *machine) zdist(values []int64) int64 {
+	m.charge(int64(len(values)) + 32*14)
+	var hist [32]int64
+	for _, w := range values {
+		hist[m.decode(w)]++
+	}
+	var sum int64
+	for bit := uint(0); bit < 14; bit++ {
+		var ones int64
+		for j, w := range codewords {
+			ones += ((w >> bit) & 1) * hist[j]
+		}
+		sum += ones * (int64(len(values)) - ones)
+	}
+	return sum
+}
+func (m *machine) wordStats(name string, v []int64) int64 {
+	m.charge(int64(len(v)))
+	if name == "zinvalid" {
+		var count int64
+		for _, x := range v {
+			if decodeWord(x) < 0 {
+				count++
+			}
+		}
+		return count
+	}
+	var hist [32]int64
+	for _, x := range v {
+		hist[m.decode(x)]++
+	}
+	switch name {
+	case "zhist":
+		id := m.alloc(32)
+		copy(m.vector(id), hist[:])
+		return id
+	case "zmirrors":
+		m.charge(16)
+		var pairs int64
+		for i := 0; i < 16; i++ {
+			pairs += hist[i] * hist[31-i]
+		}
+		return pairs
+	}
+	if len(v) == 0 {
+		m.stop("zcenter requires at least one word")
+	}
+	m.charge(2 * 32 * 14)
+	var ones [14]int64
+	for i, w := range codewords {
+		for j := range ones {
+			ones[j] += ((w >> j) & 1) * hist[i]
+		}
+	}
+	best, cost := int64(0), int64(1)<<60
+	for _, w := range codewords {
+		sum := int64(0)
+		for j, count := range ones {
+			if w>>j&1 == 1 {
+				sum += int64(len(v)) - count
+			} else {
+				sum += count
+			}
+		}
+		if sum < cost {
+			best, cost = w, sum
+		}
+	}
+	return best
+}
+func within(x, end, step int64) int64 { return truth(step > 0 && x < end || step < 0 && x > end) }
+func (m *machine) advance(x, step int64) int64 {
+	y := x + step
+	if step > 0 && y < x || step < 0 && y > x {
+		m.stop("range counter overflow")
+	}
+	return y
+}

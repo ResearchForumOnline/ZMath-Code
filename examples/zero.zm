@@ -1,0 +1,12 @@
+fn main():
+    let a: z5 = pair("−0", "0")
+    let b: z5 = ~a
+    print("Original", a)
+    print("Mirror", b)
+    print("Wrapped sum", b + z5(3))
+    assert(value5(b) == 30)
+    assert(b == pair("−-0", "+.0"))
+    assert(pair(first(a), second(a)) == a)
+    assert(raw14(b) == 0b10001110100101)
+    assert(~~a == a)
+    assert(z5(31) + a == z5(0))

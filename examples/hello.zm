@@ -1,0 +1,7 @@
+# A first ZMath Code program.
+fn main():
+    print("Hello from ZMath Code")
+    let word = v14(1)
+    showword(word)
+    showword(mirror(word))
+    assert(unv14(mirror(mirror(word))) == 1)

@@ -1,0 +1,380 @@
+// Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+package main
+
+import (
+	_ "embed"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+//go:embed runtime/numeric.h
+var cRuntime string
+
+//go:embed runtime/signals.h
+var cSignals string
+
+func cQuote(s string) string {
+	var out strings.Builder
+	out.WriteByte('"')
+	for _, v := range []byte(s) {
+		fmt.Fprintf(&out, "\\x%02x", v)
+	}
+	out.WriteByte('"')
+	return out.String()
+}
+
+// All vectors start zero. If every store preserves a 14-bit bound, all
+// subsequent loads satisfy it as well, including through aliases. Unknown
+// definitions and multi-write registers deliberately lose this fact.
+func compactCells(p *program) bool {
+	for _, f := range p.Funcs {
+		count := make([]int, len(f.Types))
+		for i := 0; i < f.Params; i++ {
+			count[i]++
+		}
+		for _, x := range f.Code {
+			switch x.Op {
+			case "store", "jmp", "jz", "jnz", "text", "print", "ret", "step":
+				continue
+			}
+			if x.D >= 0 {
+				count[x.D]++
+			}
+		}
+		ok := make([]bool, len(f.Types))
+		for _, x := range f.Code {
+			if x.Op == "builtin" && x.S == "zhist" {
+				return false
+			}
+			if x.Op == "store" {
+				if !ok[x.B] {
+					return false
+				}
+				continue
+			}
+			if x.D < 0 || x.D >= len(ok) || count[x.D] != 1 {
+				continue
+			}
+			switch x.Op {
+			case "move":
+				ok[x.D] = ok[x.A]
+			case "const":
+				ok[x.D] = x.Imm >= 0 && x.Imm < 16384
+			case "load", "not", "bool", "==", "!=", "<", ">", "<=", ">=":
+				ok[x.D] = true
+			case "&":
+				ok[x.D] = ok[x.A] || ok[x.B]
+			case "^", "|":
+				ok[x.D] = ok[x.A] && ok[x.B]
+			case "builtin":
+				switch x.S {
+				case "v14", "pack5", "mirror", "raw14", "unv14", "value5", "valid14", "first", "second":
+					ok[x.D] = true
+				}
+			}
+		}
+	}
+	return true
+}
+func cSource(p *program) ([]byte, error) {
+	entry := p.find("main")
+	if entry < 0 {
+		return nil, fmt.Errorf("missing main")
+	}
+	f := p.Funcs[entry]
+	for _, t := range f.Types[:f.Params] {
+		if t == "vec" {
+			return nil, fmt.Errorf("main must take scalar inputs")
+		}
+	}
+	if f.Result == "vec" {
+		return nil, fmt.Errorf("return a scalar from main")
+	}
+	var out strings.Builder
+	put := func(s string, args ...any) { fmt.Fprintf(&out, s+"\n", args...) }
+	put("/* V14 table by Shafaet Brady Hussain, CC BY 4.0 https://doi.org/10.5281/zenodo.25464668 */")
+	put("static const unsigned short W[32]={")
+	for _, v := range codewords {
+		put("%d,", v)
+	}
+	put("};\nstatic const unsigned char P[32][2]={")
+	for _, q := range phases {
+		put("{%d,%d},", q[0], q[1])
+	}
+	put("};\nstatic const char *LABEL[32]={")
+	for i, q := range phases {
+		put("%s,", cQuote(fmt.Sprintf("%05b [%s, %s] %014b", i, phaseNames[q[0]], phaseNames[q[1]], codewords[i])))
+	}
+	put("};")
+	if compactCells(p) {
+		put("#define ZM_COMPACT 1")
+	}
+	mask, tags := signalCells(p)
+	if os.Getenv("ZMATH_FULL_WORDS") == "1" || !compactCells(p) {
+		tags = nil
+	}
+	if tags != nil {
+		put("#define ZM_SIGNAL %d", mask)
+	}
+	put("%s", cRuntime)
+	put("%s", cSignals)
+	ty := func(t string) string {
+		if t == "vec" {
+			return "V"
+		}
+		return "I"
+	}
+	reg := func(k int) string { return fmt.Sprintf("r%d", k) }
+	regs := 0
+	for n, g := range p.Funcs {
+		regs += len(g.Types)
+		if regs > 12000 {
+			return nil, fmt.Errorf("numeric backend register limit")
+		}
+		if g.Result == "f64" {
+			return nil, fmt.Errorf("use native for floating point")
+		}
+		var params []string
+		for j, t := range g.Types {
+			if t == "f64" {
+				return nil, fmt.Errorf("use native for floating point")
+			}
+			if j < g.Params {
+				params = append(params, ty(t)+" "+reg(j))
+			}
+		}
+		if len(params) == 0 {
+			params = []string{"void"}
+		}
+		put("static %s f%d(%s){", ty(g.Result), n, strings.Join(params, ","))
+		for j := g.Params; j < len(g.Types); j++ {
+			put("%s r%d={0};", ty(g.Types[j]), j)
+		}
+		put("charge(1);")
+		start := map[int]bool{0: true}
+		for j, x := range g.Code {
+			switch x.Op {
+			case "jmp", "jnz", "jz":
+				start[x.D] = true
+				start[j+1] = true
+			case "ret":
+				start[j+1] = true
+			}
+		}
+		blockStart := out.Len()
+		lines := make([]string, len(g.Code))
+		prefix := make([]string, len(g.Code))
+		for pc, i := range g.Code {
+			prev := out.Len()
+			if start[pc] {
+				end := pc + 1
+				for end < len(g.Code) && !start[end] {
+					end++
+				}
+				put("L%d: charge(%d);", pc, end-pc)
+			}
+			prefix[pc] = out.String()[prev:]
+			prev = out.Len()
+			a, b, d := reg(i.A), reg(i.B), reg(i.D)
+			emit := func(v string) {
+				if i.D >= 0 {
+					put("%s=%s;", d, v)
+				} else {
+					put("%s;", v)
+				}
+			}
+			var args []string
+			for _, v := range i.Args {
+				args = append(args, reg(v))
+			}
+			op := nameFor(i.Word, i.Ext)
+			switch op {
+			case "const":
+				emit(fmt.Sprintf("(I)UINT64_C(%d)", uint64(i.Imm)))
+			case "move":
+				emit(a)
+			case "inv":
+				emit("~" + a)
+			case "neg":
+				emit("(I)(-(U)" + a + ")")
+			case "not":
+				emit("!" + a)
+			case "bool":
+				emit("!!" + a)
+			case "zmirror":
+				emit("mirror(" + a + ")")
+			case "z+", "z-", "z*", "z^", "z&", "z|":
+				emit("W[(dec(" + a + ")" + op[1:] + "dec(" + b + "))&31]")
+			case "z==", "z!=":
+				emit(a + op[1:] + b)
+			case "+", "-", "*":
+				emit("(I)((U)" + a + op + "(U)" + b + ")")
+			case "/", "//", "%", "pymod":
+				emit(fmt.Sprintf("divop(%s,%s,%d)", a, b, map[string]int{"/": 0, "//": 1, "%": 2, "pymod": 3}[op]))
+			case ">>":
+				emit(a + ">>shift(" + b + ")")
+			case "<<":
+				emit("(I)((U)" + a + "<<shift(" + b + "))")
+			case "<", ">", "<=", ">=", "==", "!=", "&", "^", "|":
+				emit(a + op + b)
+			case "step":
+				put("if(!%s)stop(\"zero step\");", a)
+			case "within":
+				emit("within(" + a + "," + b + "," + args[0] + ")")
+			case "advance":
+				emit("advance(" + a + "," + b + ")")
+			case "load":
+				emit("raw(*cell(" + a + "," + b + "))")
+			case "store":
+				value := b
+				if tags != nil {
+					value = tags[n][pc]
+				}
+				put("*cell(%s,%s)=%s;", d, a, value)
+			case "jmp":
+				put("goto L%d;", i.D)
+			case "jz":
+				put("if(!%s)goto L%d;", a, i.D)
+			case "jnz":
+				put("if(%s)goto L%d;", a, i.D)
+			case "call":
+				if i.A >= n {
+					return nil, fmt.Errorf("line %d: define helpers before callers and use native for recursion", i.Line)
+				}
+				emit(fmt.Sprintf("f%d(%s)", i.A, strings.Join(args, ",")))
+			case "text":
+				put("text(%s,%d);", cQuote(i.S), len(i.S))
+			case "print":
+				put("printnum(%s,%d);", a, truth(g.Types[i.A] == "z5"))
+			case "ret":
+				if i.A < 0 {
+					put("return 0;")
+				} else {
+					put("return %s;", a)
+				}
+			case "builtin":
+				joined := strings.Join(args, ",")
+				switch i.S {
+				case "zeros":
+					emit("vec(" + joined + ")")
+				case "len":
+					emit(joined + ".n")
+				case "raw14":
+					emit(joined)
+				case "from14":
+					emit("(dec(" + joined + ")," + joined + ")")
+				case "v14", "z5":
+					emit("word(" + joined + ")")
+				case "unv14", "value5":
+					emit("dec(" + joined + ")")
+				case "valid14":
+					emit("valid(" + joined + ")")
+				case "mirror", "pair", "signed5":
+					emit(i.S + "(" + joined + ")")
+				case "first", "second":
+					emit(fmt.Sprintf("P[dec(%s)][%d]", joined, truth(i.S == "second")))
+				case "pack5":
+					emit("pack(" + joined + ")")
+				case "dot", "zdot":
+					emit(fmt.Sprintf("dot(%s,%d)", joined, truth(i.S == "zdot")))
+				case "zmirrors", "zcenter", "zdist":
+					emit(fmt.Sprintf("stats(%s,%d)", joined, map[string]int{"zdist": 1, "zmirrors": 2, "zcenter": 3}[i.S]))
+				case "zhist":
+					emit("counts(" + joined + ")")
+				case "zinvalid":
+					emit("invalid(" + joined + ")")
+				case "assert":
+					put("if(!%s)stop(\"assertion failed\");", joined)
+				case "min", "max":
+					emit(args[0] + map[string]string{"min": "<", "max": ">"}[i.S] + args[1] + "?" + args[0] + ":" + args[1])
+				case "pymod":
+					emit("divop(" + joined + ",3)")
+				default:
+					return nil, fmt.Errorf("line %d: %s requires the full native backend", i.Line, i.S)
+				}
+			default:
+				return nil, fmt.Errorf("line %d: %s requires the full native backend", i.Line, op)
+			}
+			lines[pc] = out.String()[prev:]
+		}
+		header := out.String()[:blockStart]
+		out.Reset()
+		out.WriteString(header)
+		for j, line := range lines {
+			if start[j] && os.Getenv("ZMATH_SCALAR") != "1" {
+				out.WriteString(unrollSeries(g.Code, j, lines))
+			}
+			out.WriteString(prefix[j])
+			out.WriteString(line)
+		}
+		put("}")
+	}
+	put("int main(int argc,char **argv){if(argc!=%d)stop(\"wrong argument count\");for(int i=0;i<32;i++)rev[W[i]]=i+1;", f.Params+1)
+	var args []string
+	for j, t := range f.Types[:f.Params] {
+		args = append(args, fmt.Sprintf("scalar(argv[%d],%d)", j+1, truth(t == "z5")))
+	}
+	put("I result=f%d(%s);", entry, strings.Join(args, ","))
+	if f.Result != "void" {
+		put("printnum(result,%d);putchar(10);", truth(f.Result == "z5"))
+	}
+	put("return 0;}")
+	return []byte(out.String()), nil
+}
+func cBuild(p *program, out string, emit bool) error {
+	src, e := cSource(p)
+	if e != nil {
+		return e
+	}
+	if emit {
+		if !strings.HasSuffix(out, ".c") {
+			return fmt.Errorf("use a new .c output")
+		}
+		return writeNew(out, src, 0644)
+	}
+	if _, e := os.Lstat(out); !os.IsNotExist(e) {
+		return fmt.Errorf("choose a new executable path")
+	}
+	cc := os.Getenv("ZMATH_CC")
+	if cc == "" {
+		for _, name := range []string{"clang", "gcc", "cc", "zig"} {
+			if p, e := exec.LookPath(name); e == nil {
+				cc = p
+				break
+			}
+		}
+	}
+	if cc == "" {
+		return fmt.Errorf("fast needs clang, gcc or zig on PATH, or a ZMATH_CC path")
+	}
+	dir, e := os.MkdirTemp("", "zmath-cc-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(dir)
+	if e = writeNew(filepath.Join(dir, "kernel.c"), src, 0600); e != nil {
+		return e
+	}
+	bin := "program"
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	args := []string{"-std=c17", "-O3", "kernel.c", "-o", bin}
+	if strings.TrimSuffix(filepath.Base(cc), ".exe") == "zig" {
+		args = append([]string{"cc"}, args...)
+	}
+	cmd := exec.Command(cc, args...)
+	cmd.Dir = dir
+	if msg, e := cmd.CombinedOutput(); e != nil {
+		return fmt.Errorf("C compilation: %v %s", e, msg)
+	}
+	b, e := os.ReadFile(filepath.Join(dir, bin))
+	if e != nil {
+		return e
+	}
+	return writeNew(out, b, 0700)
+}

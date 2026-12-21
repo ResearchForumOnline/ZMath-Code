@@ -1,0 +1,12 @@
+/zmath
+/zmath.exe
+/dist/
+/build/
+*.zmb
+*.zms
+*.key
+__pycache__/
+*.pyc
+.DS_Store
+/.keys/
+*.prof

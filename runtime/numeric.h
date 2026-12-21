@@ -1,0 +1,115 @@
+/* ZMath Code integer backend. Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+ * Requires a 64-bit two's complement C17 target with arithmetic right shift.
+ * W and reverse map follow the V14 table in NOTICE. */
+#include <stdint.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+typedef int64_t I;
+typedef uint64_t U;
+#ifdef ZM_SIGNAL
+typedef uint8_t Cell;
+#elif defined(ZM_COMPACT)
+typedef uint16_t Cell;
+#else
+typedef I Cell;
+#endif
+typedef struct {Cell *p; I n;} V;
+static Cell mem[1048576];
+static I used, allocations, budget=50000000, written;
+static uint8_t rev[16384];
+static void stop(const char *msg){fprintf(stderr,"zmath: %s\n",msg);exit(1);}
+static inline void charge(I n){if(n<0||budget<n)stop("execution budget exceeded");budget-=n;}
+static inline I word(I x){if((U)x>=32)stop("z5 out of range");return W[x];}
+static inline I valid(I x){return (U)x<16384&&rev[x];}
+static inline I dec(I x){if(!valid(x))stop("invalid V14");return rev[x]-1;}
+#ifdef ZM_SIGNAL
+static inline Cell tagged(I x){if((U)x>=32)stop("z5 out of range");return (Cell)(64+x);}
+static inline I raw(Cell t){return ((t&64)?W[t&31]:0)^((t&32)?ZM_SIGNAL:0);}
+static inline I good(Cell t){return (t&96)==64;}
+static inline I index5(Cell t){if(!good(t))stop("invalid V14");return t&31;}
+#else
+static inline I raw(Cell t){return t;}
+static inline I good(Cell t){return valid(t);}
+static inline I index5(Cell t){return dec(t);}
+#endif
+static inline I signed5(I x){return (dec(x)^16)-16;}
+static inline I pack(I x){if(x<-16||x>15)stop("signed input out of range");return W[x&31];}
+static inline I mirror(I x){dec(x);return x^0x3ffc;}
+static I pair(I a,I b){for(int i=0;i<32;i++)if(P[i][0]==a&&P[i][1]==b)return W[i];stop("unused phase pair");return 0;}
+static inline V vec(I n){if((U)n>(U)(1048576-used)||allocations>=8192)stop("allocation limit");charge(n);V v={mem+used,n};used+=n;allocations++;return v;}
+static inline Cell *cell(V v,I k){if((U)k>=(U)v.n)stop("index out of bounds");return v.p+k;}
+static inline I dot(V v,V w,int coded){
+ if(v.n!=w.n)stop("mismatched vectors");
+ charge(v.n);U total=0;
+#ifdef ZM_SIGNAL
+ if(coded){
+    unsigned bad=0;
+    for(I i=0;i<v.n;i++){
+       unsigned x=v.p[i],y=w.p[i];
+       bad|=((x^64)|(y^64))&96;
+       int a=((int)(x&31)^16)-16,b=((int)(y&31)^16)-16;
+       total+=(U)(a*b);
+    }
+    if(bad)stop("invalid V14");
+    return (I)total;
+ }
+#endif
+ for(I i=0;i<v.n;i++){
+    I a,b;
+    if(coded){a=(index5(v.p[i])^16)-16;b=(index5(w.p[i])^16)-16;}
+    else{a=raw(v.p[i]);b=raw(w.p[i]);}
+    total+=(U)a*(U)b;
+ }
+ return (I)total;
+}
+static I invalid(V v){charge(v.n);I count=0;for(I i=0;i<v.n;i++)count+=!good(v.p[i]);return count;}
+static void histogram(V v,I *h){
+ charge(v.n);
+#ifdef ZM_SIGNAL
+ unsigned bad=0;
+ for(I i=0;i<v.n;i++){unsigned x=v.p[i];bad|=(x^64)&96;h[x&31]++;}
+ if(bad)stop("invalid V14");
+#else
+ for(I i=0;i<v.n;i++)h[index5(v.p[i])]++;
+#endif
+}
+#ifndef ZM_COMPACT
+static V counts(V v){V h=vec(32);histogram(v,h.p);return h;}
+#endif
+static I stats(V v,int mode){
+ I h[32]={0},ones[14]={0},sum=0;
+ histogram(v,h);
+ if(mode==2){charge(16);for(int i=0;i<16;i++)sum+=h[i]*h[31-i];return sum;}
+ charge(mode==1?448:896);
+ for(int i=0;i<32;i++)for(int j=0;j<14;j++)ones[j]+=((W[i]>>j)&1)*h[i];
+ if(mode==1){for(int j=0;j<14;j++)sum+=ones[j]*(v.n-ones[j]);return sum;}
+ if(!v.n)stop("empty center");
+ I cost=INT64_MAX,best=0;
+ for(int i=0;i<32;i++){I t=0;for(int j=0;j<14;j++)t+=(W[i]>>j)&1?v.n-ones[j]:ones[j];if(t<cost){best=i;cost=t;}}
+ return W[best];
+}
+static inline I divop(I a,I b,int op){
+ if(!b)stop("division by zero");
+ if(a==INT64_MIN&&b==-1)return op<2?a:0;
+ I q=a/b,r=a%b,adjust=r&&((a<0)!=(b<0));
+ return op==0?q:op==1?q-adjust:op==2?r:adjust?r+b:r;
+}
+static inline I shift(I x){if((U)x>=64)stop("invalid shift");return x;}
+static inline I advance(I a,I b){I c=(I)((U)a+(U)b);if((b>0&&c<a)||(b<0&&c>a))stop("range overflow");return c;}
+static inline I within(I a,I b,I s){return (s>0&&a<b)||(s<0&&a>b);}
+static I scalar(const char *s,int coded){
+ char *end;errno=0;
+ if(!*s||strchr(" \r\t\n\v\f",*s)||(coded&&(*s=='+'||*s=='-')))stop("invalid integer");
+ I v=strtoll(s,&end,10);if(errno||*end)stop("invalid integer");return coded?word(v):v;
+}
+static void text(const char *s,size_t n){if(n>1048576-written)stop("output limit");written+=(I)n;fwrite(s,1,n,stdout);}
+static void printnum(I x,int coded){
+ char buf[160];int n;
+ if(!coded)n=snprintf(buf,sizeof buf,"%" PRId64,x);
+ else{I i=dec(x);n=snprintf(buf,sizeof buf,"%s",LABEL[i]);}
+ if(n<0||n>=(int)sizeof buf)stop("format failed");
+ text(buf,(size_t)n);
+}

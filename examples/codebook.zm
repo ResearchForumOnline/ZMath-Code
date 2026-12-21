@@ -1,0 +1,9 @@
+fn main():
+    let all = zeros(32)
+    for i in range(32):
+        let w = z5(i)
+        assert(pair(first(w),second(w)) == w)
+        assert(value5(~w) == (31-i))
+        all[i] = raw14(w)
+        print(i,w,"mirror",~w)
+    print("Total pair distance",zdist(all))

@@ -1,0 +1,27 @@
+# A two-qubit parity feature is read by a four-lane integer classifier.
+# The four answers should be 0, 1, 1, 0. This is a CPU simulation.
+fn parity(a: i64, b: i64) -> i64:
+    qinit(2)
+    ry(0, pi * a)
+    ry(1, pi * b)
+    cx(0, 1)
+    return i64(round(ez(1)))
+
+fn main():
+    let right = 0
+    for row in range(4):
+        let a = row / 2
+        let b = row % 2
+        clear()
+        mac(0, pack5(a), pack5(1))
+        mac(1, pack5(b), pack5(1))
+        mac(2, pack5(parity(a, b)), pack5(-3))
+        mac(3, pack5(1), pack5(-1))
+        sync()
+        let score = lane(0) + lane(1) + lane(2) + lane(3)
+        let answer = score > 0
+        right += answer == (a ^ b)
+        print(a, "XOR", b, "=", answer)
+    assert(right == 4)
+    print("Correct", right, "of 4")
+    print("Arithmetic cycles", sync(), "Products", macs(), "Simulated gates", gates())

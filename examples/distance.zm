@@ -1,0 +1,8 @@
+# Total number of differing bits across every unordered pair.
+fn main(n: i64) -> i64:
+    let values = zeros(n)
+    let seed = 17
+    for i in range(n):
+        seed = (seed*48271) % 2147483647
+        values[i] = v14(seed % 32)
+    return zdist(values)

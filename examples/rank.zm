@@ -1,0 +1,14 @@
+# The studio calls this program on matched and competing word counts.
+# Each input is capped at 12. Match > conflict wins the ordinary tie break.
+fn rank(hits: i64, unique: i64, conflict: i64) -> i64:
+    qinit(2)
+    ry(0, pi * hits / 12.0)
+    ry(1, pi * unique / 12.0)
+    cx(0, 1)
+    let interaction = i64(round(7.0 * (1.0 - ez(1))))
+    mac(0, pack5(hits), pack5(6))
+    mac(1, pack5(unique), pack5(4))
+    mac(2, pack5(conflict), pack5(-2))
+    mac(3, pack5(interaction), pack5(1))
+    sync()
+    return lane(0) + lane(1) + lane(2) + lane(3)

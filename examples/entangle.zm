@@ -1,0 +1,10 @@
+# Relative amplitudes stay normalized as the angle changes.
+fn main():
+    for n in range(9):
+        qinit(2)
+        ry(0,pi * n / 8.0)
+        cx(0,1)
+        let p = prob(3)
+        let amp = sin(pi * n / 16.0)
+        assert(fabs(p - amp*amp) < 0.0000001)
+        print("Step",n,"P(11)",p,"P(00)",prob(0))

@@ -1,0 +1,11 @@
+# Integer pennies avoid floating-point rounding.
+fn main(units: i64, bundles: i64):
+    assert(units >= 1 and bundles >= 1)
+    let subtotal = units * bundles * 125
+    let discount = 0
+    if units * bundles >= 100:
+        discount = subtotal / 10
+    print("Wholesale quote")
+    print("Total items", units * bundles)
+    print("Discount in pence", discount)
+    print("Pay in pence", subtotal - discount)

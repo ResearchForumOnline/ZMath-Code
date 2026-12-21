@@ -1,0 +1,13 @@
+# Each of the six petals is modulated by a V14 codeword.
+fn main():
+    print("<!doctype html><html lang='en'><meta charset='utf-8'><title>Zero in bloom</title>")
+    print("<style>body{margin:0;background:#15152c;color:#fff2dc;font:21px Georgia;text-align:center}svg{max-width:94%;width:510px}h1{margin:26px 0 0}</style>")
+    print("<h1>Zero in bloom</h1><svg viewBox='0 0 440 440'>")
+    for i in range(900):
+        let t = 2.0 * pi * i / 900.0
+        let w = v14((i/9)%32)
+        let r = 103.0 + 76.0*cos(t*6.0) + (w%27)
+        let cx1 = 220.0 + r * cos(t)
+        let cy1 = 220.0 + r * sin(t)
+        print("<circle cx='",cx1,"' cy='",cy1,"' r='2.8' fill='hsl(", 136+unv14(w)*5, " 78% 72%)'/>")
+    print("</svg></html>")

@@ -1,0 +1,13 @@
+# An interactive paint calculator. Inputs are whole square metres and coats.
+fn main(area: i64, coats: i64) -> void:
+    assert(area > 0 and area <= 1000000)
+    assert(coats > 0 and coats <= 20)
+    let total = area * coats
+    let litres = (total + 9) / 10
+    let tins = (litres + 4) / 5
+    print("Paint planner")
+    print("Surface to cover", total, "m²")
+    print("Paint needed", litres, "litres")
+    print("Buy", tins, "five-litre tins")
+    print("Estimated spare", tins*5 - litres, "litres")
+    print("Assumes 10 m² per litre per coat.")

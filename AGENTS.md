@@ -1,0 +1,34 @@
+# Build with ZMath Code
+
+Use the zmath executable on PATH. Start by running zmath version and zmath spec.
+Read the user's main.zm before editing it. Keep their project intact.
+Write ordinary UTF-8 text with spaces for indentation. No downloads are needed for run or build.
+
+- zmath new website folder creates a static website.
+- zmath new app folder creates a calculator with two integer inputs.
+- zmath new chip folder creates a working two-qubit and four-lane example.
+- zmath check main.zm reports compile errors. zmath run main.zm runs it.
+- zmath run main.zm 42 2 passes two parameters. zmath call file.zm name 2 calls a function.
+- zmath build main.zm -o main.zmb writes portable bytecode. Choose a new path each time.
+- Only use --seal with explicit user consent. Use .zms and keep both keys private.
+- zmath web main.zm -o index.html exports a zero-argument page from printed HTML.
+- zmath import file.py -o converted.zm imports the documented numeric subset. Verify against the original.
+- zmath bridge reads newline-delimited JSON. Example
+  {"action":"run","source":"fn main(x: i64) -> i64 { return x*x; }","args":[7]}
+- zmath mcp starts a local stdio tool server. It cannot browse the filesystem or launch a shell.
+
+Use fn name(param: i64) -> i64 with a colon and indented block, or braces and semicolons.
+Declare variables with let n = 1. Use if, else, while and for i in range(n).
+Operators include + - * / // % & | ^ << >> and comparisons. Integers are signed 64-bit.
+Use i64(x) and f64(x) for conversions. Conditions use integers. True is 1, false is 0.
+Use print("label", value), zeros(n), a[i], len(a), dot(x,y) and assert(condition).
+V14 encodes values 0..31. Use v14, mirror, unv14 and showword. zdist takes a vector of V14 words.
+For a typed word use let a: z5 = pair("−0", "0") or z5(1). Its mirror is ~a. Arithmetic wraps at 32.
+Use value5(a), raw14(a), from14(w), first(a), second(a). pair takes two valid indexes or literal phase names.
+Use a separate JSON vectors field for integer arrays, in order of vec parameters. args contains just the scalar values.
+The simulation uses qinit(n), h(q), ry(q, radians), cx(a,b), prob(index), ez(q), ezz(a,b).
+clear(), mac(lane,pack5(x),pack5(w)), sync() and lane(i) model four signed multiply-accumulate lanes.
+Use signed inputs -16..15. No physical processor or quantum service is contacted.
+Do not invent package imports, classes or file APIs. Call from a host language for external libraries.
+Keep data validation at the boundary. Test normal inputs and at least one invalid input.
+Never claim a run passed unless the compiler and tests returned the expected results.

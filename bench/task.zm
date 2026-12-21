@@ -1,0 +1,21 @@
+fn main(task: i64, n: i64, seed: i64) -> i64:
+    let a = zeros(n)
+    for i in range(n):
+        seed = (seed*48271) % 2147483647
+        a[i] = v14(seed%32)
+    if task==1:
+        return zdist(a)
+    if task==2:
+        return zmirrors(a)
+    if task==3:
+        return value5(zcenter(a))
+    if task==4:
+        for i in range(0,n,17):
+            a[i] = a[i]^4
+        return zinvalid(a)
+    if task==5:
+        return zdot(a,a)
+    let s=0
+    for i in range(n):
+        s += i*i
+    return s

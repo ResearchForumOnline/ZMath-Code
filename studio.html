@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZMath Code Studio</title>
+<style>
+:root{color-scheme:dark;--ink:#f0f6fe;--muted:#a0b1c8;--teal:#78f3da;--bg:#080d16;--line:#253346;font:15px/1.55 'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 54% 380px at 80% 2%,#112c40,transparent)}main,header{width:min(94%,1350px);margin:auto}
+header,.between,.tools,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:18px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.05em;font-size:22px;justify-content:start}small,.over{font:600 11px/1.5 Consolas,monospace;letter-spacing:.11em;color:var(--teal);text-transform:uppercase}.over{color:#8daafe}
+svg{vertical-align:middle}.logo{color:var(--teal)}h1{font-size:clamp(30px,3.7vw,60px);line-height:1;letter-spacing:-.06em;margin:22px 0 14px}
+h1 span{background:linear-gradient(100deg,#7aefda,#acafff);background-clip:text;color:transparent}h2{font-size:16px;margin:0}p{color:var(--muted);margin:8px 0}
+button,input,textarea{font:inherit;color:inherit}button{border:1px solid #394a63;border-radius:9px;background:#152034;cursor:pointer;padding:10px 15px;font-weight:600}button:hover{background:#233654}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #83aeff;outline-offset:2px}
+button.main{background:var(--teal);color:#082624;border-color:transparent}button.main:hover{background:#c4fff4}button.choose{background:transparent;border:none;color:#94cdff;white-space:nowrap}
+input{min-width:0;border:1px solid #35465c;background:#09111e;border-radius:8px;padding:9px 10px}
+#intent{display:flex;gap:4px;align-items:center;margin:9px 0;background:#0e1724;border:1px solid #37475e;border-radius:12px;padding:5px;flex:1;max-width:535px}
+#intent input{background:none;flex:1;border:none;width:100%}
+.hero{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:4%}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:19px 0 23px}
+.cards button{position:relative;overflow:hidden;text-align:left;padding:18px 20px;border-radius:14px;background:linear-gradient(135deg,#172236,#0f1726);border:1px solid #2b3950}
+.cards button[aria-pressed=true]{background:linear-gradient(130deg,#103335,#112334);border-color:#54cdbc}
+.cards button:hover{border-color:#95d6f9}.cards button strong{display:block;font-size:21px;letter-spacing:-.04em}.cards button span{font-size:13px;color:#b8c7da;font-weight:400}
+.cards svg{position:absolute;width:34%;max-width:160px;right:0;top:1%;height:98%;pointer-events:none}
+.work{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0b121f}
+.work>section{min-width:0}.work>section+section{border-left:1px solid var(--line)}
+.tools{padding:13px 17px;border-bottom:1px solid var(--line);background:#111c2a;min-height:70px}
+.tools button{padding:7px 13px;font-size:14px}
+textarea,pre{font:15px/1.6 'Cascadia Mono',Consolas,monospace;tab-size:4}
+textarea{resize:vertical;border:none;width:100%;min-height:355px;display:block;background:#0c1522;padding:19px;color:#c4e3ff;outline-offset:-3px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:21px;color:#b2fae6}
+#fields{display:flex;gap:14px;flex-wrap:wrap;padding:18px}#fields label{font-size:13px;color:var(--muted);display:grid;gap:6px;flex:1}#fields input{width:100%}
+iframe{background:white;width:100%;display:block;height:392px;border:none}#status{font-size:14px;color:var(--teal);padding:12px 2px;min-height:49px;overflow-wrap:anywhere}
+#status.error,pre.error{color:#ffad9c}#fields[hidden],iframe[hidden],pre[hidden]{display:none}details{font-size:14px;margin-bottom:45px;color:#afbed5}summary{cursor:pointer}code{color:#88eddb}
+@media(max-width:1100px){.cards svg{width:28%}.cards button span{display:block;max-width:72%}.cards button{padding:12px}}
+@media(max-width:800px){.work,.hero{display:block}.work>section+section{border-left:0;border-top:1px solid var(--line)}#intent{max-width:none}.cards{gap:6px}.cards button{padding:10px;text-align:center}.cards button strong{font-size:15px}.cards button small,.cards button span{display:none}.cards svg{position:static;width:70px;display:block;margin:auto;height:52px}.tools{padding:9px 12px;min-height:54px}textarea{min-height:204px;height:225px;font-size:13px}header small{font-size:10px}iframe{height:310px}}
+#agent{background:#101d2c;border:1px solid #2c4158;border-radius:13px;padding:14px 18px;margin:0 0 18px}
+#agent summary{color:#ceeee9;font-weight:600}#agent[open] summary{margin-bottom:10px}
+#agent textarea{min-height:68px;height:78px;border-radius:7px;padding:10px 12px;border:1px solid #34495d;margin:10px 0}
+#agent #draft{height:210px}#agent select{background:#0b1522;color:var(--ink);padding:10px;border-radius:7px;border:1px solid #456079;font:inherit}
+#agent a{color:var(--teal)}#agent button:disabled{opacity:.54;cursor:default}#agent p{font-size:14px}#agentmsg{color:#fed491}
+iframe.phone{width:min(100%,375px);margin:auto;height:600px}.work.wide{display:block}.wide iframe{height:75vh}#views{display:flex;flex-wrap:wrap;gap:6px}
+</style></head>
+<body><header><div class="brand"><svg class="logo" width="39" height="39" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="20" cy="20" rx="18" ry="6"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(120 20 20)"/></svg>ZMath Code <small>Studio</small></div><small id="ver"></small></header>
+<main><div class="hero"><div><h1>What will you <span>build?</span></h1><p>Pick a starter. Edit the code, run it and save your project.</p></div>
+<form id="intent"><input id="prompt" maxlength="300" aria-label="Describe a project" placeholder="Try “a portfolio for my photography”"><button class="choose">Match a starter →</button></form></div>
+<div class="cards"><button data-id="website"><small>01 / Create</small><strong>Website</strong><span>Design a home page</span></button><button data-id="app"><small>02 / Calculate</small><strong>App</strong><span>Build a paint planner</span></button><button data-id="chip"><small>03 / Experiment</small><strong>AI chip</strong><span>Run a classifier</span></button></div>
+<details id="agent"><summary>Ask AI to code with ZMath Code &nbsp; · &nbsp; OpenAI agent</summary>
+<p id="connection"></p>
+<textarea id="task" maxlength="4000" aria-label="Coding task" placeholder="Make this a bakery website with an olive green menu, prices and opening hours. Keep it mobile friendly."></textarea>
+<div class="between"><select id="model" aria-label="OpenAI model"></select><label><input type="checkbox" id="repair"> Allow one repair</label><button id="generate" class="main">Send to OpenAI &amp; test</button></div>
+<p id="rates"></p>
+<p>Shares your task and current main.zm with OpenAI. API charges apply. One request, or up to two with repair, including the draft and diagnostic. Each is capped at 4,096 output tokens. Leave secrets out.</p>
+<p>AI can make mistakes. <a href="https://github.com/ResearchForumOnline/ZMath-Code/issues/new?title=AI%20content%20report" target="_blank" rel="noreferrer">Report inappropriate content</a> with a description only. Reports are public. <a href="https://github.com/ResearchForumOnline/ZMath-Code/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a></p>
+<p id="agentmsg" role="status"></p>
+<div id="review" hidden><textarea readonly id="draft" aria-label="Suggested source"></textarea><div class="between"><button id="discard">Discard</button><button id="apply" class="main">Try draft in preview</button></div></div>
+<button hidden id="undo">Undo AI change</button>
+</details>
+<div class="between" style="margin:0 0 14px;gap:6px"><label>Example gallery &nbsp; <select style="color:var(--ink);background:#121f32;border:1px solid #35465c;border-radius:8px;padding:8px" id="gallery">
+<option value="rose">Six-petal website</option><option value="ledger">Wholesale calculator</option><option value="zero">Six-symbol arithmetic</option><option value="codebook">All 32 V14 words</option><option value="bell">Bell pair</option><option value="entangle">Angle sweep</option><option value="likeness">Four-lane inference</option><option value="hello">Hello world</option></select></label><button id="load">Load example</button></div>
+<div class="work">
+<section><div class="tools"><h2>main.zm</h2><div><button id="check">Check</button> <button class="main" id="run">▶ Run</button></div></div><textarea id="code" aria-label="ZMath source code" spellcheck="false" wrap="off"></textarea></section>
+<section><div class="tools"><h2 id="title">Preview</h2><button id="save">Save project ↓</button></div><form id="fields" hidden><label>Area in m²<input type="number" id="area" min="1" max="1000000" value="36" required></label><label>Coats<input type="number" id="coats" min="1" max="20" value="2" required></label><button>Calculate</button></form>
+<div id="views" class="tools"><button id="phone">Phone width</button><button id="wide">Full width</button><button id="html">Save HTML</button></div>
+<iframe sandbox="" title="Website preview" hidden></iframe><pre aria-live="polite"></pre></section>
+</div>
+<div class="between"><div role="status" id="status"></div><p>Ctrl + Enter to run</p></div>
+<details><summary>Work with your AI assistant</summary><p>Save and extract the ZIP. Open its folder in your coding assistant and ask it to read <code>AGENTS.md</code>, edit <code>main.zm</code>, then run <code>zmath check main.zm</code> and test the result. For an assistant that supports MCP, use <code>zmath mcp</code> over standard input.</p>
+<p>All code runs on this computer. Matching picks one of three starters. Your changes stay in this tab until you export. ZIP files contain readable source. Never paste passwords or keys. Stop Studio with Ctrl+C in its terminal.</p></details>
+</main><script>
+'use strict';
+const cfg=__ZM_SETTINGS__, find=s=>document.querySelector(s), buttons=[...document.querySelectorAll('[data-id]')], editor=find('#code'), frame=find('iframe'),pre=find('pre'),statusOut=find('#status'),samples={...cfg.samples};
+let project='',seq=0;
+find('#ver').textContent='Local • v'+cfg.version;
+for(const [k,b]of buttons.entries()){
+ let art='<svg aria-hidden="true" viewBox="0 0 142 110" fill="none">';
+ for(let j=0;j<17;j++){let path='';for(let n=0;n<=110;n++){let t=n*2*Math.PI/110,r=27+12*Math.cos((k+3)*t+j*.133)+.45*j; path+=(n?'L':'M')+(72+r*Math.cos(t)).toFixed(1)+' '+(55+r*Math.sin(t)).toFixed(1)}
+ art+='<path stroke="'+['#77f8d6','#a6b5ff','#ffaf86'][k]+'" opacity="'+(.2+.03*j)+'" stroke-width=".9" d="'+path+'"/>'}
+ b.insertAdjacentHTML('beforeend',art+'</svg>');b.onclick=()=>select(b.dataset.id)
+}
+function note(s,bad=false){statusOut.textContent=s;statusOut.className=bad?'error':''}
+async function request(action,options={}){
+ if(cfg.browser){
+  const body=JSON.stringify({action,project,source:editor.value,prompt:find('#prompt').value,args:project==='app'?[Number(find('#area').value),Number(find('#coats').value)]:[]})
+  const result=await dispatchWasm(body)
+  if(result instanceof Uint8Array)return new Blob([result],{type:'application/zip'})
+  return JSON.parse(result)
+ }
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-ZMath':cfg.token},body:JSON.stringify({action,project,source:editor.value,prompt:find('#prompt').value,args:project==='app'?[Number(find('#area').value),Number(find('#coats').value)]:[],...options})});
+ if(!r.ok)throw Error('Studio is unavailable. Restart it from the terminal.');
+ if(r.headers.get('Content-Type')==='application/zip')return r.blob()
+ return r.json()
+}
+async function run(action='run'){
+ const id=++seq;note('Checking…')
+ try{
+  const r=await request(action);if(id!==seq)return;
+  if(!r.ok){frame.hidden=true;pre.hidden=false;pre.className='error';pre.textContent=r.error;note('Check the highlighted line and try again.',true);
+   if(r.line){let lines=editor.value.split('\n'),start=lines.slice(0,r.line-1).reduce((s,l)=>s+l.length+1,0);editor.focus();editor.setSelectionRange(start,start+(lines[r.line-1]||'').length)}
+   return}
+  if(action==='check'){note('Checked '+r.functions.length+' function(s).');return}
+  const web=project==='website';frame.hidden=!web;pre.hidden=web;pre.className='';
+  if(web)frame.srcdoc=isolated(r.output);else pre.textContent=r.output+(r.value==null?'':r.value)
+  note('Ran locally. Save a ZIP to keep your changes.')
+ }catch(e){note(e.message,true)}
+}
+function select(name){
+ find('#views').style.display=name==='website'?'flex':'none'
+ if(!cfg.browser){find('#review').hidden=true;find('#undo').hidden=true;find('#agentmsg').textContent=''}
+ find('#task').placeholder={website:'Build a bakery website with opening hours, prices and a green menu.',app:'Show the cost of each paint tin at £18 and the total.',chip:'Compare the parity result with a classical XOR and print a score.'}[name]
+ if(project)samples[project]=editor.value;project=name;editor.value=samples[project]
+ for(let b of buttons)b.setAttribute('aria-pressed',b.dataset.id===name)
+ find('#fields').hidden=name!=='app';find('#title').textContent=name==='website'?'Live page':name==='chip'?'Program output':'Calculator'
+ const quote=editor.value.includes('fn main(units:')
+ find('#fields label').firstChild.textContent=quote?'Units':'Area in m²'
+ find('#fields label:nth-child(2)').firstChild.textContent=quote?'Bundles':'Coats'
+ run()
+}
+find('#run').onclick=()=>run();find('#check').onclick=()=>run('check');
+find('#fields').onsubmit=e=>{e.preventDefault();run()}
+find('#intent').onsubmit=async e=>{e.preventDefault();try{let r=await request('suggest');if(r.project)select(r.project);else note('No clear match. Choose Website, App or AI chip above.')}catch(e){note(e.message,true)}}
+find('#save').onclick=async()=>{try{let r=await request('download');if(!(r instanceof Blob)){note(r.error,true);return}let a=document.createElement('a'),u=URL.createObjectURL(r);a.href=u;a.download='my-'+project+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);note('Project ZIP prepared. Extract it to work with your AI.')}catch(e){note(e.message,true)}}
+editor.oninput=()=>{++seq;note('Edited in memory. Run to refresh the preview.')}
+editor.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end')}}
+function isolated(html){return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">'+html}
+find('#phone').onclick=()=>{frame.classList.toggle('phone');find('#phone').textContent=frame.classList.contains('phone')?'Reset width':'Phone width'}
+find('#wide').onclick=()=>{find('.work').classList.toggle('wide');find('#wide').textContent=find('.work').classList.contains('wide')?'Side by side':'Full width'}
+find('#html').onclick=async()=>{try{
+ const r=await request('run');if(!r.ok)throw Error(r.error)
+ let a=document.createElement('a'),url=URL.createObjectURL(new Blob([r.output],{type:'text/html;charset=utf-8'}))
+ a.href=url;a.download='index.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);note('HTML exported. Review the source before opening or publishing the file.')
+}catch(e){note(e.message,true)}}
+const model=find('#model'),message=find('#agentmsg'),gen=find('#generate')
+for(const m of cfg.models) model.add(new Option(m.Name+' · '+m.ID,m.ID))
+model.onchange=()=>{const m=cfg.models[model.selectedIndex];find('#rates').textContent='Standard short input $'+m.Input.toFixed(2)+' / output $'+m.Output.toFixed(2)+' per million tokens, USD. Checked Dec 2026. Rates and access can change.'};model.onchange()
+find('#connection').textContent=cfg.connected?'Key loaded for this process. Review the draft before applying it.':'OpenAI is off. Start zmath studio --key in a terminal and enter your API key there, or set OPENAI_API_KEY before launch. The local tools work without it.'
+gen.disabled=!cfg.connected
+let baseSource='',baseKind='',previous=''
+find('#discard').onclick=()=>{find('#review').hidden=true;find('#draft').value='';message.textContent='Draft discarded.'}
+gen.onclick=async()=>{
+ const prompt=find('#task').value.trim()
+ if(!prompt){message.textContent='Describe one change first.';return}
+ baseSource=editor.value;baseKind=project;gen.disabled=true;find('#review').hidden=true;message.textContent='Drafting, compiling and testing locally…'
+ try{
+  let r=await request('draft',{prompt,model:model.value,repair:find('#repair').checked})
+  if(!r.ok)throw Error(r.error+' Requests attempted: '+(r.attempts||0))
+  if(project!==baseKind||editor.value!==baseSource)throw Error('Your editor changed while the agent worked. No changes applied.')
+  find('#draft').value=r.source;find('#review').hidden=false
+  message.textContent=r.test+' Requests: '+r.attempts+'. Input / output tokens: '+r.input_tokens+' / '+r.output_tokens+'.'
+ }catch(e){message.textContent=e.message}finally{gen.disabled=!cfg.connected}
+}
+find('#apply').onclick=()=>{if(project!==baseKind||editor.value!==baseSource){message.textContent='The original code changed. Generate a fresh draft.';return}
+ previous=editor.value;editor.value=find('#draft').value;find('#undo').hidden=false;find('#review').hidden=true;run()}
+find('#undo').onclick=()=>{if(editor.value!==find('#draft').value&&!confirm('Discard changes since the AI edit?'))return;editor.value=previous;find('#undo').hidden=true;run()}
+find('#load').onclick=()=>{
+ const n=find('#gallery').value,k=n==='rose'?'website':n==='ledger'?'app':'chip'
+ if(samples[k]!==cfg.samples[k]||project===k&&editor.value!==samples[k]){
+  if(!confirm('Replace the '+k+' editor contents? Save your ZIP first if needed.'))return
+ }
+ if(project)samples[project]=editor.value
+ project='';samples[k]=cfg.extras[n];select(k)
+}
+if(cfg.browser){
+ find('#agent').hidden=true
+ find('#ver').textContent='Browser · v'+cfg.version
+}
+select(cfg.kind)
+</script></body></html>

@@ -1,0 +1,10 @@
+fn sumsq(n: i64) -> i64 {
+    let total = 0;
+    for i in range(n) {
+        total += i * i;
+    }
+    return total;
+}
+fn main(n: i64) -> i64 {
+    return sumsq(n);
+}

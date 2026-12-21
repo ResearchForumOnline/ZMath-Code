@@ -1,0 +1,97 @@
+# ZMath Code
+
+**Ask your AI to code with ZMath Code.** Build a website, make a calculator or experiment with a simulated chip. Start with a working example, change the code and see the result.
+
+[Open the browser playground](https://researchforumonline.github.io/ZMath-Code/) · [Edit on github.dev](https://github.dev/ResearchForumOnline/ZMath-Code) · [Download](https://github.com/ResearchForumOnline/ZMath-Code/releases) · [Language](docs/LANGUAGE.md) · [AI and bindings](docs/INTEROP.md) · [Benchmarks](docs/PERFORMANCE.md)
+
+**ZBA = Zero Boundary Algebra.** Shafaet Brady Hussain's six symbols drive a 32-word signal vocabulary. This language gives the vocabulary a type, arithmetic, a VM instruction set, a file format and a compiler that can optimize programs containing those words. It runs on conventional computers.
+
+~~~text
+fn main():
+    let signal: z5 = pair("−0", "0")
+    print("Word", signal)
+    print("Mirror", ~signal)
+    assert(value5(~signal) == 30)
+~~~
+
+The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
+
+## Start in the browser
+
+Open the playground and click Website, App or AI chip. Or load the six-petal drawing, a Bell state, a V14 table, a wholesale calculator or a four-lane inference example. Edit and press Ctrl+Enter. For websites, switch between phone width and a full preview. Export your project before closing the tab. Browser execution uses WebAssembly and needs no account or API key. The [github.dev editor](https://docs.github.com/en/codespaces/the-githubdev-web-based-editor) is for editing repository files. Use the playground for execution.
+
+## Install
+
+The installers fetch a versioned archive and check its SHA-256 against the release manifest. They trust the GitHub account and network connection. Review [PowerShell](install.ps1) or [shell](install.sh) first, or extract the matching archive yourself. On Windows, the installer adds a versioned directory to your user PATH. On macOS and Linux the launcher is in ~/.local/bin. Both are per-user. No administrator privileges are needed.
+
+**Windows PowerShell**
+
+~~~powershell
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.0/install.ps1')))
+~~~
+
+**macOS or Linux**
+
+~~~sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.0/install.sh | sh
+~~~
+
+**From a checkout with Go 1.24 or later**
+
+~~~sh
+go build -o zmath .
+~~~
+
+Run zmath studio. If your shell cannot find the command, use the absolute path printed by the installer. An extracted Windows build also opens Studio when you double-click zmath.exe. Browser previews run on your machine. Keep the terminal open while editing.
+
+## Ask an AI to build it
+
+> Use ZMath Code. Run zmath spec. Create my first site with zmath new website my-site, read my-site/AGENTS.md, and turn main.zm into an accessible portfolio. Check the code and preview it with zmath preview my-site. Show me the result before publishing anything.
+
+Your existing assistant can use the CLI or connect to zmath mcp over stdio. The installed app also offers an **optional paid OpenAI agent**. Run zmath studio --key and enter your own key at the hidden terminal prompt. Choose a model and ask for a change. The agent drafts a single source file, compiles and runs it locally. Review the suggested code before applying it. Use Undo to restore your previous buffer. Tested with simulated API responses. Account access and output quality vary.
+
+~~~sh
+zmath models
+zmath ask --key --starter website --out cafe.zm "Make an elegant cafe menu with opening hours"
+zmath preview cafe.zm
+~~~
+
+The default is GPT-6 Luna. Terra, Sol and Astra are selectable. Each cloud request shares source and a task with OpenAI. Repair is off by default. It permits one additional request. See [privacy](PRIVACY.md), [current API pricing](https://developers.openai.com/api/docs/pricing) and [report inappropriate AI content](https://github.com/ResearchForumOnline/ZMath-Code/issues/new).
+
+## Does it compile?
+
+Yes. The first four commands work with the installed CLI alone. From a checkout or downloaded folder, run the following.
+
+~~~sh
+zmath check examples/zero.zm
+zmath build examples/zero.zm -o first.zmb
+zmath inspect first.zmb
+zmath run first.zmb
+~~~
+
+For a standalone executable with the full language, install Go 1.24+. For supported integer kernels, use the optimizing backend with a local Clang, GCC or Zig compiler. Run the resulting program directly without zmath. On Windows add .exe to output names and start them with .\ instead of ./.
+
+~~~sh
+zmath native examples/chip.zm -o simulator
+./simulator
+zmath fast bench/task.zm -o measure
+./measure 1 500000 1729
+zmath emit-c bench/task.zm -o kernel.c
+~~~
+
+The benchmark file lives in the source checkout. Its first test should return 874999317000. See the [compile tests](tests/check.py) and the [optimized-backend tests](tests/fast.py). A VM regression test changes just an encoded instruction and checks that the result changes from 8 to 15, then rejects a damaged word.
+
+## Why use this alongside Python?
+
+- Use a first-class signal type and compact, validated operations for V14 data. Export ordinary bytes with zmath encode and recover them with zmath decode.
+- Keep Python libraries, NumPy, JavaScript and TypeScript in their normal environments. Call ZMath through the [host bindings](bindings) or JSON bridge. Import supported numeric snippets from Python, JS, TS, C or C++.
+- Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
+- Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). The optimizing compiler recorded lower Windows median times than the specified C, C++ and Rust implementations on five related workloads. Those figures concern this machine and those programs. The compiler itself emits C17.
+
+Version 0.1.0 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
+
+## Security, licensing and credit
+
+Encryption is opt-in via zmath build main.zm --seal -o private.zms. Read [key storage and limitations](docs/SECURITY.md) first. Both default keys live on the same device. Keep backups. Review generated HTML and native code before opening or sharing.
+
+Original software © 2026 Shafaet Brady Hussain, [Apache-2.0](LICENSE). The [Quantum Seal V](https://doi.org/10.5281/zenodo.25464668) table retains CC BY 4.0 attribution. Retain [NOTICE](NOTICE) and the included licences. Developed and tested with OpenAI Codex. [Research and engineering notes](docs/RESEARCH.md).

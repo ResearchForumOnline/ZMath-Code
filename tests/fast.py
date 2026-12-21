@@ -1,0 +1,62 @@
+"""Compare exported numeric code with source, including fast paths and their guards."""
+from pathlib import Path
+import os,random,subprocess as sp,sys,tempfile,json
+base=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(base/'bindings'/'python'))
+from zmath_code import ZMath
+z=os.environ.get('ZMATH','zmath')
+rng=random.Random(99739)
+HITS=0
+def run(*cmd):
+    return sp.run(cmd,capture_output=True,timeout=100)
+with tempfile.TemporaryDirectory() as tmp, ZMath(z) as lib:
+    def test(src,vectors,optimized=None):
+        global HITS
+        path=Path(tmp)/('case%d.zm'%HITS)
+        path.write_text(src,encoding='utf8')
+        out=path.with_suffix('.exe' if os.name=='nt' else '.bin')
+        c=path.with_suffix('.c')
+        emitted=run(z,'emit-c',path,'-o',c)
+        assert emitted.returncode==0,emitted.stderr
+        if optimized is not None:
+            assert ('Parallel recurrence' in c.read_text())==optimized
+        compiled=run(z,'fast',path,'-o',out)
+        assert compiled.returncode==0,compiled.stderr
+        for v in vectors:
+            result=run(out,*map(str,v))
+            try:
+                r=lib.request(src,*v)
+            except ValueError:
+                assert result.returncode!=0,(src,v)
+            else:
+                expected=(r["output"]+('' if r['value'] is None else str(r['value'])+'\n')).encode()
+                assert result.returncode==0 and result.stdout.replace(b'\r\n',b'\n')==expected,(src,v,result.stderr,result.stdout[:110],expected[:110])
+            HITS+=1
+    for fname,vs in [('zero',[[]]),('codebook',[[]]),('app',[[4,8],[89,2],[-3,2]]),('functions',[[5],[20],[50000]]),('distance',[[3],[8000]])]:
+        test((base/'examples'/f'{fname}.zm').read_text(encoding='utf8'),vs)
+    for k,m in [(48271,2147483647),(17,127),(3,65535),(1,9),(23,271),(2147483647,19999)]:
+        src=f"""fn main(n:i64,seed:i64) -> i64:
+    let a=zeros(n)
+    for i in range(n):
+        seed=(seed*{k})%{m}
+        a[i]=v14(seed%32)
+    for i in range(n):
+        print(a[i])
+    return seed
+"""
+        test(src,[[n,rng.randrange(1,m)] for n in [*range(25),47,65,128,1025,4099]]+[[17,-19],[19,m+3],[33,0],[34,9223372036854775807]],True)
+    test("fn main(a:i64,b:i64){print(a/b,a%b,a//b,a*b,a+b,a-b);}",[[x,y] for x in (0,-1,1,42,-42,-2**63,2**63-1) for y in (-19,-1,0,1,17)])
+    test("fn main(n:i64)->i64 {let a=zeros(n);let b=a; for i in range(n){b[i]=i-10;} return dot(a,b);}",[[0],[1],[9],[999],[4096]])
+    test("fn main(a:z5,b:z5){print(~a,a+b,a-b,a*b,a&b,a|b,a^b);}",[[i,31-i] for i in range(32)])
+    test("fn main(n:i64,seed:i64)->i64{for i in range(n){seed=seed*5%97;seed+=1;}return seed;}",[[i,19] for i in (0,1,8,13,197)],False)
+    test("fn main(n:i64)->i64{let a=zeros(7);for i in range(n){a[i]=v14(i%32);}return zdist(a);}",[[1],[7],[8],[31]])
+    test("fn main() {let a=zeros(70000); for i in range(len(a)){a[i]=v14(4);}let h=zhist(a);print(h[4]);}",[[]])
+    for bit in range(14):
+        test(f"""fn main() {{
+           let a=zeros(33); for i in range(32) {{a[i]=v14(i);}}
+           let b=a;for i in range(33) {{b[i]=a[i]^{1<<bit}; print(a[i]);}}
+           assert(zinvalid(a)==33);print(dot(a,b));
+           for i in range(33) {{a[i]=b[i]^{1<<bit}; print(a[i]);}}
+           assert(zinvalid(a)==1);
+        }}""",[[]])
+print(HITS,'cross-backend cases passed')

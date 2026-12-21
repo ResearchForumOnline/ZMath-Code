@@ -1,0 +1,10 @@
+# Print your own small web page. Change the headlines and colours.
+fn main():
+    print("<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>")
+    print("<title>Signal Garden</title><style>body{background:#131e24;color:#faf1de;font:18px system-ui;margin:0;padding:7vw}h1{font:500 clamp(48px,9vw,120px)/.96 Georgia;letter-spacing:-.05em;margin:.3em 0}p{max-width:42ch}b{color:#86efd0;letter-spacing:.18em;font-size:.72em}svg{width:100%;max-height:210px;display:block}</style>")
+    print("<b>01 / A ZMATH CODE WEBSITE</b><h1>Signal<br>Garden.</h1><p>Thirty-two little signals. Every bar below is drawn from a balanced ZBA word.</p>")
+    print("<svg viewBox='0 0 640 150' role='img' aria-label='Thirty-two coloured bars'>")
+    for n in range(32):
+        let height = 16 + v14(n) % 123
+        print("<rect x='", n*20, "' y='", 146-height, "' width='14' rx='6' height='", height, "' fill='hsl(", 155+n*4, " 72% 70%)'/>")
+    print("</svg></html>")

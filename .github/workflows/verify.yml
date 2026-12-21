@@ -1,0 +1,111 @@
+name: Compile and verify
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 22
+    env:
+      PYTHONUTF8: "1"
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and test language
+        shell: bash
+        run: |
+          go mod verify
+          go vet ./...
+          go test -count=3 -cover ./...
+          go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/zmath-bin/" .
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          exe,=Path(os.environ['RUNNER_TEMP'],'zmath-bin').glob('*')
+          with open(os.environ['GITHUB_ENV'],'a') as f:print('ZMATH='+str(exe),file=f)
+          PY
+      - name: Compare bytecode, sealed and native executables
+        run: python tests/check.py
+      - name: Check JavaScript and TypeScript bindings
+        shell: bash
+        run: |
+          node tests/bindings.mjs
+          node tests/bindings.mts
+      - name: Check the optimized backend on Unix
+        if: runner.os != 'Windows'
+        env:
+          ZMATH_CC: clang
+        run: python tests/fast.py
+      - name: Exercise a clean local package install
+        shell: bash
+        run: python tests/install.py
+  playground:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+      - run: python3 tools/pages.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/pages
+      - uses: actions/deploy-pages@v4
+        id: deploy
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.0'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+      - run: python3 tools/package.py
+      - name: Verify checksums and publish all six archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist/release
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.0" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz SHA256SUMS.txt
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[]|[.digest,.name]|@tsv' > uploaded.tsv
+          while read -r digest name; do
+            grep -Fx "$(printf 'sha256:%s\t%s' "$digest" "$name")" uploaded.tsv
+          done < <(cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt)
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
