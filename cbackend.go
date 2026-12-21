@@ -368,7 +368,26 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			}
 			lines[pc] = out.String()[prev:]
 		}
+		fused := map[int]string{}
 		if bytesMode && os.Getenv("ZMATH_SCALAR") != "1" {
+			// Keep slow paths small. Duplicating inline vector code for
+			// every fallback can dwarf the checked hot loop.
+			for pc := range g.Code {
+				if !start[pc] {
+					continue
+				}
+				if fast := rowEnergy(g.Code, pc); fast != "" {
+					fused[pc] = fast
+					for k := pc + 2; k < g.Code[pc+1].D-2; k++ {
+						lines[k] = strings.Replace(lines[k], "=zm_dot8(", "=zm_checked_dot(", 1)
+					}
+				} else if fast := maskLoop(g.Code, pc, lines); fast != "" {
+					fused[pc] = fast
+					for k := pc + 2; k < g.Code[pc+1].D-2; k++ {
+						lines[k] = strings.Replace(lines[k], "=zm_eqmask(", "=zm_checked_mask(", 1)
+					}
+				}
+			}
 			groupProducts(g.Code, start, lines)
 		}
 		header := out.String()[:blockStart]
@@ -378,8 +397,7 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 			if start[j] && os.Getenv("ZMATH_SCALAR") != "1" {
 				if bytesMode {
 					out.WriteString(sparseSum(g.Code, j))
-					out.WriteString(maskLoop(g.Code, j, lines))
-					out.WriteString(rowEnergy(g.Code, j))
+					out.WriteString(fused[j])
 					out.WriteString(byteLoop(g.Code, j, lines))
 				} else {
 					out.WriteString(unrollSeries(g.Code, j, lines))

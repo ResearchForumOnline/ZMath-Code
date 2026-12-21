@@ -27,16 +27,16 @@ func maskLoop(code []instruction, pc int, lines []string) string {
 		return ""
 	}
 	type match struct {
-		at, offset int
-		literal    int64
+		offset  int
+		literal int64
 	}
 	constants := map[int]int64{}
 	offsets := map[int]int{idx: 0}
 	matches := map[int]match{}
 	vec, span, cost := -1, 0, end-pc
 	body := append([]string{}, lines[pc+2:end-2]...)
-	// The fast path may elide temporary comparison results used just
-	// once. The final ordinary iteration restores all visible registers.
+	// Keep each assignment intact. Let the C optimizer discard dead
+	// comparisons only when the intermediate results are unobservable.
 	uses := map[int]int{}
 	for _, q := range code[pc+2 : end-2] {
 		uses[q.A]++
@@ -74,8 +74,6 @@ func maskLoop(code []instruction, pc int, lines []string) string {
 			}
 		case "|":
 			if one && two && uses[q.A] == 1 && uses[q.B] == 1 && l.offset == r.offset {
-				body[l.at] = ""
-				body[r.at] = ""
 				body[j] = fmt.Sprintf("r%d=zm_either(r%d.p+r%d+%d,%d,%d);\n", q.D, vec, idx, l.offset, l.literal, r.literal)
 			}
 		case "builtin":
@@ -92,7 +90,7 @@ func maskLoop(code []instruction, pc int, lines []string) string {
 				}
 				span = max(span, start+64)
 				cost += 64
-				matches[q.D] = match{j, start, lit}
+				matches[q.D] = match{start, lit}
 				body[j] = fmt.Sprintf("r%d=zm_compare_span(r%d,r%d+%d,%d,64,0);\n", q.D, vec, idx, start, lit)
 			case "parity64", "popcount", "ctz":
 			default:
@@ -110,15 +108,13 @@ func maskLoop(code []instruction, pc int, lines []string) string {
 			return ""
 		}
 	}
-	return fmt.Sprintf(`/* Grouped mask spans. Retain one full checked iteration. */
-if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n && r%[4]d-r%[3]d>%[2]d){
-    I chunks=(r%[4]d-r%[3]d-1)/%[2]d;
-    if(budget>=chunks*%[6]d){
-        charge(chunks*%[6]d);
-        for(I k=0;k<chunks;k++){
-            r%[7]d=1;
-%[8]s            r%[3]d+=%[2]d;
-        }
+	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
+if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){
+    I chunks=(r%[4]d-r%[3]d)/%[2]d;
+    charge(chunks*%[6]d);
+    for(I k=0;k<chunks;k++){
+        r%[7]d=1;
+%[8]s        r%[3]d+=%[2]d;
     }
 }
 `, step, span, idx, limit, vec, cost, t.D, strings.Join(body, ""))

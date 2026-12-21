@@ -1,2 +1,2 @@
-04
-Pass fuel on the stack, fuse row-energy reductions and mask scans, lower symmetric five-tap filters and use vector stream reductions. The .zm source and all measurement inputs and controls remain identical to round 03. Score the first complete correct run.
+05
+Pack pairs for AVX2, use parallel Arm and wide bitmap accumulators, handle complete mask spans, and move fallback operations out of line. Identical .zm source and protocol. Score the first complete correct run.

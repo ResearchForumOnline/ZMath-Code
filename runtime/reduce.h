@@ -140,6 +140,18 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
     total=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
 #elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t s=vdupq_n_u32(0);
+#ifdef __ARM_FEATURE_DOTPROD
+    /* Keep multiple live accumulators to avoid serializing one dot
+     * per vector behind the preceding vector. */
+    uint32x4_t partial[4]={0};
+    for(;i+64<=n;i+=64){
+        for(int j=0;j<4;j++){
+            uint8x16_t x=vld1q_u8(v.p+a+i+16*j), y=vld1q_u8(v.p+b+i+16*j);
+            partial[j]=vdotq_u32(partial[j],vabdq_u8(x,y),vdupq_n_u8(1));
+        }
+    }
+    s=vaddq_u32(vaddq_u32(partial[0],partial[1]),vaddq_u32(partial[2],partial[3]));
+#endif
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(v.p+a+i), y=vld1q_u8(v.p+b+i);
 #ifdef __ARM_FEATURE_DOTPROD
@@ -171,13 +183,26 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
         sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(v.p+a+i))));
     total=vaddvq_u32(sum);
 #elif defined(ZM_BYTES) && defined(__AVX512VPOPCNTDQ__)
-    __m512i count=_mm512_setzero_si512();
-#ifdef __clang__
-#pragma clang loop unroll_count(4)
-#endif
+    __m512i sums[4]={0};
+    for(;i+256<=n;i+=256){
+        for(int j=0;j<4;j++){
+            __m512i w=_mm512_loadu_si512(v.p+a+i+64*j);
+            sums[j]=_mm512_add_epi64(sums[j],_mm512_popcnt_epi64(w));
+        }
+    }
+    __m512i count=_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
+                                   _mm512_add_epi64(sums[2],sums[3]));
     for(;i+64<=n;i+=64)
         count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_loadu_si512(v.p+a+i)));
+#if defined(__AVX512BW__)
+    if(i<n){
+        __mmask64 valid=(UINT64_C(1)<<(n-i))-1;
+        count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_maskz_loadu_epi8(valid,v.p+a+i)));
+    }
+    return _mm512_reduce_add_epi64(count);
+#else
     total=_mm512_reduce_add_epi64(count);
+#endif
 #elif defined(ZM_BYTES) && defined(__AVX2__)
     const __m256i table=_mm256_setr_epi8(0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,
                                          0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4);
@@ -212,6 +237,27 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
 }
 
 #ifdef ZM_BYTES
+/* When a guarded loop cannot run, retain the input checks and exact
+ * operation order. Share one small leaf rather than copying the SIMD
+ * expansion at every fallback call site. */
+#if defined(__clang__) || defined(__GNUC__)
+#define ZM_SLOW __attribute__((noinline,cold))
+#else
+#define ZM_SLOW
+#endif
+static ZM_SLOW I zm_checked_dot(ZM_FUEL V v,I a,I b,I n){
+    zm_byte_bounds(ZM_PASS v,a,b,n);
+    I s=0;
+    for(I i=0;i<n;i++)s+=v.p[a+i]*v.p[b+i];
+    return s;
+}
+static ZM_SLOW I zm_checked_mask(ZM_FUEL V v,I a,I b,I n){
+    if((U)n>64 || a<0 || a>v.n-n)stop("invalid comparison span");
+    charge(n);
+    U result=0;
+    for(I i=0;i<n;i++)result|=(U)(v.p[a+i]==b)<<i;
+    return (I)result;
+}
 /* Four independent 64-byte dot products with a common left input.
  * Collapse four rows together, retaining all four exact 32-bit results.
  * Called only after all source spans have been checked and charged. */

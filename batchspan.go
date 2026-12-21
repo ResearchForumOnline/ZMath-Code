@@ -32,7 +32,7 @@ func groupProducts(code []instruction, start map[int]bool, lines []string) {
 			}
 			return value{k, 0, i}
 		}
-		if q.Op == "builtin" && q.S == "dot8" {
+		if q.Op == "builtin" && q.S == "dot8" && strings.Contains(lines[i], "=zm_dot8(") {
 			v, a := q.Args[0], q.Args[1]
 			b, w := get(q.Args[2]), get(q.Args[3])
 			if w.base < 0 && w.offset > 0 && w.offset <= 4096 && b.base >= 0 && b.offset >= 0 && b.offset <= maxCells && q.D != b.base && q.D != a && q.D != v {

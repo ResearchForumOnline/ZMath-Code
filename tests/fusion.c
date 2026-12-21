@@ -1,0 +1,55 @@
+/* Independent scalar checks for the emitted code. No timed inputs. */
+#include "vector.c"
+#include <assert.h>
+static unsigned char storage[1048576+64];
+static unsigned state=271828;
+static unsigned rnd(void){
+    state^=state<<13;state^=state>>17;state^=state<<5;
+    return state;
+}
+static U energy(const unsigned char *p,const unsigned char *q,int rows,int cols){
+    U total=0;
+    for(int r=0;r<rows;r++)for(int c=0;c<cols;c++){
+        U d=0;
+        for(int j=0;j<64;j++)d+=p[r*64+j]*q[c*64+j];
+        total+=d*d;
+    }
+    return total;
+}
+static void verify(const unsigned char *p,int n){
+    U correct[5]={0};
+    for(int i=0;i+1024<=n;i+=1024)correct[0]+=energy(p+i,p+i+512,8,8);
+    int inside=0;
+    for(int i=0;i<n;i++){
+        if(i<n/2)correct[1]+=abs(p[i]-p[i+n/2]);
+        for(int j=0;j<8;j++)correct[2]+=(p[i]>>j)&1;
+        if(i+4<n)correct[3]+=abs(p[i]-4*p[i+1]+6*p[i+2]-4*p[i+3]+p[i+4]);
+        if(p[i]==34)inside=!inside;
+        else if(!inside && (p[i]==10 || p[i]==44))correct[4]++;
+    }
+    for(int t=0;t<5;t++){
+        U y=(U)zmath_bytes(p,n,t+1);
+        if(y!=correct[t]){
+            fprintf(stderr,"task %d length %d: %" PRIu64 " vs %" PRIu64 "\n",t+1,n,y,correct[t]);
+            exit(2);
+        }
+    }
+}
+int main(void){
+    int cases=0;
+    for(int pat=0;pat<6;pat++){
+        for(size_t i=0;i<sizeof storage;i++){
+            storage[i]=(uint8_t)(pat==0?255:pat==1?0:pat==2?(i%2)*255:
+                       pat==3?"\n\",,\"\"\n,\r\"xx\""[rnd()%13]:pat==4?rnd():i);
+        }
+        for(int i=0;i<=520;i++) {verify(storage+i%64,i);cases++;}
+        const int lens[]={895,966,1023,1024,1025,2047,2048,2049,4095,16383,65537,526343,526344,526345,1048575,1048576};
+        for(unsigned j=0;j<sizeof lens/sizeof *lens;j++){verify(storage+(rnd()%64),lens[j]);cases++;}
+        for(int rows=1;rows<=13;rows++)for(int cols=1;cols<=12;cols++){
+            V v={storage+rnd()%64,2048};
+            U want=energy(v.p+7,v.p+961,rows,cols);
+            if(zm_energy(v,7,961,rows,cols)!=want)return 3;
+        }
+    }
+    printf("%d independent results and 936 rectangular products passed.\n",5*cases);
+}
