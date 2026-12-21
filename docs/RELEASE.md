@@ -8,4 +8,6 @@ This release includes the typed language, V14 bytecode and interpreter, Studio, 
 
 Choose windows, linux or darwin (macOS). Use amd64 for x64 and arm64 for Apple silicon or other 64-bit ARM machines. [Installation and AI quickstart](https://github.com/ResearchForumOnline/ZMath-Code#install). The portable tools have no publisher signature or Apple notarization. Check SHA256SUMS.txt. Keep the notices with distributions.
 
+The [0.1.1 measurements](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50706164929) reproduced the lower median times for all five batched V14 tasks against the tested C, C++ and Rust implementations across three operating systems. Single launches on macOS gave mixed results. See the full comparison before drawing conclusions.
+
 [Language scope](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/docs/LANGUAGE.md) · [Measurements and limits](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/docs/PERFORMANCE.md) · [Privacy](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/PRIVACY.md)

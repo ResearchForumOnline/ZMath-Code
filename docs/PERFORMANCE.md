@@ -4,6 +4,8 @@
 
 ## Hosted measurements
 
+**Follow-up on 0.1.1.** The [web-output patch rerun](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50706164929) repeated the expanded protocol without a change to the numeric optimizer. All 45 batch medians again favored ZMath. Median batch times were 32.3% to 62.8% lower than the fastest reference for each task and host, measured as (reference − ZMath) / reference. All 45 paired median time ratios for single launches favored ZMath, with one interval including parity. Two independent time medians on macOS favored a reference. For mirrors C++ took 4.990 ms against 5.255 ms. For invalid words C took 4.737 ms against 4.933 ms. Those same paired comparisons favored ZMath in 69 and 68 of 101 trials respectively. Marginal medians and the median of paired ratios answer different questions. Single-launch results are sensitive to machine load. See [the three patch summaries](../bench/results/hosted).
+
 In the [expanded run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50704877371) the optimizing backend had lower median times in all 90 comparisons across five tasks, three controls, two modes and three hosts. Each batch handled 32 requests. Timings below are milliseconds per request from 31 batches or 101 single-process launches per task. Each trial used new inputs of 450,000 to 550,000 words. The single reference column is the lowest of the three separate medians. See [all timing summaries and paired intervals](../bench/results/hosted) for every control.
 
 | Host | Task | Batch ZMath | C17 | C++17 | Rust | Single ZMath | Single best reference |
