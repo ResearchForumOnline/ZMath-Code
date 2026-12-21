@@ -136,16 +136,16 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
 
-        /* One KiB of aligned input per trip, four independent sums. */
+        /* Half a KiB per trip. Limit serial cleanup to seven full vectors. */
         __m512i sums[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-        for(;i+1024<=n;i+=1024){
+        for(;i+512<=n;i+=512){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-            for(int j=0;j<16;j++){
+            for(int j=0;j<8;j++){
                 __m512i x=_mm512_loadu_si512(left+i+64*j);
                 __m512i y=_mm512_loadu_si512(right+i+64*j);
                 sums[j%4]=_mm512_add_epi64(sums[j%4],_mm512_sad_epu8(x,y));
@@ -215,19 +215,22 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t s=vdupq_n_u32(0);
 #ifdef __ARM_FEATURE_DOTPROD
-    /* Each 256-byte group uses 16 independent accumulators. Each
-     * lane sum is bounded by 255 times the vector length. */
-    uint32x4_t partial[16]={0};
+    /* Reuse eight dot-product accumulators in two waves. Each lane
+     * is bounded by 255 times the vector length, below 2^28. */
+    uint32x4_t partial[8]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
     for(;i+256<=n;i+=256){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
         for(int j=0;j<16;j++){
             uint8x16_t x=vld1q_u8(left+i+16*j),y=vld1q_u8(right+i+16*j);
-            partial[j]=vdotq_u32(partial[j],vabdq_u8(x,y),vdupq_n_u8(1));
+            partial[j%8]=vdotq_u32(partial[j%8],vabdq_u8(x,y),vdupq_n_u8(1));
         }
     }
-    for(int j=0;j<16;j++)s=vaddq_u32(s,partial[j]);
+    for(int j=0;j<4;j++)s=vaddq_u32(s,vaddq_u32(partial[j],partial[j+4]));
 #endif
     for(;i+16<=n;i+=16) {
         uint8x16_t x=vld1q_u8(left+i), y=vld1q_u8(right+i);

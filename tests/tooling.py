@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
     import hashlib
     task=Path(__file__).resolve().parents[1]/'bench/general/task.zm'
     run('emit-bytes',task,'-o','generated.c')
-    assert hashlib.sha256((root/'generated.c').read_bytes()).hexdigest()=='5b0ea74c239421e4fb7dd42540d05be7923f8e96ab5733c25a7751712b753cf2'
+    assert hashlib.sha256((root/'generated.c').read_bytes()).hexdigest()=='f97a7804cc5d4b023e288be5cee61d68fe85c628e799cb4c73f255df4fab961a'
     run('pkg','add','std:stats')
     assert 'stats 1.0.0' in run('pkg','list')
     run('pkg','verify')

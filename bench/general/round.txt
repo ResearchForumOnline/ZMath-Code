@@ -1,2 +1,2 @@
-37
-Combine independent Arm mask counts, bound eight pairs of filter responses before widening and form AVX2 carry inputs independently. Fixed protocol and first complete correct run.
+38
+Shorten AVX-512 distance cleanup and reuse eight Arm dot accumulators in two waves. Fixed protocol and first complete correct run.
