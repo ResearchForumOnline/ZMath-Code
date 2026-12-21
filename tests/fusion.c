@@ -100,6 +100,27 @@ int main(void){
         }
     }
     printf("%d alignment and bit count checks passed.\n",bit_checks);
+    /* Exercise changes of parity across both 64-byte halves and every
+     * block of an interleaved group. Include partial groups at exit. */
+    int scans=0;
+    for(int i=0;i<4096;i++)storage[i]=(uint8_t)"x\n,,xx,\r"[i%8];
+    for(int edge=64;edge<=2048;edge+=64){
+        for(int j=edge-3;j<=edge+3;j++){
+            uint8_t old=storage[j];
+            storage[j]=34;
+            for(int n=edge-3;n<=edge+135;n++){
+                I inside=0,want=0;
+                for(int k=0;k<n;k++){
+                    if(storage[k]==34)inside=!inside;
+                    else if(!inside && (storage[k]==44 || storage[k]==10))want++;
+                }
+                if(zmath_bytes(storage,n,5)!=want)return 8;
+                scans++;
+            }
+            storage[j]=old;
+        }
+    }
+    printf("%d quote-boundary scans passed.\n",scans);
     for(int pat=0;pat<6;pat++){
         for(size_t i=0;i<sizeof storage;i++){
             storage[i]=(uint8_t)(pat==0?255:pat==1?0:pat==2?(i%2)*255:

@@ -165,7 +165,18 @@ static ZM_SHORT I zm_either(const uint8_t *p,uint8_t a,uint8_t b){
     uint8x16_t m[4];
     for(int j=0;j<4;j++){
         uint8x16_t x=vld1q_u8(p+16*j);
-        m[j]=vandq_u8(weights,vorrq_u8(vceqq_u8(x,vdupq_n_u8(a)),vceqq_u8(x,vdupq_n_u8(b))));
+        /* Two literals with equal parity are exactly the endpoints at
+         * distance |a-b|/2 from their integral midpoint. Use unsigned
+         * distance so high bytes and values near zero cannot wrap. */
+        uint8x16_t hit;
+        if(!((a^b)&1)){
+            uint8_t mid=(uint8_t)(((unsigned)a+b)/2);
+            uint8_t radius=(uint8_t)(a>mid?a-mid:mid-a);
+            hit=vceqq_u8(vabdq_u8(x,vdupq_n_u8(mid)),vdupq_n_u8(radius));
+        }else{
+            hit=vorrq_u8(vceqq_u8(x,vdupq_n_u8(a)),vceqq_u8(x,vdupq_n_u8(b)));
+        }
+        m[j]=vandq_u8(weights,hit);
     }
     uint8x16_t v=vpaddq_u8(vpaddq_u8(m[0],m[1]),vpaddq_u8(m[2],m[3]));
     return (I)vget_lane_u64(vreinterpret_u64_u8(vpadd_u8(vget_low_u8(v),vget_high_u8(v))),0);

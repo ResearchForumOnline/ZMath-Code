@@ -1,2 +1,2 @@
-10
-Align long bitmap scans and use paired nibble distances on AVX2, masked heads on AVX512 and wide dot accumulators on Arm. Same .zm source and protocol. Score the first complete correct run.
+11
+Interleave short mask loops and lower same-parity alternatives to a midpoint-distance test on Arm. Same .zm source and protocol. Score the first complete correct run.
