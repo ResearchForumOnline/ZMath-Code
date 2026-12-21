@@ -1,2 +1,2 @@
-25
-Compact Linux AVX2 matrix preparation and process eight pairs of 32-byte vectors per distance loop. Preserve Windows from 22, Apple Arm and VBMI from 24. Original protocol, first complete correct run.
+26
+Pack Apple Arm masks with signed dot products and no outer loop cloning. Keep compact Linux panels, revert larger AVX2 distance grouping. Original protocol, first complete correct run.

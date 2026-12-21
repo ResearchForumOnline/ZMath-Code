@@ -96,6 +96,24 @@ int main(int argc,char **argv){
         if(b/64==i/64)want|=UINT64_C(1)<<(b%64);
         if((U)zm_either(storage+i,(uint8_t)a,(uint8_t)b)!=want)return 4;
     }
+    /* Every position, its complement and every repeated 8-bit mask.
+     * Check equality, inequality and a two-literal union. */
+    unsigned saved=state;
+    for(int t=0;t<32768;t++){
+        U hi=rnd(),lo=rnd();
+        U mask=t<64?UINT64_C(1)<<t:t<128?~(UINT64_C(1)<<(t-64)):
+               t<384?UINT64_C(0x0101010101010101)*(t-128):(hi<<32)|lo;
+        for(int j=0;j<64;j++){
+            storage[j]=(mask>>j)&1?10:34;
+            storage[64+j]=(mask>>j)&1?10:44;
+        }
+        V v={storage,128};
+        if((U)zm_compare_span(v,0,10,64,0)!=mask ||
+           (U)zm_compare_span(v,0,64,64,1)!=~mask ||
+           (U)zm_either(storage,10,44)!=mask)return 15;
+    }
+    state=saved;
+    puts("32768 independent mask patterns passed.");
     for(int i=0;i<2048;i++)storage[i]=(uint8_t)rnd();
     for(int a=0;a<64;a++)for(int b=0;b<64;b++){
         V v={storage,2048};

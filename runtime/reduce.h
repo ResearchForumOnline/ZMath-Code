@@ -209,18 +209,11 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
     }
-#if defined(__linux__) && defined(__clang__)
-    /* Two visits to each accumulator per loop on Linux AVX2. */
-    enum { vectors=8 };
-#pragma clang loop unroll(disable)
-#else
-    enum { vectors=4 };
-#endif
-    for(;i+32*vectors<=n;i+=32*vectors){
-        for(int j=0;j<vectors;j++){
+    for(;i+128<=n;i+=128){
+        for(int j=0;j<4;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
-            lanes[j%4]=_mm256_add_epi64(lanes[j%4],_mm256_sad_epu8(x,y));
+            lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
         }
     }
     __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
