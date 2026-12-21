@@ -74,6 +74,12 @@ Use a different folder name if one already exists. Press Ctrl+C to stop Studio.
 const qGuide = `ZMath Q | Local CPU simulator
 
   zmath q           Check all four pairs of bits
+  zmath q shell     Enter the circuit terminal
+  zmath q bell      Run a Bell circuit locally
+  zmath q "h 0; cx 0 1; shots 512"    Write a circuit on one line
+  zmath q program.zq    Run your own circuit file
+  zmath q "zry 0 7; mirror 0 7; probs"    Try a V14 inverse
+  zmath import program.zq    Inspect its compiled ZMath source
   zmath q 1 0       Predict whether two bits differ
   zmath q --code    See the complete ZMath source
   zmath q digit     Read a digit with trained V14 weights
@@ -99,6 +105,18 @@ func runQ(out io.Writer, args []string) error {
 			fmt.Fprint(out, source)
 			return nil
 		}
+	}
+	if len(args) > 0 && !(len(args) == 2 && (args[0] == "0" || args[0] == "1")) {
+		src, e := quantumSource(strings.Join(args, " "))
+		if e != nil {
+			return e
+		}
+		res := processZM(request{Action: "run", Source: src}, DefaultBudget)
+		if !res.OK {
+			return errors.New(res.Error)
+		}
+		fmt.Fprint(out, res.Output)
+		return nil
 	}
 	entry := "main"
 	var values []int64

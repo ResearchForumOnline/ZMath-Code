@@ -9,6 +9,8 @@ import (
 
 func dialect(path string) string {
 	switch strings.ToLower(filepath.Ext(path)) {
+	case ".zq":
+		return "zq"
 	case ".py", ".zpy":
 		return "py"
 	case ".js", ".mjs", ".zjs":
@@ -63,6 +65,9 @@ func prepare(src, lang string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 func translate(src, lang string) (string, error) {
+	if lang == "zq" {
+		return quantumSource(src)
+	}
 	if lang == "zm" {
 		return "", fmt.Errorf("choose a .py, .js, .ts, .c or .cpp source file")
 	}

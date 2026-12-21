@@ -1,0 +1,6 @@
+# Two qubits. The rightmost bit is qubit zero.
+h 0
+cx 0 1
+shots 1024
+seed 42
+v14

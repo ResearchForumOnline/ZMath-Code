@@ -35,7 +35,14 @@ Use signed inputs -16..15. No physical processor or quantum service is contacted
 In the VM and the Go native backend, dot and zdot schedule four lanes automatically.
 Use dot(x,w) for integer vectors. For signed V14, store pack5(value) in each vector cell and use zdot(x,w).
 Never pass raw five-bit payloads to zdot or pre-encode ordinary dot arguments.
-Use zmath q to try simulated gates and zmath q digit to try local digit recognition.
+Use zmath q shell to code circuits and zmath q digit for offline digit recognition.
+For a quantum circuit, create a .zq file with one instruction per line. Example lines are h 0, cx 0 1, shots 1024 and seed 42.
+Use zmath check file.zq then zmath run file.zq. Use zmath import file.zq to inspect the .zm translation.
+A JSON bridge request may set language to zq and source to the circuit. It runs on the CPU.
+Supported gates are h, x, z, s, t, rx, ry, rz, cx, cz, swap, bell and ghz. Angles accept radians or pi/2.
+Use zry 0 7 and mirror 0 7 for opposite V14 rotations. Add v14 to label up to five qubits.
+Use probs instead of shots and seed for probabilities. In .zm use qsample(shots,seed) after qinit for a histogram vector.
+When asked for a .zm program, use ordinary .zm functions. Keep .zq syntax in .zq files only.
 The profiler separates automatic lane products from manual macs().
 Use zmath emit-bytes for read-only C17 host buffers. See docs/BYTE-KERNELS.md for entry types, memory limits and a complete example.
 On desktop, put use NAME on its own line before code to import a locked function library.

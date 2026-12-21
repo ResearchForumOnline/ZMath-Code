@@ -27,7 +27,7 @@ func strict(data []byte, v any) error {
 func toolInfo() []obj {
 	out := []obj{}
 	for _, t := range []struct{ n, desc string }{{"check", "Type check ZMath Code without running it."}, {"run", "Run a bounded ZMath program with numeric arguments. No files or network."}, {"translate", "Import a small supported numeric source file into ZMath syntax."}} {
-		props := obj{"source": obj{"type": "string", "maxLength": maxSource}, "language": obj{"type": "string", "enum": []string{"zm", "py", "c", "cpp", "js", "ts"}}}
+		props := obj{"source": obj{"type": "string", "maxLength": maxSource}, "language": obj{"type": "string", "enum": []string{"zm", "py", "c", "cpp", "js", "ts", "zq"}}}
 		if t.n == "run" {
 			props["entry"] = obj{"type": "string"}
 			props["vectors"] = obj{"type": "array", "maxItems": maxArity, "items": obj{"type": "array", "items": obj{"type": "integer"}}}

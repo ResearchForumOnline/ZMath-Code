@@ -19,6 +19,7 @@ import (
 const help = "ZMath Code " + version + `
 Start here
   zmath shell                          Type code one line at a time
+  zmath q shell                        Code a quantum circuit one gate at a time
   zmath q                              Try automatic V14 lanes and two simulated qubits
   zmath learn                          Take five tiny lessons in the terminal
   zmath guide                          Print a quick guide for beginners
@@ -308,6 +309,15 @@ func cli(a []string) error {
 	case "pkg":
 		return packageCLI(".", a, os.Stdout)
 	case "q":
+		if len(a) == 1 && a[0] == "shell" {
+			return circuitShell(os.Stdin, os.Stdout)
+		}
+		if len(a) == 2 && a[0] == "run" && strings.EqualFold(filepath.Ext(a[1]), ".zq") {
+			return cli([]string{"run", a[1]})
+		}
+		if len(a) == 1 && strings.EqualFold(filepath.Ext(a[0]), ".zq") {
+			return cli([]string{"run", a[0]})
+		}
 		return runQ(os.Stdout, a)
 	case "shell", "repl", "learn":
 		if len(a) > 0 {

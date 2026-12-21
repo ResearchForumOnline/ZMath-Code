@@ -113,7 +113,7 @@ func process(q request, fuel int64) reply {
 	}
 	if q.Language != "" && q.Language != "zm" {
 		switch q.Language {
-		case "py", "js", "ts", "cpp", "c":
+		case "py", "js", "ts", "cpp", "c", "zq":
 		default:
 			return negative(errors.New("unsupported source language"))
 		}

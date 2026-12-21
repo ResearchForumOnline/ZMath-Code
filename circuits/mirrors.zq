@@ -1,0 +1,7 @@
+# A pair and its mirror undo one another between two Hadamard gates.
+h 0
+zry 0 −0 0
+mirror 0 −0 0
+h 0
+probs
+v14

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"math/bits"
+	"math/rand/v2"
 	"os"
 	"strconv"
 	"strings"
@@ -341,6 +342,52 @@ func (m *machine) gate(name string, a []int64) {
 		}
 	}
 }
+
+// qsample returns a new histogram of independent simulated preparations.
+// The current amplitudes are neither measured in place nor modified.
+// PCG is a deterministic simulation source. Never use it for key material.
+func (m *machine) sampleQ(shots, seed int64) int64 {
+	n := len(m.q)
+	if n == 0 {
+		m.stop("qsample needs qinit")
+	}
+	if shots < 1 || shots > 1000000 {
+		m.stop("shots must be 1 through 1000000")
+	}
+	// One pass over the amplitudes plus at most log2(n)+1 probes
+	// per shot. The output vector has its own allocation charge.
+	m.charge(int64(n) + shots*int64(bits.Len(uint(n))))
+	out := m.alloc(int64(n))
+	histogram := m.vector(out)
+	cumulative := make([]float64, n)
+	total := 0.0
+	for i, x := range m.q {
+		total += norm(x)
+		cumulative[i] = total
+	}
+	if !(total > 0) || math.IsInf(total, 0) {
+		m.stop("invalid quantum state")
+	}
+	rng := rand.NewPCG(uint64(seed), 0x5a4d41544851)
+	for j := int64(0); j < shots; j++ {
+		u := float64(rng.Uint64()>>11) * (1.0 / (1 << 53)) * total
+		if u >= total {
+			u = math.Nextafter(total, 0)
+		}
+		lo, hi := 0, n-1
+		for lo < hi {
+			mid := lo + (hi-lo)/2
+			if u < cumulative[mid] {
+				hi = mid
+			} else {
+				lo = mid + 1
+			}
+		}
+		histogram[lo]++
+	}
+	return out
+}
+
 func norm(x complex128) float64 { return real(x)*real(x) + imag(x)*imag(x) }
 func (m *machine) expect(mask int) int64 {
 	m.charge(int64(len(m.q)))
@@ -370,7 +417,7 @@ var intrinsic = map[string]string{
 	"zdist":    "iv",
 	"zmirrors": "iv", "zcenter": "wv", "zinvalid": "iv", "zdot": "ivv", "zhist": "vv",
 	"z5": "wi", "from14": "wi", "raw14": "iw", "value5": "iw", "first": "iw", "second": "iw",
-	"qinit": "-i", "h": "-i", "x": "-i", "z": "-i", "ry": "-if", "rz": "-if", "cx": "-ii", "cz": "-ii",
+	"qsample": "vii", "qinit": "-i", "h": "-i", "x": "-i", "z": "-i", "ry": "-if", "rz": "-if", "cx": "-ii", "cz": "-ii",
 	"prob": "fi", "ez": "fi", "ezz": "fii", "gates": "i",
 	"sqrt": "ff", "sin": "ff", "cos": "ff", "exp": "ff", "tanh": "ff", "floor": "ff", "round": "ff",
 	"f64": "fi", "i64": "if", "assert": "-i", "min": "iii", "max": "iii",
@@ -543,6 +590,8 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 			}
 		}
 		return int64(mask)
+	case "qsample":
+		return m.sampleQ(a[0], a[1])
 	case "qinit":
 		m.resetQ(a[0])
 	case "h", "x", "z", "ry", "rz", "cx", "cz":

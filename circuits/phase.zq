@@ -1,0 +1,5 @@
+# Rotate one qubit around Z, then interfere the two paths.
+h 0
+rz 0 pi/3
+h 0
+probs

@@ -2,6 +2,9 @@
 
 **Ask your AI to code with ZMath Code.** Build a website, make a calculator or experiment with a simulated chip. Start with a working example, change the code and see the result.
 
+On the development branch, try [ZMath Q](docs/Q.md). Type your first circuit in the local terminal with `zmath q shell` or run `zmath q digit` for offline classification. All quantum operations are CPU simulations.
+
+
 [Open the browser playground](https://researchforumonline.github.io/ZMath-Code/) · [Edit on github.dev](https://github.dev/ResearchForumOnline/ZMath-Code) · [Download](https://github.com/ResearchForumOnline/ZMath-Code/releases) · [Language](docs/LANGUAGE.md) · [AI and bindings](docs/INTEROP.md) · [Benchmarks](docs/PERFORMANCE.md)
 
 **ZBA = Zero Boundary Algebra.** Shafaet Brady Hussain's six symbols drive a 32-word signal vocabulary. This language gives the vocabulary a type, arithmetic, a VM instruction set, a file format and a compiler that can optimize programs containing those words. It runs on conventional computers.
