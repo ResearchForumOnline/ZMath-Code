@@ -135,24 +135,23 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-        /* Each SAD lane has a zero high half. Even all differences in
-         * the 2^20-byte input together fit in 28 bits. The aligned main
-         * span never reads beyond n. Stripe twelve blocks over four sums. */
+
+        /* One KiB of aligned input per trip, four independent sums. */
         __m512i sums[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-        for(;i+768<=n;i+=768){
+        for(;i+1024<=n;i+=1024){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-            for(int j=0;j<12;j++){
-                __m512i x=_mm512_load_si512(left+i+64*j);
+            for(int j=0;j<16;j++){
+                __m512i x=_mm512_loadu_si512(left+i+64*j);
                 __m512i y=_mm512_loadu_si512(right+i+64*j);
-                sums[j%4]=_mm512_add_epi32(sums[j%4],_mm512_sad_epu8(x,y));
+                sums[j%4]=_mm512_add_epi64(sums[j%4],_mm512_sad_epu8(x,y));
             }
         }
-        for(int j=0;j<4;j++)s=_mm512_add_epi32(s,sums[j]);
+        for(int j=0;j<4;j++)s=_mm512_add_epi64(s,sums[j]);
     }
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);
@@ -169,6 +168,8 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #elif defined(ZM_BYTES) && defined(__AVX2__)
     const __m256i pos=_mm256_setr_epi8(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
                                       16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31);
+    /* SAD yields zeros in the upper 32 bits of each 64-bit lane.
+     * Even 2^20 maximal octets total less than 2^28. */
     __m256i lanes[4]={0};
     if(n>=128){
         I lead=(I)((0-(uintptr_t)(left))&31);
@@ -180,11 +181,17 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
     }
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
     for(;i+128<=n;i+=128){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
         for(int j=0;j<4;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
-            lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
+            lanes[j%4]=_mm256_add_epi32(lanes[j%4],_mm256_sad_epu8(x,y));
         }
     }
     __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
@@ -304,14 +311,21 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
         }
     }
 #endif
-    for(;i+256<=n;i+=256){
-        for(int j=0;j<4;j++){
-            __m512i w=_mm512_loadu_si512(input+i+64*j);
-            sums[j]=_mm512_add_epi64(sums[j],_mm512_popcnt_epi64(w));
+
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(;i+1024<=n;i+=1024){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+        for(int j=0;j<16;j++){
+            __m512i x=_mm512_loadu_si512(input+i+64*j);
+            sums[j%4]=_mm512_add_epi64(sums[j%4],_mm512_popcnt_epi64(x));
         }
     }
-    __m512i count=_mm512_add_epi64(_mm512_add_epi64(sums[0],sums[1]),
-                                   _mm512_add_epi64(sums[2],sums[3]));
+    __m512i count=_mm512_setzero_si512();
+    for(int j=0;j<4;j++)count=_mm512_add_epi64(count,sums[j]);
     for(;i+64<=n;i+=64)
         count=_mm512_add_epi64(count,_mm512_popcnt_epi64(_mm512_loadu_si512(input+i)));
 #if defined(__AVX512BW__)

@@ -1,2 +1,2 @@
-35
-Emit exact constant V14 tags with no startup scatter for C17. Keep the live first prefix and shorten only the validated outgoing carry, with five-way AVX2 grouping. Retain the R34 sliding pair filter. No changes to tasks, controls, driver, scoring or schedule. First complete correct run.
+36
+Reuse both 8-byte halves of loaded Arm I8MM row pairs, stripe aligned AVX-512 reductions across four totals per KiB, and use bounded AVX2 SAD accumulators. Fixed protocol and first complete correct run.

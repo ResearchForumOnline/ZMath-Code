@@ -104,29 +104,44 @@ static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
 #endif
 #if defined(__aarch64__) && defined(__ARM_FEATURE_MATMUL_INT8) && defined(__ARM_NEON) && __BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__
 #define ZM_I8MM 1
-/* Pack two 8-byte fragments. UMMLA forms four unsigned dot products:
- * two rows of the left grid against two rows of the transposed right.
- * Two independent 4-by-8 blocks give a small live register set. */
-static ZM_SHORT uint8x16_t zm_pairrows(const uint8_t *p){
-    return vcombine_u8(vld1_u8(p),vld1_u8(p+64));
-}
+/* Each pair of 16-byte rows supplies two 8-byte dot-product groups.
+ * Zip the lower and upper halves separately to reuse each row load.
+ * The four-by-four accumulator bank covers all 64 output cells. */
 static ZM_SHORT U zm_i8mm_grid(const uint8_t *x,const uint8_t *y){
     uint64x2_t lo=vdupq_n_u64(0),hi=lo;
-    for(int r=0;r<8;r+=4){
-        uint32x4_t acc[2][4]={0};
+    {
+        uint32x4_t acc[4][4]={0};
 #ifdef __clang__
-#pragma clang loop unroll_count(2)
+#pragma clang loop unroll(disable)
 #endif
-        for(int k=0;k<64;k+=8){
-            uint8x16_t a=zm_pairrows(x+64*r+k);
-            uint8x16_t b=zm_pairrows(x+64*r+k+128);
+        for(int k=0;k<64;k+=16){
+            uint64x2_t al[4],ah[4];
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+            for(int i=0;i<4;i++){
+                uint64x2_t a=vreinterpretq_u64_u8(vld1q_u8(x+128*i+k));
+                uint64x2_t b=vreinterpretq_u64_u8(vld1q_u8(x+128*i+k+64));
+                al[i]=vzip1q_u64(a,b); ah[i]=vzip2q_u64(a,b);
+            }
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
             for(int j=0;j<4;j++){
-                uint8x16_t c=zm_pairrows(y+128*j+k);
-                acc[0][j]=vmmlaq_u32(acc[0][j],a,c);
-                acc[1][j]=vmmlaq_u32(acc[1][j],b,c);
+                uint64x2_t c=vreinterpretq_u64_u8(vld1q_u8(y+128*j+k));
+                uint64x2_t d=vreinterpretq_u64_u8(vld1q_u8(y+128*j+k+64));
+                uint8x16_t bl=vreinterpretq_u8_u64(vzip1q_u64(c,d));
+                uint8x16_t bh=vreinterpretq_u8_u64(vzip2q_u64(c,d));
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+                for(int i=0;i<4;i++){
+                    acc[i][j]=vmmlaq_u32(acc[i][j],vreinterpretq_u8_u64(al[i]),bl);
+                    acc[i][j]=vmmlaq_u32(acc[i][j],vreinterpretq_u8_u64(ah[i]),bh);
+                }
             }
         }
-        for(int i=0;i<2;i++)for(int j=0;j<4;j++){
+        for(int i=0;i<4;i++)for(int j=0;j<4;j++){
             uint32x4_t v=acc[i][j];
             lo=vmlal_u32(lo,vget_low_u32(v),vget_low_u32(v));
             hi=vmlal_high_u32(hi,v,v);
