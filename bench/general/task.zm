@@ -33,13 +33,16 @@ fn roughness(a: vec) -> i64:
 fn separators(a: vec) -> i64:
     let inside = 0
     let total = 0
-    let stop = len(a)/64*64
-    for i in range(0,stop,64):
-        let q = eqmask(a,i,34,64)
-        let delim = eqmask(a,i,44,64) | eqmask(a,i,10,64)
-        let mask = parity64(q) ^ inside
-        total += popcount(delim & ~mask)
-        inside = mask >> 63
+    let stop = len(a)/128*128
+    for i in range(0,stop,128):
+        let q0 = parity64(eqmask(a,i,34,64))
+        let q1 = parity64(eqmask(a,i+64,34,64))
+        let d0 = eqmask(a,i,44,64) | eqmask(a,i,10,64)
+        let d1 = eqmask(a,i+64,44,64) | eqmask(a,i+64,10,64)
+        let mask0 = q0 ^ inside
+        let mask1 = q1 ^ (mask0 >> 63)
+        total += popcount(d0 & ~mask0) + popcount(d1 & ~mask1)
+        inside = mask1 >> 63
     for i in range(stop,len(a)):
         let c = a[i]
         inside = inside ^ -(c==34)

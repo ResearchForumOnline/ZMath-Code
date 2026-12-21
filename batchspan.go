@@ -38,6 +38,7 @@ func groupProducts(code []instruction, start map[int]bool, lines []string) {
 			if w.base < 0 && w.offset > 0 && w.offset <= 4096 && b.base >= 0 && b.offset >= 0 && b.offset <= maxCells && q.D != b.base && q.D != a && q.D != v {
 				width, span := w.offset, b.offset+w.offset
 				group := []int{i}
+				displacements := []int64{b.offset}
 				constants := map[int]int64{}
 				offsets := map[int]int64{}
 				for j := i + 1; j < len(code) && j < i+192 && !start[j]; j++ {
@@ -57,6 +58,7 @@ func groupProducts(code []instruction, start map[int]bool, lines []string) {
 						}
 						span = max(span, off+width)
 						group = append(group, j)
+						displacements = append(displacements, off)
 					} else if k.Op != "const" && k.Op != "move" && k.Op != "+" && k.Op != "*" && k.Op != "-" {
 						break
 					}
@@ -74,6 +76,20 @@ func groupProducts(code []instruction, start map[int]bool, lines []string) {
 					original := strings.Join(lines[i:end+1], "")
 					for _, k := range group {
 						lines[k] = strings.Replace(lines[k], "=zm_dot8(", "=zm_dot8_core(", 1)
+					}
+					// Only contiguous groups whose complete spans have already
+					// been proven may use the four-output horizontal reduction.
+					for g := 0; width == 64 && g+3 < len(group); g += 4 {
+						off := displacements[g]
+						if displacements[g+1] != off+64 || displacements[g+2] != off+128 || displacements[g+3] != off+192 {
+							continue
+						}
+						for l := 0; l < 4; l++ {
+							k := group[g+l]
+							lines[k] = fmt.Sprintf("r%d=quad%d.x[%d];\n", code[k].D, g, l)
+						}
+						k := group[g]
+						lines[k] = fmt.Sprintf("zm_quartet quad%d=zm_four(r%d,r%d,r%d+%d);\n", g, v, a, b.base, off) + lines[k]
 					}
 					fast := strings.Join(lines[i:end+1], "")
 					clear(lines[i : end+1])

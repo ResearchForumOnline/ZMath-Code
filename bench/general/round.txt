@@ -1,2 +1,2 @@
-02
-Share dot product bounds with an exact fallback, use wider SIMD on supporting x64, unroll reductions and group Arm bit counts. Same inputs, timing, schedule and references. No mixed rounds.
+03
+Fuse adjacent byte dots into four-result reductions, keep narrower streaming paths and Arm bit counts, pair independent quote-mask scans. Same schedule and controls. Score this whole version.

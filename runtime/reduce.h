@@ -105,16 +105,11 @@ static ZM_SHORT I zm_dot8(V v,I a,I b,I n){
 static ZM_SHORT I zm_sad8(V v, I a, I b, I n) {
     zm_byte_bounds(v,a,b,n);
     I total=0,i=0;
-#if defined(ZM_BYTES) && defined(__AVX512BW__)
-    __m512i s=_mm512_setzero_si512();
-    for(;i+64<=n;i+=64){
-        __m512i x=_mm512_loadu_si512((const void*)(v.p+a+i));
-        __m512i y=_mm512_loadu_si512((const void*)(v.p+b+i));
-        s=_mm512_add_epi64(s,_mm512_sad_epu8(x,y));
-    }
-    total=_mm512_reduce_add_epi64(s);
-#elif defined(ZM_BYTES) && defined(__AVX2__)
+#if defined(ZM_BYTES) && defined(__AVX2__)
     __m256i s=_mm256_setzero_si256();
+    #ifdef __clang__
+    #pragma clang loop unroll_count(4)
+#endif
     for(;i+32<=n;i+=32) {
         __m256i x=_mm256_loadu_si256((const __m256i*)(v.p+a+i));
         __m256i y=_mm256_loadu_si256((const __m256i*)(v.p+b+i));
@@ -136,14 +131,7 @@ static ZM_SHORT I zm_sad8(V v, I a, I b, I n) {
 static ZM_SHORT I zm_bits8(V v, I a, I n) {
     zm_byte_bounds(v,a,a,n);
     I total=0,i=0;
-#if defined(ZM_BYTES) && defined(__AVX512VPOPCNTDQ__)
-    __m512i sum=_mm512_setzero_si512();
-    for(;i+64<=n;i+=64){
-        __m512i x=_mm512_loadu_si512((const void*)(v.p+a+i));
-        sum=_mm512_add_epi64(sum,_mm512_popcnt_epi64(x));
-    }
-    total=_mm512_reduce_add_epi64(sum);
-#elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
+#if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){
@@ -177,3 +165,53 @@ static ZM_SHORT I zm_bits8(V v, I a, I n) {
     for(;i<n;i++)total+=zm_popcount(zm_octet(v.p[a+i]));
     return total;
 }
+
+#ifdef ZM_BYTES
+/* Four independent 64-byte dot products with a common left input.
+ * Collapse four rows together, retaining all four exact 32-bit results.
+ * Called only after all source spans have been checked and charged. */
+typedef struct { uint32_t x[4]; } zm_quartet;
+static ZM_SHORT zm_quartet zm_four(V v,I a,I b) {
+    zm_quartet result;
+#if defined(__AVX2__)
+    __m256i rows[4];
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    __m512i x=_mm512_loadu_si512((const void*)(v.p+a));
+    __m512i bias=_mm512_slli_epi32(_mm512_dpbusd_epi32(
+        _mm512_setzero_si512(),x,_mm512_set1_epi8(1)),7);
+    for(int j=0;j<4;j++){
+        __m512i y=_mm512_loadu_si512((const void*)(v.p+b+j*64));
+        __m512i s=_mm512_dpbusd_epi32(bias,x,_mm512_xor_si512(y,_mm512_set1_epi8(-128)));
+        rows[j]=_mm256_add_epi32(_mm512_castsi512_si256(s),_mm512_extracti64x4_epi64(s,1));
+    }
+#else
+    for(int j=0;j<4;j++){
+        __m256i s=_mm256_setzero_si256();
+        for(int k=0;k<64;k+=16){
+            __m256i x=_mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(v.p+a+k)));
+            __m256i y=_mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)(v.p+b+64*j+k)));
+            s=_mm256_add_epi32(s,_mm256_madd_epi16(x,y));
+        }
+        rows[j]=s;
+    }
+#endif
+    __m256i u=_mm256_hadd_epi32(rows[0],rows[1]);
+    __m256i w=_mm256_hadd_epi32(rows[2],rows[3]);
+    __m256i s=_mm256_hadd_epi32(u,w);
+    _mm_storeu_si128((__m128i*)result.x,_mm_add_epi32(
+        _mm256_castsi256_si128(s),_mm256_extracti128_si256(s,1)));
+#elif defined(__aarch64__) && defined(__ARM_FEATURE_DOTPROD)
+    uint32x4_t rows[4];
+    for(int j=0;j<4;j++){
+        uint32x4_t s=vdupq_n_u32(0);
+        for(int k=0;k<64;k+=16)
+            s=vdotq_u32(s,vld1q_u8(v.p+a+k),vld1q_u8(v.p+b+j*64+k));
+        rows[j]=s;
+    }
+    vst1q_u32(result.x,vpaddq_u32(vpaddq_u32(rows[0],rows[1]),vpaddq_u32(rows[2],rows[3])));
+#else
+    for(int j=0;j<4;j++)result.x[j]=(uint32_t)zm_dot8_core(v,a,b+j*64,64);
+#endif
+    return result;
+}
+#endif
