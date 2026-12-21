@@ -1,2 +1,2 @@
-38
-Shorten AVX-512 distance cleanup and reuse eight Arm dot accumulators in two waves. Fixed protocol and first complete correct run.
+39
+Separate Arm matrix square sums and limit live column slices on the dot product path. Keep the round 38 distance scan. Fixed protocol and first complete correct run.

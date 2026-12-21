@@ -108,7 +108,9 @@ static inline U zm_paired8(const uint8_t *x,const uint8_t *y) {
  * Zip the lower and upper halves separately to reuse each row load.
  * The four-by-four accumulator bank covers all 64 output cells. */
 static ZM_SHORT U zm_i8mm_grid(const uint8_t *x,const uint8_t *y){
-    uint64x2_t lo=vdupq_n_u64(0),hi=lo;
+    /* Four row pairs can finish independently. Explicit pairwise
+     * reductions avoid a single chain of 32 widening additions. */
+    uint64x2_t squares[4]={0};
     {
         uint32x4_t acc[4][4]={0};
 #ifdef __clang__
@@ -141,13 +143,19 @@ static ZM_SHORT U zm_i8mm_grid(const uint8_t *x,const uint8_t *y){
                 }
             }
         }
-        for(int i=0;i<4;i++)for(int j=0;j<4;j++){
-            uint32x4_t v=acc[i][j];
-            lo=vmlal_u32(lo,vget_low_u32(v),vget_low_u32(v));
-            hi=vmlal_high_u32(hi,v,v);
+        for(int i=0;i<4;i++){
+            uint64x2_t lo=vdupq_n_u64(0),hi=lo;
+            for(int j=0;j<4;j++){
+                uint32x4_t v=acc[i][j];
+                lo=vmlal_u32(lo,vget_low_u32(v),vget_low_u32(v));
+                hi=vmlal_high_u32(hi,v,v);
+            }
+            squares[i]=vpaddq_u64(lo,hi);
         }
     }
-    return vaddvq_u64(vaddq_u64(lo,hi));
+    uint64x2_t a=vpaddq_u64(squares[0],squares[1]);
+    uint64x2_t b=vpaddq_u64(squares[2],squares[3]);
+    return vaddvq_u64(vaddq_u64(a,b));
 }
 #endif
 static inline U zm_energy(V v,I a,I b,I rows,I cols){
@@ -165,6 +173,10 @@ static inline U zm_energy(V v,I a,I b,I rows,I cols){
         for(;i+4<=rows;i+=4){
             for(I j=0;j<cols;j+=4){
                 uint32x4_t s[4][4]={0};
+                /* Only keep the current slices of the four columns live. */
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
                 for(int k=0;k<64;k+=16){
                     uint8x16_t y[4];
                     for(int c=0;c<4;c++)y[c]=vld1q_u8(v.p+b+64*(j+c)+k);
