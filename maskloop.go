@@ -109,12 +109,17 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 		}
 	}
 	if end < len(code) && wholeBlocks(code, pc, start, vec) == span {
+		pair := pairMaskCounts(code[pc+2:end-2], body)
 		carry := prefixCarry(code[pc+2:end-2], body, rangeEntry(code, pc, start, vec))
 		// Interleave independent loads and polynomial prefixes across
 		// several complete blocks. Cap the expansion on large bodies.
 		width := 2
 		if end-pc <= 64 && span <= 256 {
 			width = 4
+		}
+		armWidth := min(3, width)
+		if pair {
+			armWidth = width
 		}
 		avxWidth := width
 		if carry && width == 4 {
@@ -138,7 +143,7 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     r%[4]d=0;
     goto L%[7]d;
 }
-`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width, min(3, width), avxWidth)
+`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, width, armWidth, avxWidth)
 	}
 	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){
@@ -153,4 +158,31 @@ if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){
     }
 }
 `, step, span, idx, limit, vec, cost, t.D, strings.Join(body, ""))
+}
+
+// Combine two 64-bit counts when their source values are still available.
+// Preserve all intermediate results. Sixteen bytes contribute at most 128
+// bits to this horizontal sum, so an unsigned byte is sufficient.
+func pairMaskCounts(block []instruction, lines []string) bool {
+	live := map[int]int{}
+	paired := false
+	for j, q := range block {
+		if q.Op == "+" {
+			a, ok := live[q.A]
+			b, other := live[q.B]
+			if ok && other {
+				lines[j] = fmt.Sprintf("#if defined(__aarch64__) && defined(__ARM_NEON)\nr%d=(I)vaddvq_u8(vcntq_u8(vreinterpretq_u8_u64(vcombine_u64(vcreate_u64((U)r%d),vcreate_u64((U)r%d)))));\n#else\n%s#endif\n", q.D, a, b, lines[j])
+				paired = true
+			}
+		}
+		for d, x := range live {
+			if q.D == d || q.D == x {
+				delete(live, d)
+			}
+		}
+		if q.Op == "builtin" && q.S == "popcount" && len(q.Args) == 1 && q.D != q.Args[0] {
+			live[q.D] = q.Args[0]
+		}
+	}
+	return paired
 }

@@ -49,10 +49,38 @@ static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
 static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
     uint32x4_t sum=vdupq_n_u32(0);
     uint8x8_t center=vdup_n_u8((uint8_t)m);
+    I j=0;
+    /* Both nonnegative contributions are at most 8*255. Each
+     * absolute response fits 2040, so 8 pairs need at most 32640.
+     * Delay the widening reduction until the eighth vector. */
+    if(k>=0 && k<=4 && m>=0 && m<=6){
 #ifdef __clang__
-#pragma clang loop unroll_count(4)
+#pragma clang loop unroll(disable)
 #endif
-    for(I j=0;j<blocks;j++){
+        for(;j+8<=blocks;j+=8){
+            uint16x8_t subtotal=vdupq_n_u16(0);
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+            for(int lane=0;lane<8;lane++){
+                const uint8_t *s=p+(j+lane)*16;
+                uint8x16_t a=vld1q_u8(s),b=vld1q_u8(s+1),c=vld1q_u8(s+2),d=vld1q_u8(s+3),e=vld1q_u8(s+4);
+                uint16x8_t x=vaddl_u8(vget_low_u8(a),vget_low_u8(e));
+                uint16x8_t y=vaddl_high_u8(a,e);
+                x=vmlal_u8(x,vget_low_u8(c),center);
+                y=vmlal_u8(y,vget_high_u8(c),center);
+                uint16x8_t l=vmulq_n_u16(vaddl_u8(vget_low_u8(b),vget_low_u8(d)),(uint16_t)k);
+                uint16x8_t h=vmulq_n_u16(vaddl_high_u8(b,d),(uint16_t)k);
+                uint16x8_t pair=vabaq_u16(vabdq_u16(x,l),y,h);
+                subtotal=vaddq_u16(subtotal,pair);
+            }
+            sum=vpadalq_u16(sum,subtotal);
+        }
+    }
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(;j<blocks;j++){
         const uint8_t *s=p+j*16;
         uint8x16_t a=vld1q_u8(s),b=vld1q_u8(s+1),c=vld1q_u8(s+2),d=vld1q_u8(s+3),e=vld1q_u8(s+4);
         uint16x8_t x=vaddl_u8(vget_low_u8(a),vget_low_u8(e));

@@ -1,2 +1,2 @@
-36
-Reuse both 8-byte halves of loaded Arm I8MM row pairs, stripe aligned AVX-512 reductions across four totals per KiB, and use bounded AVX2 SAD accumulators. Fixed protocol and first complete correct run.
+37
+Combine independent Arm mask counts, bound eight pairs of filter responses before widening and form AVX2 carry inputs independently. Fixed protocol and first complete correct run.

@@ -252,9 +252,10 @@ static ZM_SHORT I zm_sad8(ZM_FUEL V v, I a, I b, I n) {
 /* Per bit, the low output has odd parity and the high output is the
  * majority. Thus pop(a)+pop(b)+pop(c)=pop(low)+2*pop(high). */
 static ZM_SHORT __m256i zm_carry(__m256i *a,__m256i b,__m256i c){
-    __m256i x=_mm256_xor_si256(*a,b);
-    __m256i carry=_mm256_or_si256(_mm256_and_si256(*a,b),_mm256_and_si256(x,c));
-    *a=_mm256_xor_si256(x,c);
+    /* Prepare the input pair independently of the running plane. */
+    __m256i x=_mm256_xor_si256(b,c);
+    __m256i carry=_mm256_or_si256(_mm256_and_si256(b,c),_mm256_and_si256(x,*a));
+    *a=_mm256_xor_si256(x,*a);
     return carry;
 }
 static ZM_SHORT __m256i zm_count_lanes(__m256i x,__m256i table,__m256i mask){
