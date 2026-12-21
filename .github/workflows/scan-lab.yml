@@ -9,7 +9,7 @@ jobs:
   screen:
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: [ubuntu-24.04, macos-15]
       fail-fast: false
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: febd797cd1019ef27e509f008d2b3cbf1b9fdb4e
+          ref: 0f0a03fbb81e2696b6b915bf890c8ccde1c51946
           path: development-compiler
           persist-credentials: false
       - uses: actions/setup-go@v5
@@ -32,8 +32,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install ziglang==0.15.2 numpy==2.2.6
-      - name: Check code layout and compact byte kernels outside scoring
-        run: python bench/lab/screen.py
+      - name: Measure Unix launch resources and byte scans on fresh windows
+        run: python bench/lab/unix_lab.py
       - uses: actions/upload-artifact@v4
         with:
           name: unscored-${{ matrix.os }}
