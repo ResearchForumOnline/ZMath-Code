@@ -24,9 +24,11 @@ Want to see the checks? Run [the safety tests](safety_test.go) with `go test -ru
 
 ## See it in use
 
-**[Read the 17-page working paper](https://doi.org/10.5281/zenodo.25468550)** · [Download the paper and replay files on GitHub](https://github.com/ResearchForumOnline/research/tree/main/papers/zmath-code-0.1.2) · [Academia.edu](https://www.academia.edu/184475357/ZMath_Code_Six_symbols_a_compiler_and_a_live_website)
+**[Read the expanded 27-page working paper](https://doi.org/10.5281/zenodo.25470268)** · [Source and replay package](https://github.com/ResearchForumOnline/research/tree/main/papers/zmath-code-files/) · [Interactive results](https://talktoai.org/research/zmath-code/files/) · [Academia.edu](https://www.academia.edu/184475357/ZMath_Code_From_six_symbols_to_five_file_processing_tasks)
 
-See pages 7–8 for all five tasks on each system, page 10 for the four measurement rounds, and page 16 for a same-Mac test of the version change.
+The [experimental file-processing compiler](https://github.com/ResearchForumOnline/ZMath-Code/tree/449e69c28753c67c72adf35aa224b20336b35fbc/bench/practical) recorded lower medians in 45/45 batch and 45/45 single-launch comparisons across five tasks and three operating systems. Three single-launch intervals included a tie. The study compares specific implementations against C, C++ and Rust. This branch of the study postdates the released 0.1.2 binaries. [See all seven rounds](https://github.com/ResearchForumOnline/ZMath-Code/tree/449e69c28753c67c72adf35aa224b20336b35fbc/bench/practical/FOLLOWUP.md) or [read the original V14 study](https://doi.org/10.5281/zenodo.25468550).
+
+ZMath programs use [`.zm` source files](examples). Go implements the compiler and virtual machine in this repository. The native optimizing backend emits C17.
 
 [Try ZMath Code on TalkToAI](https://talktoai.org/zmath-code/). The 0.1.1 compiler generated all 131 pages. The interactive example runs in your browser on demand. Change the input to 31, run it, then try 32 to see the range check. [Inspect the separate replay of 8,020 inputs](bench/replay.py).
 
