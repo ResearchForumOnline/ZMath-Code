@@ -61,5 +61,26 @@
     "name": "native-measurements-macos-15",
     "digest": "sha256:aa65aaa042cb0c844b5dd19f1b0ddca38d4534f643663e1d8a9a0d3d2f2c3f95",
     "size": 45289
+  },
+  {
+    "run_id": 50710426883,
+    "id": 17400431463,
+    "name": "native-measurements-macos-15",
+    "digest": "sha256:eb6515324635cd899d3de4fc84d8fb463399c2b510dcadec1442135bbecd3b2a",
+    "size": 44265
+  },
+  {
+    "run_id": 50710426883,
+    "id": 17400162745,
+    "name": "native-measurements-windows-2025",
+    "digest": "sha256:31223bb3cdbfe2227fb83ab3e1c97aa89a28fe5412c8be69bf8d35ccc660caf4",
+    "size": 43324
+  },
+  {
+    "run_id": 50710426883,
+    "id": 17399942309,
+    "name": "native-measurements-ubuntu-24.04",
+    "digest": "sha256:3d9466c21baa94ad5e756364e75fc63b54c1e902fb08dca6c4fee560382c1811",
+    "size": 44515
   }
 ]

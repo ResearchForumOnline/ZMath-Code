@@ -1,4 +1,4 @@
-"""Produce an exact-time CSV from the nine committed workflow archives."""
+"""Produce a CSV of medians from all four three-host rounds."""
 from pathlib import Path
 import csv,hashlib,json,statistics as st,zipfile
 root=Path(__file__).resolve().parent/'results/hosted'
@@ -19,7 +19,7 @@ for a in json.loads((raw/'artifacts.json').read_text(encoding='utf-8-sig')):
                 saving=100-100*times[0]/min(times[1:])
                 table.append([a['run_id'],host['os'],host['arch'],mode,name,len(obs),*times,
                               round(saving,5),*[round(k,6) for k in ratios]])
-assert len(table)==90
+assert len(table)==120
 with (root/'medians.csv').open('w',encoding='utf8',newline='')as file:
     writer=csv.writer(file,lineterminator='\n')
     writer.writerow(['run_id','os','arch','mode','task','paired_trials','ZMath_ms','C_ms','C++_ms','Rust_ms',

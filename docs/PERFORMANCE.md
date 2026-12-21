@@ -1,10 +1,28 @@
 # Five V14 workloads on Windows, Linux and macOS
 
-21 December 2026 · ZMath Code 0.1.0 and 0.1.1 · Shafaet Brady Hussain · engineering measurements assisted by OpenAI Codex
+21 December 2026 · ZMath Code 0.1.0, 0.1.1 and 0.1.2 · Shafaet Brady Hussain · engineering measurements assisted by OpenAI Codex
 
 ## Hosted measurements
 
 [Unrounded medians for every task, run and host](../bench/results/hosted/medians.csv) are available as a CSV. Run `python bench/medians.py` to reproduce it. Savings are calculated from the recorded trial times before rounding for display.
+
+### 0.1.2 on the original tasks
+
+[Run 50710426883](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50710426883) was the first complete run of this build. The [plan in the measured commit](PROTOCOL-012.md) counts a win only when the observed ZMath median is strictly below a reference median. The archived schedules match 0.1.1, down to the order of executables and the printed answers. No timing driver, seed, reference source, compiler flag or warm-up count changed. The measurement workflow changed the version in its label. All four rounds remain available.
+
+| Host | Lower batch medians | Lower launch medians | Batch time saved | Launch time saved |
+|---|---:|---:|---:|---:|
+| macOS ARM64 | 15/15 | 15/15 | 60.0% to 74.5% | 17.5% to 28.6% |
+| Linux x64 | 15/15 | 15/15 | 33.9% to 53.1% | 26.2% to 37.6% |
+| Windows x64 | 15/15 | 15/15 | 29.9% to 45.5% | 9.2% to 11.4% |
+
+The ranges use the fastest of the three reference medians for each task. Across all hosts the score was **45/45 in each mode**. Of the underlying paired times, 1,395/1,395 in batches and 4,493/4,545 in fresh launches favored ZMath. Each batch contributes one paired observation per reference. These are correlated measurements of five related V14 tasks. The optimizing path emits C17. The C and C++ reference builds share source and use wider storage. A different implementation could apply the same optimizations.
+
+On macOS, mirror counting took 2.191 ms against C++ at 2.695 ms, and invalid-word counting took 2.074 ms against C at 2.630 ms. The absolute times moved for the references too. To measure the compiler change more directly, a [separate diagnostic](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50710808680) built both versions on a single virtual Apple M1. It used the same recorded inputs, randomized the two versions within pairs, and checked every output. Version 0.1.2 reduced median launch times by 8.3% for mirrors and 6.1% for invalid words. Median batch savings were 38.5% and 43.8% respectively. [All ten outcomes](../bench/results/hosted/versions/results.csv) compare versions only and have no effect on the primary score.
+
+ARM64 code packs 16 tags from doubled 31-bit factors when the modulus allows it. It counts raw tag bins with a validation check and sums byte comparisons in bounded blocks. The loop still carries the full numerical state. Integer output avoids the general-purpose formatter. The [additional interpreter comparisons](../tests/fast.py) cover transition sizes, invalid tails and different generator constants. Run `python bench/version_report.py` to rebuild the separate diagnostic table. With full Git history, the specified toolchain and a Mac, `python bench/mac_versions.py` repeats that diagnostic.
+
+### Earlier runs
 
 **Follow-up on 0.1.1.** The [web-output patch rerun](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50706164929) repeated the expanded protocol without a change to the numeric optimizer. All 45 batch medians again favored ZMath. Median batch times were 32.2% to 62.8% lower than the fastest reference for each task and host, measured as (reference − ZMath) / reference. All 45 paired median time ratios for single launches favored ZMath, with one interval including parity. Two separate time medians on macOS favored a reference. For mirrors C++ took 4.990 ms against 5.255 ms. For invalid words C took 4.737 ms against 4.933 ms. Those same paired comparisons favored ZMath in 69 and 68 of 101 trials respectively. Marginal medians and the median of paired ratios answer different questions. Single-launch results are sensitive to machine load. See [the three patch summaries](../bench/results/hosted).
 
@@ -69,7 +87,7 @@ The results cover deterministic synthetic data. The local development runs used 
 
 ## Reproduce and audit
 
-The [nine raw hosted archives](../bench/results/hosted/raw) preserve all three timed series beyond workflow retention. The two expanded schedules intentionally repeat the same inputs. From a checkout of main with Python 3.10+ and Zig 0.15.2 installed, run `python bench/replay.py`. It checks each artifact against its recorded GitHub digest, compares duplicate requests and compiles an [independent C replay](../bench/oracle.c). The verifier uses the quotient-and-remainder form of the recurrence, a 32 × 32 Hamming distance matrix, a complementary-word test and a histogram-based signed sum. It never uses ZMath output as its calculation. It reproduced all 8,020 unique task, length and seed combinations over 4,012,670,497 generated values. That covers 40,455 recorded requests when repeated hosts and runs are counted. It verifies answers, not timing accuracy.
+The [twelve raw hosted archives](../bench/results/hosted/raw) preserve all four timed series beyond workflow retention. The three expanded schedules intentionally repeat the same inputs. From a checkout of main with Python 3.10+ and Zig 0.15.2 installed, run `python bench/replay.py`. It checks each artifact against its recorded GitHub digest, compares duplicate requests and compiles an [independent C replay](../bench/oracle.c). The verifier uses the quotient-and-remainder form of the recurrence, a 32 × 32 Hamming distance matrix, a complementary-word test and a histogram-based signed sum. It never uses ZMath output as its calculation. It reproduced all 8,020 unique task, length and seed combinations over 4,012,670,497 generated values. That covers 56,850 recorded requests when repeated hosts and runs are counted. It verifies answers, not timing accuracy.
 
 For a deployment example, [run a program on TalkToAI](https://talktoai.org/zmath-code/). The 0.1.1 web compiler generated 131 HTML pages. A separate WebAssembly worker handles the interactive editor on demand. The programming language, browser client and Cloudflare file serving have different roles.
 
