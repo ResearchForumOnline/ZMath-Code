@@ -194,11 +194,11 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    for(;i+256<=n;i+=256){
+    for(;i+128<=n;i+=128){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-        for(int j=0;j<8;j++){
+        for(int j=0;j<4;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
             lanes[j%4]=_mm256_add_epi32(lanes[j%4],_mm256_sad_epu8(x,y));

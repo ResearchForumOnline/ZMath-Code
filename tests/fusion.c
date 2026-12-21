@@ -142,6 +142,15 @@ int main(int argc,char **argv){
         }
     }
     printf("%d long byte-distance checks passed.\n",long_checks);
+    /* Maximum possible differences across the 16 KiB widening boundary. */
+    memset(storage,0,65536);
+    memset(storage+65536,255,65536);
+    for(int n=16383;n<=65536;n++){
+        if(n%16384>2 && n%16384<16382)continue;
+        I fuel=n;
+        V v={storage,131072};
+        if(zm_sad8(&fuel,v,0,65536,n)!=(I)n*255 || fuel!=0)return 20;
+    }
     /* Vary alignment independently of length. Exercise every head and
      * tail around the Arm groups and successive AVX2 carry pairs. */
     int bit_checks=0;

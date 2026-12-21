@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/binary"
 	"fmt"
 	"hash/crc32"
@@ -183,8 +184,10 @@ func encodeFlow(in io.Reader, out io.Writer, flags byte) error {
 		header = binary.LittleEndian.AppendUint16(header, uint16(len(payload)))
 		header = append(header, mode)
 		crc := f.checksum(header, payload, data)
-		// Build a fresh record, never append into the caller's buffer.
-		frame := append(header, payload...)
+		// One allocation covers the header, payload and checksum.
+		frame := make([]byte, 0, len(header)+len(payload)+4)
+		frame = append(frame, header...)
+		frame = append(frame, payload...)
 		frame = binary.LittleEndian.AppendUint32(frame, crc)
 		if e := flowWrite(out, frame, wire); e != nil {
 			return e
@@ -323,13 +326,25 @@ func flowCLI(a []string, out io.Writer) (err error) {
 		}
 		defer in.Close()
 	}
+	// Group file syscalls, keeping pipes responsive at frame boundaries.
+	// Do not read ahead from stdin or buffer writes to the caller's stdout.
+	var reader io.Reader = in
+	if a[1] != "-" {
+		if info, e := in.Stat(); e == nil && info.Mode().IsRegular() {
+			reader = bufio.NewReaderSize(in, 64<<10)
+		}
+	}
 	if a[3] != "-" {
 		file, e := os.OpenFile(a[3], os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
 		if e != nil {
 			return e
 		}
-		out = file
+		buffer := bufio.NewWriterSize(file, 64<<10)
+		out = buffer
 		defer func() {
+			if err == nil {
+				err = buffer.Flush()
+			}
 			if err == nil {
 				err = file.Sync()
 			}
@@ -345,7 +360,7 @@ func flowCLI(a []string, out io.Writer) (err error) {
 		}()
 	}
 	if enc {
-		return encodeFlow(in, out, flags)
+		return encodeFlow(reader, out, flags)
 	}
-	return decodeFlow(in, out)
+	return decodeFlow(reader, out)
 }

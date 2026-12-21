@@ -44,6 +44,13 @@ jobs:
           exe,=Path(os.environ['RUNNER_TEMP'],'zmath-bin').glob('*')
           with open(os.environ['GITHUB_ENV'],'a') as f:print('ZMATH='+str(exe),file=f)
           PY
+      - name: Check offline runner parity and measure paired local launches
+        run: python tests/runner.py --timings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-${{ matrix.os }}
+          path: build/runner.json
+          if-no-files-found: error
       - name: Test packages, CLI debugger and the language server
         run: python tests/tooling.py
       - name: Test the six-symbol mapping and all bounded V14 changes

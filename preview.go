@@ -1,4 +1,4 @@
-//go:build !js
+//go:build !js && !zmath_runner
 
 // Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
 package main

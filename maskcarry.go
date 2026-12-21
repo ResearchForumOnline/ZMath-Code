@@ -110,12 +110,26 @@ func prefixCarry(block []instruction, lines []string, entry map[int]rangeFact) b
 	}
 	// traceSign proves z is live from outer to the final shift, and
 	// proves x is live from the earlier XOR through that same point.
-	// Schedule a single independent carry in the narrower vector path.
-	// Preserve the original chain on wider x86 and ARM.
-	selectPrefix := func(idx int, line string) {
-		lines[idx] = "#if defined(__AVX2__) && !defined(__AVX512BW__)\n" + line + "#else\n" + lines[idx] + "#endif\n"
-	}
-
-	selectPrefix(n-2, fmt.Sprintf("r%d=((r%d^r%d)>>63)^r%d;\n", block[n-2].D, t.z, t.x, state))
+	// All targets can advance the carry from the two local sign bits.
+	lines[n-2] = fmt.Sprintf("r%d=((r%d^r%d)>>63)^r%d;\n", block[n-2].D, t.z, t.x, state)
 	return true
+}
+
+// Apply only after prefixCarry proved the entry value and all register
+// lifetimes. For a sign mask s, z XOR H(x XOR s) = (z XOR H(x)) XOR s.
+// The two local prefixes can then be calculated before s is available.
+func localPrefix(block []instruction, lines []string) {
+	n := len(block)
+	t, ok := traceSign(block, n-2)
+	if !ok {
+		return
+	}
+	state := block[n-1].D
+	if t.x == state {
+		t.x, t.y = t.y, t.x
+	}
+	if t.y != state {
+		return
+	}
+	lines[t.outer] = fmt.Sprintf("r%d=(r%d^(r%d>>63))^r%d;\n", block[t.outer].D, t.z, t.x, state)
 }

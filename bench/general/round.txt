@@ -1,2 +1,2 @@
-42
-Accumulate Arm byte distances directly within bounded 16-bit tiles, issue two waves on AVX2 and compare AVX-512 masks without a shuffle table. Fixed protocol and first complete correct run.
+43
+Compute both local prefixes before the incoming sign, propagate independent sign masks and keep shorter AVX2 distance loops. Fixed protocol and first complete correct run.
