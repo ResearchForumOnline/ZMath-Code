@@ -16,7 +16,8 @@ def plans(x,flags):
         a=x.index('    uint32x4_t partial[16]')
         b=x.index('    for(;i+16<=n;i+=16) {',a)
         for n,k in [(16,4),(16,8),(24,6),(12,6),(8,4)]:
-            c=x[a:b].replace('partial[16]',f'partial[{k}]').replace('256',str(n*16)).replace('j<16','j<'+str(n),1).replace('j<16','j<'+str(k)).replace('partial[j]=vdotq_u32(partial[j]',f'partial[j%{k}]=vdotq_u32(partial[j%{k}]')
+            c=x[a:b].replace('partial[16]',f'partial[{k}]').replace('256',str(n*16)).replace('j<16;j++){','j<'+str(n)+';j++){').replace('j<16;j++)s=', 'j<'+str(k)+';j++)s=').replace('partial[j]=vdotq_u32(partial[j]',f'partial[j%{k}]=vdotq_u32(partial[j%{k}]')
+            assert f'j<{n};j++){{' in c and f'j<{k};j++)s=' in c and f'partial[{k}]' in c
             q[f'group{n}_{k}']=x[:a]+c+x[b:],[2]
     elif wide:
         a=x.index('        __m512i sums[4]={0};',x.index('static ZM_WALK I zm_sad8_walk'))
