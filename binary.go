@@ -157,53 +157,40 @@ func decodeIR(raw []byte) (p *program, err error) {
 // Exactly five input bytes become eight 5-bit payloads then fourteen bytes.
 // All integer fields and bit streams here use most significant bit first.
 func pack14(data []byte) []byte {
-	out := make([]byte, 0, (len(data)+4)/5*14)
-	var in, cur uint32
-	var n, k uint
-	for i := 0; i < ((len(data)+4)/5)*5; i++ {
-		in <<= 8
-		if i < len(data) {
-			in |= uint32(data[i])
+	out := make([]byte, (len(data)+4)/5*14)
+	for i := 0; i < len(out); i += 14 {
+		var x uint64
+		if len(data) >= 5 {
+			x = uint64(binary.BigEndian.Uint32(data))<<8 | uint64(data[4])
+			data = data[5:]
+		} else {
+			var tail [5]byte
+			copy(tail[:], data)
+			x = uint64(binary.BigEndian.Uint32(tail[:]))<<8 | uint64(tail[4])
 		}
-		n += 8
-		for n >= 5 {
-			n -= 5
-			cur = cur<<14 | uint32(codewords[(in>>n)&31])
-			k += 14
-			for k >= 8 {
-				k -= 8
-				out = append(out, byte(cur>>k))
-			}
-		}
+		save56(out[i:], expand20(x>>20))
+		save56(out[i+7:], expand20(x))
 	}
 	return out
 }
+
 func unpack14(encoded []byte, n int) ([]byte, error) {
 	if n < 0 || n > maxRaw+65536 || len(encoded) != (n+4)/5*14 {
 		return nil, fmt.Errorf("V14 length mismatch")
 	}
-	out := make([]byte, 0, n+4)
-	var in, cur uint32
-	var bits, k uint
-	for _, x := range encoded {
-		in = in<<8 | uint32(x)
-		bits += 8
-		for bits >= 14 {
-			bits -= 14
-			a := decodeTable[(in>>bits)&16383]
-			if a == 0 {
-				return nil, fmt.Errorf("unrecognised V14 word")
-			}
-			cur = cur<<5 | uint32(a-1)
-			k += 5
-			if k >= 8 {
-				k -= 8
-				out = append(out, byte(cur>>k))
-			}
+	out := make([]byte, len(encoded)/14*5)
+	for j := 0; j < len(out); j += 5 {
+		a := project20(load56(encoded))
+		b := project20(load56(encoded[7:]))
+		if a|b >= 1<<20 {
+			return nil, fmt.Errorf("unrecognised V14 word")
 		}
+		binary.BigEndian.PutUint32(out[j:], a<<12|b>>8)
+		out[j+4] = byte(b)
+		encoded = encoded[14:]
 	}
-	for _, v := range out[n:] {
-		if v != 0 {
+	for _, x := range out[n:] {
+		if x != 0 {
 			return nil, fmt.Errorf("invalid V14 padding")
 		}
 	}

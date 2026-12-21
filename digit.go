@@ -39,20 +39,18 @@ func digitWords(data string) ([]int64, error) {
 	if len(data) != 8960 {
 		return nil, errors.New("wrong size for packed digit weights")
 	}
-	words := make([]int64, 0, 5120)
-	var pending uint32
-	var bits uint
-	for i := 0; i < len(data); i++ {
-		pending = pending<<8 | uint32(data[i])
-		bits += 8
-		if bits >= 14 {
-			bits -= 14
-			word := int64((pending >> bits) & 16383)
-			if decodeWord(word) < 0 {
-				return nil, errors.New("invalid V14 digit weight")
-			}
-			words = append(words, word)
+	words := make([]int64, 5120)
+	src := []byte(data)
+	for i := 0; i < len(words); i += 4 {
+		w := load56(src)
+		if project20(w) >= 1<<20 {
+			return nil, errors.New("invalid V14 digit weight")
 		}
+		words[i] = int64(w >> 42)
+		words[i+1] = int64(w>>28) & 16383
+		words[i+2] = int64(w>>14) & 16383
+		words[i+3] = int64(w) & 16383
+		src = src[7:]
 	}
 	return words, nil
 }

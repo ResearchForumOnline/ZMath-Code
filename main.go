@@ -43,6 +43,7 @@ Use the language
   zmath run FILE [ARG ...]             Run source, translated code or a build
   zmath ssh HOST FILE.zm [ARG ...]     Run on a trusted server via OpenSSH
   zmath call FILE FUNCTION [ARG ...]   Call a numeric function
+  zmath funnel --help                 Pack and restore files or V14 models locally
   zmath build FILE [-o OUT] [--seal]   Compile V14 bytecode, optionally encrypted
   zmath native FILE [-o OUT]           Make a standalone executable with Go 1.24+
   zmath fast FILE [-o OUT]             Compile an integer kernel via C17 and -O3
@@ -308,6 +309,8 @@ func cli(a []string) error {
 		return debugCLI(cmd, a, os.Stdin, os.Stdout)
 	case "pkg":
 		return packageCLI(".", a, os.Stdout)
+	case "funnel":
+		return funnelCLI(a, os.Stdout)
 	case "q":
 		if len(a) == 1 && a[0] == "shell" {
 			return circuitShell(os.Stdin, os.Stdout)

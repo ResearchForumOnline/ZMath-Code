@@ -94,7 +94,21 @@ func TestOptdigitsHoldout(t *testing.T) {
 		t.Fatal(e, len(rows))
 	}
 	p := mustProgram(t, digitSource)
-	weights, e := digitWords(digitData)
+	// Exercise the actual archive transport before the classifier.
+	// Keep the independent reference on the original V14 weights.
+	archive, e := funnelPack([]byte(digitData))
+	if e != nil {
+		t.Fatal(e)
+	}
+	restored, e := funnelUnpack(archive)
+	if e != nil || string(restored) != digitData {
+		t.Fatal("restored model differs", e)
+	}
+	original, e := digitWords(digitData)
+	if e != nil {
+		t.Fatal(e)
+	}
+	weights, e := digitWords(string(restored))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -120,7 +134,7 @@ func TestOptdigitsHoldout(t *testing.T) {
 		for c := 0; c < 80; c++ {
 			var dist int64
 			for k, x := range pixels {
-				d := signed5(decodeWord(x)) - signed5(decodeWord(weights[c*64+k]))
+				d := signed5(decodeWord(x)) - signed5(decodeWord(original[c*64+k]))
 				dist += d * d
 			}
 			if dist < best || dist == best && c%10 < want {
@@ -134,7 +148,7 @@ func TestOptdigitsHoldout(t *testing.T) {
 			good++
 		}
 	}
-	t.Logf("Embedded model matched all %d reference predictions, %d correct", len(rows), good)
+	t.Logf("Restored model matched all %d reference predictions, %d correct", len(rows), good)
 	if good != 1728 {
 		t.Fatal(good)
 	}
