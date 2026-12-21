@@ -1,8 +1,34 @@
-# Five V14 workloads on a Windows desktop
+# Five V14 workloads on Windows, Linux and macOS
 
 21 December 2026 · ZMath Code 0.1.0 · Shafaet Brady Hussain · engineering measurements assisted by OpenAI Codex
 
-## What was faster?
+## Hosted measurements
+
+In the [expanded run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50704877371) the optimizing backend had lower median times in all 90 comparisons across five tasks, three controls, two modes and three hosts. Each batch handled 32 requests. Timings below are milliseconds per request from 31 batches or 101 single-process launches per task. Each trial used new inputs of 450,000 to 550,000 words. The single reference column is the lowest of the three separate medians. See [all timing summaries and paired intervals](../bench/results/hosted) for every control.
+
+| Host | Task | Batch ZMath | C17 | C++17 | Rust | Single ZMath | Single best reference |
+|---|---|---:|---:|---:|---:|---:|---:|
+| macOS ARM64 | Distance | 0.529 | 0.879 | 0.864 | 0.936 | 3.618 | 3.839 |
+| macOS ARM64 | Mirrors | 0.521 | 0.870 | 0.859 | 0.929 | 3.437 | 3.834 |
+| macOS ARM64 | Center | 0.525 | 0.861 | 0.891 | 0.935 | 3.657 | 3.959 |
+| macOS ARM64 | Invalid | 0.351 | 0.811 | 0.802 | 1.044 | 3.623 | 3.916 |
+| macOS ARM64 | Dot | 0.319 | 0.771 | 0.766 | 0.908 | 3.344 | 4.229 |
+| Windows x64 | Distance | 0.537 | 0.698 | 0.700 | 0.835 | 4.187 | 4.470 |
+| Windows x64 | Mirrors | 0.54 | 0.689 | 0.692 | 0.831 | 4.226 | 4.503 |
+| Windows x64 | Center | 0.545 | 0.707 | 0.708 | 1.013 | 4.31 | 4.608 |
+| Windows x64 | Invalid | 0.387 | 0.663 | 0.649 | 0.810 | 4.104 | 4.469 |
+| Windows x64 | Dot | 0.379 | 0.662 | 0.633 | 0.849 | 4.153 | 4.489 |
+| Linux x64 | Distance | 0.497 | 0.752 | 0.765 | 0.767 | 0.998 | 1.345 |
+| Linux x64 | Mirrors | 0.492 | 0.743 | 0.742 | 0.754 | 1.008 | 1.362 |
+| Linux x64 | Center | 0.51 | 0.774 | 0.771 | 0.776 | 1.003 | 1.342 |
+| Linux x64 | Invalid | 0.334 | 0.738 | 0.741 | 0.756 | 0.847 | 1.343 |
+| Linux x64 | Dot | 0.374 | 0.760 | 0.762 | 0.736 | 0.887 | 1.366 |
+
+Those are 16,395 measured requests per implementation across the three hosts, with the same trial schedule on each host. Answers agreed throughout. Median time savings versus the best control range from 21.6% to 58.4% for batches and 5.8% to 36.9% for launches. Each paired 95% bootstrap interval in this run also lay above unity for control time divided by ZMath time. Operating system, hardware and runner load vary together. Timings are rounded.
+
+The [first hosted run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50703948694) showed lower median times in all batches. On macOS, some single-process controls beat ZMath on tasks 3 and 4. The ARM64 backend now groups four eight-word fills and splits long histogram updates across four independent bins per value. The expanded run used different seeds, repetitions and shared hosts. It cannot isolate the effect of that one change. Run `python bench/host.py` with the dependencies in [the measurement workflow](../.github/workflows/measure.yml). Each program uses the same inputs and must agree on every result. Hosted raw measurements are also attached to each workflow run for the artifact retention period.
+
+## Windows development machine
 
 The C17 backend in zmath fast compiled the [same ZMath program](../bench/task.zm) for each stage. On a Core i5-6400, its final build had lower median elapsed times than the three named native controls on all five tasks. C and C++ use the same C-compatible source. The strongest comparison here uses an eight-way update and 16-bit word buffers for the controls, and lossless one-byte states plus SIMD for eligible ZMath vectors. An equally specialized C implementation could implement those transformations too. This is a comparison of programs and compilation paths, not language speed in general.
 
@@ -35,7 +61,7 @@ Words use the published V14 table. For all-pairs distance, count the ones at eac
 3. Counted loops with a suitable bounded multiplicative recurrence can produce eight values independently. Input order, the last state and the scalar remainder are preserved. An eligible fill hoists range checks. Supported x86-64 targets use AVX2 when the compiler enables it, AArch64 uses NEON, and other targets use a scalar path.
 4. The native controls in controls.py receive the same eight-way sequence and 16-bit storage. They use optimized arithmetic and native compiler vectorization. The specialized tagged representation and explicit SIMD are features of the tested ZMath backend. All five reductions remain linear in the number of input words.
 
-The results cover deterministic synthetic data. All runs here measured Windows x64, not a Mac or Linux machine. The C and C++ compilers use Zig 0.15.2 with -O3. Rust 1.100.1 uses optimization level 3 and target-cpu=native on the stronger controls. The test machine was shared and not frequency-locked. The development results are exploratory, with iterative tuning on the same family of inputs.
+The results cover deterministic synthetic data. The local development runs used Windows x64. The C and C++ compilers use Zig 0.15.2 with -O3. Rust 1.100.1 uses optimization level 3 and target-cpu=native on the stronger controls. The test machine was shared and not frequency-locked. The development results are exploratory, with iterative tuning on the same family of inputs.
 
 ## Reproduce and audit
 
