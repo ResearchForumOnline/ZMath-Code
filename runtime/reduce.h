@@ -224,7 +224,12 @@ static ZM_SHORT __m256i zm_lane_bits(__m256i x,__m256i table,__m256i mask){
     return _mm256_add_epi8(lo,hi);
 }
 static ZM_SHORT __m256i zm_count_lanes(__m256i x,__m256i table,__m256i mask){
-    return _mm256_sad_epu8(zm_lane_bits(x,table,mask),_mm256_setzero_si256());
+    /* Both nibble counts are in [0,4]. Their sum is exactly the
+     * distance between 4+low and 4-high, so SAD also performs the add. */
+    __m256i center=_mm256_set1_epi8(4);
+    __m256i lo=_mm256_shuffle_epi8(_mm256_add_epi8(center,table),_mm256_and_si256(x,mask));
+    __m256i hi=_mm256_shuffle_epi8(_mm256_sub_epi8(center,table),_mm256_and_si256(_mm256_srli_epi16(x,4),mask));
+    return _mm256_sad_epu8(lo,hi);
 }
 #endif
 static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
@@ -232,6 +237,18 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     I total=0,i=0;
 #if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
+#if defined(__ARM_FEATURE_DOTPROD)
+    /* Sum the four byte counts in each word without a narrow carry
+     * chain. Even an all-ones maximum input counts only 8,388,608. */
+    uint32x4_t lanes[4]={0};
+    for(;i+128<=n;i+=128){
+        for(int j=0;j<8;j++){
+            uint8x16_t bits=vcntq_u8(vld1q_u8(v.p+a+i+j*16));
+            lanes[j%4]=vdotq_u32(lanes[j%4],bits,vdupq_n_u8(1));
+        }
+    }
+    sum=vaddq_u32(vaddq_u32(lanes[0],lanes[1]),vaddq_u32(lanes[2],lanes[3]));
+#else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){
         uint8x16_t a0=vdupq_n_u8(0),a1=a0;
@@ -241,11 +258,22 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
         }
         sum=vpadalq_u16(sum,vpaddlq_u8(vaddq_u8(a0,a1)));
     }
+#endif
     for (;i+16<=n;i+=16)
         sum=vpadalq_u16(sum,vpaddlq_u8(vcntq_u8(vld1q_u8(v.p+a+i))));
     total=vaddvq_u32(sum);
 #elif defined(ZM_BYTES) && defined(__AVX512VPOPCNTDQ__)
     __m512i sums[4]={0};
+#if defined(__AVX512BW__)
+    /* Align long scans without reading either side of the slice. */
+    if(n>=512){
+        i=(I)((0-(uintptr_t)(v.p+a))&63);
+        if(i){
+            __mmask64 valid=(UINT64_C(1)<<i)-1;
+            sums[0]=_mm512_popcnt_epi64(_mm512_maskz_loadu_epi8(valid,v.p+a));
+        }
+    }
+#endif
     for(;i+256<=n;i+=256){
         for(int j=0;j<4;j++){
             __m512i w=_mm512_loadu_si512(v.p+a+i+64*j);
@@ -273,7 +301,14 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
     /* Count the sixteens while retaining four binary carry planes.
      * Consume every byte exactly once and flush all residual planes. */
     if(n>=2048){
+        /* Peel at most 31 bytes, keeping their count separate from
+         * the weighted binary planes. All vector loads now align. */
+        I head=(I)((0-(uintptr_t)(v.p+a))&31);
+        for(;i<head;i++)total+=zm_popcount(v.p[a+i]);
         __m256i one=sum,two=sum,four=sum,eight=sum;
+#ifdef __clang__
+#pragma clang loop unroll_count(2)
+#endif
         for(;i+512<=n;i+=512){
             __m256i c8[2];
             for(int h=0;h<2;h++){
@@ -312,7 +347,7 @@ static ZM_SHORT I zm_bits8(ZM_FUEL V v, I a, I n) {
         sum=_mm256_add_epi64(sum,zm_count_lanes(x,table,mask));
     }
     __m128i h=_mm_add_epi64(_mm256_castsi256_si128(sum),_mm256_extracti128_si256(sum,1));
-    total=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
+    total+=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
 #endif
 #ifdef ZM_BYTES
     for(;i+8<=n;i+=8){U w;memcpy(&w,v.p+a+i,8);total+=zm_popcount((I)w);}
