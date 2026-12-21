@@ -1,2 +1,2 @@
-28
-Extend four-way grouping to signed row broadcasts, ARM bit counts, mask packing and VM comparisons. Keep the original protocol and first complete correct run.
+29
+Use striped AVX2 differences and widen small Linux mask loops. Limit Windows row accumulators and use direct wide loads. Same inputs, hosts, references, timing, scoring and first complete correct run.

@@ -34,21 +34,28 @@ static inline U zm_energy8(const uint8_t *x,const uint8_t *y,I rows){
         _mm512_add_epi32(partial[0],partial[1]),_mm512_add_epi32(partial[2],partial[3])),7);
     for(I i=0;i<rows;i++){
         /* Subtract the midpoint once for the full row. Each permutation
-         * repeats one of its eight stripes. The four accumulators process
+         * repeats one of its eight stripes. The accumulators process
          * disjoint stripes of the same dot products, with the column bias
          * added exactly once. Neither input is reread or rearranged in RAM. */
         __m512i row=_mm512_xor_si512(_mm512_loadu_si512(x+64*i),
                                      _mm512_set1_epi8(-128));
-        __m512i acc[4]={bias};
+        /* Reduce register pressure on the Windows ABI, which also
+         * reserves nonvolatile vector registers for callers. */
+#ifdef _WIN32
+        enum { chains=2 };
+#else
+        enum { chains=4 };
+#endif
+        __m512i acc[chains]={bias};
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
         for(int j=0;j<8;j++){
             __m512i stripe=_mm512_permutexvar_epi64(_mm512_set1_epi64(j),row);
-            acc[j%4]=_mm512_dpbusd_epi32(acc[j%4],b[j],stripe);
+            acc[j%chains]=_mm512_dpbusd_epi32(acc[j%chains],b[j],stripe);
         }
         __m512i t=acc[0];
-        for(int j=1;j<4;j++)t=_mm512_add_epi32(t,acc[j]);
+        for(int j=1;j<chains;j++)t=_mm512_add_epi32(t,acc[j]);
         t=_mm512_add_epi32(t,_mm512_srli_epi64(t,32));
         total=_mm512_add_epi64(total,_mm512_mul_epu32(t,t));
     }

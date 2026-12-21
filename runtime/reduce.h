@@ -135,7 +135,7 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
                               _mm512_maskz_loadu_epi8(valid,right));
             i=lead;
         }
-#if defined(__AVX512VBMI__)
+#if defined(__AVX512VBMI__) && !defined(_WIN32)
         /* After aligning left, right may straddle consecutive lines.
          * Reuse each aligned line twice. The index selects bytes
          * [offset,offset+64) in the concatenation of two lines. */
@@ -212,13 +212,48 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
     }
-    for(;i+128<=n;i+=128){
-        for(int j=0;j<4;j++){
+    /* A sum of 1 MiB of absolute byte differences fits in 28 bits.
+     * PSADBW zeroes the unused pieces, so dword additions are exact.
+     * Consume full 32-byte vectors only. The tail below is shared. */
+#ifdef _WIN32
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(;i+512<=n;i+=512){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+        for(int j=0;j<16;j++){
             __m256i x=_mm256_loadu_si256((const __m256i*)(left+i+32*j));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right+i+32*j));
-            lanes[j]=_mm256_add_epi64(lanes[j],_mm256_sad_epu8(x,y));
+            lanes[j%4]=_mm256_add_epi32(lanes[j%4],_mm256_sad_epu8(x,y));
         }
     }
+#else
+    /* Four disjoint stripes, two consecutive vectors per step. */
+    I span=((n-i)/256)*64;
+#ifdef __clang__
+#pragma clang loop unroll(disable)
+#endif
+    for(I k=span;k>0;k-=64){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+        for(int j=0;j<4;j++){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+            for(int u=0;u<2;u++){
+                I p=i+j*span+(k-64)+32*u;
+                __m256i x=_mm256_loadu_si256((const __m256i*)(left+p));
+                __m256i y=_mm256_loadu_si256((const __m256i*)(right+p));
+                int h=(j*2+u)%4;
+                lanes[h]=_mm256_add_epi32(lanes[h],_mm256_sad_epu8(x,y));
+            }
+        }
+    }
+    i+=4*span;
+#endif
     __m256i s=_mm256_add_epi64(_mm256_add_epi64(lanes[0],lanes[1]),
                                _mm256_add_epi64(lanes[2],lanes[3]));
     ZM_CLEANUP
