@@ -59,6 +59,21 @@ func nativeWordTables(s *strings.Builder) {
 	fmt.Fprintln(s, "}")
 }
 
+// Keep the two proven coefficients literal in the standalone loop.
+// A sign-mask absolute value uses modulo-2^64 arithmetic, including
+// MinInt64 where max(d,-d) has the same bit pattern as d.
+func nativeFilter(s *strings.Builder, name string, k, center int64) {
+	fmt.Fprintf(s, "func %s(e *vectorEngine,v []int64) int64 { var total int64; i:=0\n", name)
+	for _, width := range []int{8, 4} {
+		fmt.Fprintf(s, "for ;i+%d<len(v);i+=%d{ w:=v[i:i+%d]\n", width+3, width, width+4)
+		for j := 0; j < width; j++ {
+			fmt.Fprintf(s, "{d:=w[%d]+w[%d]+%d*w[%d]-%d*(w[%d]+w[%d]); sign:=d>>63;total+=(d^sign)-sign}\n", j, j+4, center, j+2, k, j+1, j+3)
+		}
+		fmt.Fprintln(s, "}")
+	}
+	fmt.Fprintln(s, "e.retire(2*i,false);return total}")
+}
+
 func nativeSource(p *program) ([]byte, error) {
 	main := p.find("main")
 	if main < 0 {
@@ -68,6 +83,8 @@ func nativeSource(p *program) ([]byte, error) {
 	write := func(t string, a ...any) { fmt.Fprintf(&s, t+"\n", a...) }
 	write("package main\nimport (\"os\")")
 	nativeWordTables(&s)
+	var helpers strings.Builder
+	specialized := map[[2]int64]string{}
 	for n, f := range p.Funcs {
 		r := func(i int) string { return fmt.Sprintf("r%d", i) }
 		sig := []string{"m *machine"}
@@ -91,7 +108,27 @@ func nativeSource(p *program) ([]byte, error) {
 				starts[pc+1] = true
 			}
 		}
+		// In a straight-line sequence, the source of a checked Z5 word
+		// already gives its five-bit value. Remember only a contiguous
+		// chain, never a value across a join or a source assignment.
+		word, origin, flip := -1, -1, false
 		for pc, i := range f.Code {
+			if starts[pc] {
+				word = -1
+			}
+			known := word >= 0
+			src := origin
+			mask := flip
+			prev := word
+			word = -1
+			if i.D >= 0 && i.D != src && known && i.A == prev && (i.Op == "move" || i.Op == "zmirror") {
+				word = i.D
+				if i.Op == "zmirror" {
+					flip = !flip
+				}
+			} else if i.Op == "builtin" && (i.S == "z5" || i.S == "pack5" || i.S == "v14") && i.D != i.Args[0] {
+				word, origin, flip = i.D, i.Args[0], false
+			}
 			if targets[pc] {
 				write("L%d:", pc)
 			}
@@ -100,7 +137,18 @@ func nativeSource(p *program) ([]byte, error) {
 			// path, preserving native charge order and error locations.
 			if targets[pc] && i.Op == "<" {
 				if w, ok := planWindow(&f, pc); ok {
-					write("if v,n:=m.filterSpan(r%d,r%d,r%d,r%d,%d);n>0 { r%d+=m.auto.filter(v,%d,%d);r%d+=n }", w.source, w.idx, w.limit, w.step, w.cost, w.sum, w.k, w.center, w.idx)
+					key := [2]int64{w.k, w.center}
+					name := specialized[key]
+					if name == "" && len(specialized) < 16 {
+						name = fmt.Sprintf("nativeBlock%d", len(specialized))
+						specialized[key] = name
+						nativeFilter(&helpers, name, w.k, w.center)
+					}
+					eval := fmt.Sprintf("%s(&m.auto,v)", name)
+					if name == "" {
+						eval = fmt.Sprintf("m.auto.filter(v,%d,%d)", w.k, w.center)
+					}
+					write("if v,n:=m.filterSpan(r%d,r%d,r%d,r%d,%d);n>0 { r%d+=%s;r%d+=n }", w.source, w.idx, w.limit, w.step, w.cost, w.sum, eval, w.idx)
 				}
 			}
 			if starts[pc] {
@@ -113,14 +161,18 @@ func nativeSource(p *program) ([]byte, error) {
 			a, b, d := r(i.A), r(i.B), r(i.D)
 			put := func(e string) {
 				if i.D < 0 {
-					write("%s", e)
+					write("_=%s", e)
 				} else {
 					write("%s=%s", d, e)
 				}
 			}
 			switch i.Op {
 			case "zmirror":
-				put("m.zmirror(" + a + ")")
+				if known && i.A == prev {
+					put(a + "^0x3ffc")
+				} else {
+					put("m.zmirror(" + a + ")")
+				}
 			case "z+", "z-", "z*", "z&", "z|", "z^", "z==", "z!=":
 				put("m.zalu(" + strconv.Quote(i.Op) + "," + a + "," + b + ")")
 			case "const":
@@ -173,6 +225,22 @@ func nativeSource(p *program) ([]byte, error) {
 				if i.Op == "call" {
 					put(fmt.Sprintf("zfn%d(m%s)", i.A, args))
 				} else {
+					// Keep the original validation and line for the encoding.
+					// 31-i is the complement of the five decoded bits.
+					if known && len(i.Args) == 1 && i.Args[0] == prev && (i.S == "value5" || i.S == "unv14" || i.S == "signed5" || i.S == "raw14") {
+						value := "(" + r(src) + "&31)"
+						if mask {
+							value = "(" + value + "^31)"
+						}
+						if i.S == "signed5" {
+							value = "signed5(" + value + ")"
+						}
+						if i.S == "raw14" {
+							value = r(prev)
+						}
+						put(value)
+						continue
+					}
 					switch i.S {
 					case "zeros":
 						put("m.alloc(" + r(i.Args[0]) + ")")
@@ -235,6 +303,7 @@ func nativeSource(p *program) ([]byte, error) {
 		}
 		write("}")
 	}
+	s.WriteString(helpers.String())
 	f := p.Funcs[main]
 	args := ""
 	types := ""

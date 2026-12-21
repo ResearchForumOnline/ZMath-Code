@@ -16,7 +16,10 @@ static ZM_SHORT U zm_filter5(const uint8_t *p,I blocks,int k,int m){
     const zm_fblock a=ZF(set1_epi16)((short)(1-256*k)),b=ZF(set1_epi16)((short)(m-256*k));
     const zm_fblock c=ZF(set1_epi16)((short)(256*(m+1)-k)),d=ZF(set1_epi16)((short)(512-k));
     zm_fblock sum=ZF(set1_epi32)(0);
-#ifdef __clang__
+#if defined(__clang__) && defined(__AVX512BW__)
+/* The wide body fills the issue slots without eight copies. */
+#pragma clang loop unroll(disable)
+#elif defined(__clang__)
 #pragma clang loop unroll_count(8)
 #endif
     for(I j=0;j<blocks;j++){

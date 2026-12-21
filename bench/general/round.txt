@@ -1,2 +1,2 @@
-30
-Restart from round 22. Stripe twelve AVX-512 byte differences across four sums. Use grouped ARM bit counts and dot-product mask packing. Share verified filter windows with standalone native programs. Same inputs, flags, hosts, references, timing, scoring and first complete correct run.
+31
+Round 22 reduction baseline. Shorten wide filter and ARM remainders, retain ARM mask packing, align SAD groups and widen Linux bit-count groups. Specialize checked five-tap spans and reuse checked V14 indices in standalone builds. Preserve files, flags, schedule, score and first complete correct run.

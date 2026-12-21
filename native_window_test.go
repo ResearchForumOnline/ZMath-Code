@@ -17,15 +17,36 @@ func TestNativeWindowAndTags(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a native executable")
 	}
-	p := mustProgram(t, signalTestSource)
+	p := mustProgram(t, signalTestSource+`
+fn changed(n: i64) -> i64:
+    let x = z5(n)
+    n = 0
+    return value5(x)
+fn joined(n: i64) -> i64:
+    let x = z5(n)
+    if n == 9:
+        x = ~x
+    return value5(x)
+fn values(n: i64) -> i64:
+    return value5(~z5(n))
+fn signed(n: i64) -> i64:
+    return signed5(pack5(n))
+fn direct(n: i64) -> i64:
+    return raw14(~z5(n))
+fn legacy(n: i64) -> i64:
+    return unv14(v14(n))
+`)
 	src, err := nativeSource(p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(src)
-	a, b := strings.Index(s, "func zfn0("), strings.Index(s, "func start(")
+	a, b := strings.Index(s, "func zfn0("), strings.Index(s, "func zfn1(")
 	if a < 0 || b < a || strings.Count(s, "m.filterSpan(") != 1 {
 		t.Fatal("missing native span")
+	}
+	if !strings.Contains(s, "^ 31") && !strings.Contains(s, "^31") {
+		t.Fatal("missed V14 mirror value")
 	}
 	control := strings.NewReplacer("func zfn0(", "func scalar(", "m.filterSpan(", "noSpan(").Replace(s[a:b])
 	dir := t.TempDir()
@@ -74,6 +95,27 @@ func TestAgainstScalar(t *testing.T){
                 t.Fatal(n,fuel,x,y,e,f,a.line,b.line,a.fuel,b.fuel)
             }
             if fuel>=cost && n>=260 && a.auto.integers==0 {t.Fatal("missed span",n)}
+        }
+    }
+}
+func callOne(f func(*machine,int64)int64,n int64)(v int64,err error){
+    defer runtimeError(&err)
+    v=f(&machine{fuel:DefaultBudget},n)
+    return
+}
+func TestValues(t *testing.T){
+    for n:=int64(0);n<32;n++{
+        b:=n
+        if n==9{b=31-n}
+        want:=[]int64{n,b,31-n,n-16,codewords[31-n],n}
+        for j,fn:=range []func(*machine,int64)int64{zfn1,zfn2,zfn3,zfn4,zfn5,zfn6}{
+            x:=n
+            if j==3{x-=16}
+            y,err:=callOne(fn,x)
+            if err!=nil || y!=want[j]{t.Fatal(j,n,y,err,want[j])}
+            for _,bad:=range []int64{math.MinInt64,-17,32,math.MaxInt64}{
+                if _,err=callOne(fn,bad);err==nil{t.Fatal("accepted",bad)}
+            }
         }
     }
 }
