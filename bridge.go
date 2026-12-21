@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"runtime"
 )
 
 type obj = map[string]any
@@ -99,26 +100,61 @@ func rpc(line []byte) any {
 	output["result"] = result
 	return output
 }
+
+const maxRequestLine = 2*maxSource + 16384
+
+func respondLine(line []byte) reply {
+	var q request
+	if e := strict(line, &q); e != nil {
+		return negative(e)
+	}
+	return process(q, DefaultBudget)
+}
+
 func bridge(input io.Reader, output io.Writer, mcp bool) error {
 	scan := bufio.NewScanner(input)
-	scan.Buffer(make([]byte, 16384), 2*maxSource+16384)
 	enc := json.NewEncoder(output)
-	for scan.Scan() {
-		var answer any
-		if mcp {
-			answer = rpc(scan.Bytes())
-			if answer == nil {
-				continue
-			}
-		} else {
-			var q request
-			if e := strict(scan.Bytes(), &q); e != nil {
-				answer = negative(e)
-			} else {
-				answer = process(q, DefaultBudget)
+	if mcp {
+		scan.Buffer(make([]byte, 16384), maxRequestLine)
+		for scan.Scan() {
+			if answer := rpc(scan.Bytes()); answer != nil {
+				if err := enc.Encode(answer); err != nil {
+					return err
+				}
 			}
 		}
-		if err := enc.Encode(answer); err != nil {
+		return scan.Err()
+	}
+	// This stream is JSON Lines, never inline HTML. Keep the stricter
+	// escaping in the separate HTTP and MCP encoders.
+	enc.SetEscapeHTML(false)
+	scan.Buffer(make([]byte, 128<<10), maxRequestLine)
+	// Parallelize only lines already buffered. Never wait for a future
+	// request to flush a reply. Only the reader writes to the output.
+	more := false
+	scan.Split(func(data []byte, eof bool) (int, []byte, error) {
+		n, line, err := bufio.ScanLines(data, eof)
+		more = line != nil && bytes.IndexByte(data[n:], '\n') >= 0
+		return n, line, err
+	})
+	width := min(3, runtime.GOMAXPROCS(0))
+	var pending []chan reply
+	for scan.Scan() {
+		if more && len(pending)+1 < width {
+			ch := make(chan reply, 1)
+			pending = append(pending, ch)
+			// Scanner owns the input buffer. Bound independent copies to width-1.
+			go func(b []byte) { ch <- respondLine(b) }(bytes.Clone(scan.Bytes()))
+			continue
+		}
+		r := respondLine(scan.Bytes())
+		for _, ch := range pending {
+			if err := enc.Encode(<-ch); err != nil {
+				return err
+			}
+		}
+		pending = pending[:0]
+		if err := enc.Encode(r); err != nil {
 			return err
 		}
 	}

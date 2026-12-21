@@ -8,6 +8,10 @@ The desktop compiler and local Studio process the files, text and inputs you cho
 
 Any ZIP, HTML export and unsealed bytecode can be read by others with access to the file. If you explicitly seal a bytecode build, ZMath stores two key files locally. Run zmath keys to see their paths. Keep secure backups. Deleting either key can make every matching sealed build unrecoverable. Remove saved files through your operating system when no longer needed.
 
+## Optional remote runs
+
+The desktop command `zmath ssh` uses your OpenSSH client to send a selected .zm source file, including comments, and numeric arguments to a server you specify. That server receives and processes the request under its own policies. Your SSH client manages authentication and connection settings. Use only trusted hosts and configuration files. Keep secrets out of source and arguments. The publisher receives no copy from this operation. The interpreter, browser playground and Studio editor cannot initiate this command.
+
 ## Optional OpenAI agent
 
 By using the Send to OpenAI button or running zmath ask you choose to transmit the coding task, one selected source file, language instructions, model settings and your own API credential to OpenAI over HTTPS. Only enable repair to also send the failed draft and a compiler or runtime diagnostic in a second request. This can include information you wrote in source comments. Keep personal data, secrets and credentials out of tasks and files. A key entered at the hidden terminal prompt is held for that process only. An environment variable remains under your control. The app does not save a transcript or forward API keys to the publisher.

@@ -16,6 +16,12 @@ fn main():
 
 The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
 
+## New to coding?
+
+Start with **[your first five minutes](docs/FIRST-STEPS.md)**. In Studio, open **New here? Try one line of code** and press **Try it**. The practice box leaves your project alone.
+
+From PowerShell or any system terminal, type `zmath learn` for five short lessons. Use `zmath shell` to see the `zmath>` prompt. Type `6 * 7`, press Enter and get **42**. Try `help`, `show`, `save game.zm` and `exit`. Use `zmath guide` to see the quick start again.
+
 ## Give AI a workbench with limits
 
 **An AI-written loop can spend its instruction budget. It cannot ask the ZMath VM for a shell, your files or your network.** Those operations are absent from the language. The interpreter checks vector bounds, allocation sizes and output limits. Studio runs locally with a fresh private link. Review a generated change before applying it and preview websites in a script-disabled frame.
@@ -43,13 +49,13 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.3/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.4/install.ps1')))
 ~~~
 
 **macOS or Linux**
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.3/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.4/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**
@@ -59,6 +65,10 @@ go build -o zmath .
 ~~~
 
 Run zmath studio. If your shell cannot find the command, use the absolute path printed by the installer. An extracted Windows build also opens Studio when you double-click zmath.exe. Browser previews run on your machine. Keep the terminal open while editing.
+
+## Run on a server
+
+After signing in to your server, use `zmath run main.zm` there. To send one local source file to a trusted host that already has ZMath Code, use `zmath ssh alice@lab main.zm`. This sends source including comments. The CLI requires a verified host and non-interactive SSH access. Only the user can start this action from the terminal. [Try the 42 example and read about the interpreter limits](docs/SSH.md).
 
 ## Ask an AI to build it
 
@@ -108,7 +118,7 @@ Use `zmath emit-bytes docs/byte-kernel/lines.zm -o lines.c` to turn a ZMath func
 - Catch errors quickly during AI-assisted edits. Local runs do not need an AI account. Use a bounded VM for iteration and native builds for distribution.
 - Inspect a reproducible [five-task comparison](docs/PERFORMANCE.md). On Linux x64, Windows x64 and Apple silicon the optimized ZMath programs used **29.9% to 74.5% less median time per batched request** in the 0.1.2 run than the fastest of the tested C, C++ and Rust programs. The [first 0.1.2 run](https://github.com/ResearchForumOnline/ZMath-Code/actions/runs/50710426883) recorded lower medians in 45 of 45 batch and 45 of 45 single-launch comparisons. Two launch medians on the Mac had favored a reference in 0.1.1. [Compare the two releases on one Mac](bench/results/hosted/versions/results.csv). All five tasks share a V14 signal pipeline. The compiler emits C17 and specializes the data layout and loops. General application performance will vary.
 
-Version 0.1.3 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
+Version 0.1.4 is a small, typed language. Use a host for packages, asynchronous services, files and databases. It has no universal source translator. Quantum circuits are simulated on the CPU. The local starter recommender tied a simple word-overlap baseline on a small prompt test.
 
 ## Security, licensing and credit
 

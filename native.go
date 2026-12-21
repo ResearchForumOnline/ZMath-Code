@@ -1,3 +1,5 @@
+//go:build !js
+
 // Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
 package main
 

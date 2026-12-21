@@ -1,17 +1,13 @@
-# ZMath Code 0.1.3
+# ZMath Code 0.1.4
 
-Process a buffer from your own application with a ZMath function. The new `emit-bytes` command generates a C17 function that takes a read-only byte buffer and one integer argument. Your host program retains control of file access. The [short example](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.3/docs/BYTE-KERNELS.md) counts line feeds and includes both source files.
+Try `zmath learn` for five guided lessons. Type `zmath shell` for an interactive prompt with calculations, loops and undo. Save your work as a real .zm file. In Studio choose **New here? Try one line of code** to practise without touching the editor. [Follow the first five minutes](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.4/docs/FIRST-STEPS.md).
 
-The native compiler now supports byte comparisons, little-endian reads, checked decimal pairs, sparse matching and vector reductions on supported CPUs. Rebuild generated code to pick up the changes. The input limit is 1 MiB per call. Use separate workers for concurrent calls.
+Run a .zm file on a trusted server with `zmath ssh alice@lab main.zm`. You need existing, verified OpenSSH access and ZMath Code on both ends. The command sends your source and numeric inputs. It is optional and only available in the desktop terminal. [Try the step-by-step example](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.4/docs/SSH.md).
 
-This release carries the compiler improvements from [round 07 of the five file tests](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.3/bench/practical/FOLLOWUP.md). The [paper and replay archive](https://doi.org/10.5281/zenodo.25470268) report measurements from that experimental build. Three single-launch intervals included a tie. CPU, data and compiler choices affect performance.
+The compiler decodes string literals once and reserves space for long text output. The JSON Lines bridge can work on up to three already-buffered requests at a time and keeps replies in order. JSON text can contain literal HTML characters. Parse it as JSON and escape it for the output context before embedding it in a page.
 
-Ask your AI to code with ZMath Code. Try a website, a calculator or a four-lane simulated chip in the [browser playground](https://researchforumonline.github.io/ZMath-Code/). The browser runs locally after loading. It needs no API key.
+The browser compiler leaves out desktop services and prepares the project recommender on first use. The [online playground](https://researchforumonline.github.io/ZMath-Code/) can compile as the module downloads on supported browsers. A buffered fallback is included.
 
-This release includes the typed language, V14 bytecode and interpreter, Studio, local previews, Python and Node bindings, stdio MCP, an optional paid OpenAI coding agent, opt-in sealed builds, and two native compiler paths.
+Execution budgets, output limits, the V14 format and the interpreter's isolation from files, shells and the network remain in place. The SSH command runs outside the interpreter. Review the [privacy notice](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.4/PRIVACY.md) before using a remote host.
 
-**Give AI a workbench with limits.** The VM checks memory indexes and execution budgets and exposes no file, network or shell operations to ZMath programs. Studio uses a private local session link and a script-disabled preview frame. [Scope and safety tests](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/docs/SECURITY.md) explain where these controls end.
-
-Choose windows, linux or darwin (macOS). Use amd64 for x64 and arm64 for Apple silicon or other 64-bit ARM machines. [Installation and AI quickstart](https://github.com/ResearchForumOnline/ZMath-Code#install). The portable tools have no publisher signature or Apple notarization. Check SHA256SUMS.txt. Keep the notices with distributions.
-
-[Language scope](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/docs/LANGUAGE.md) · [Measurements and limits](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/docs/PERFORMANCE.md) · [Privacy](https://github.com/ResearchForumOnline/ZMath-Code/blob/main/PRIVACY.md)
+Windows, Linux and macOS packages include x64 and ARM64 builds. Existing users can rerun the [installer](https://github.com/ResearchForumOnline/ZMath-Code/tree/v0.1.4#install) for their system. Older version directories stay available.

@@ -10,10 +10,7 @@ import (
 )
 
 func main() {
-	rank, err := compile(resource("examples/rank.zm"), "zm")
-	if err != nil {
-		panic(err)
-	}
+	var rank *program
 	js.Global().Set("zmathRun", js.FuncOf(func(self js.Value, args []js.Value) any {
 		var q studioInput
 		respond := func(v any) string { b, _ := json.Marshal(v); return string(b) }
@@ -22,10 +19,17 @@ func main() {
 		}
 		switch q.Action {
 		case "suggest":
+			if rank == nil {
+				var err error
+				rank, err = compile(resource("examples/rank.zm"), "zm")
+				if err != nil {
+					return respond(negative(err))
+				}
+			}
 			kind, _ := recommend(rank, q.Prompt)
 			return respond(obj{"ok": true, "project": kind})
 		case "run", "check":
-			return respond(process(request{Action: q.Action, Source: q.Source, Args: q.Args}, 5000000))
+			return respond(processZM(request{Action: q.Action, Source: q.Source, Args: q.Args}, 5000000))
 		case "download":
 			files, e := project(q.Project, q.Source)
 			if e != nil {

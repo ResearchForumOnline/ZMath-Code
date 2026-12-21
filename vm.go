@@ -180,6 +180,23 @@ func executeWithVectors(p *program, index int, args []int64, vectors [][]int64, 
 	if index < 0 || index >= len(p.Funcs) || len(args) != p.Funcs[index].Params {
 		m.stop("invalid function or argument count")
 	}
+	// Reserve at most one pass over the entry function's literal output.
+	// Branches and repeated calls still use the normal checked write path.
+	if code := p.Funcs[index].Code; len(code) >= 4 {
+		hint := 0
+		for i := range code {
+			if code[i].Op == "text" {
+				hint += len(code[i].S)
+			}
+			if hint >= maxOutput {
+				hint = maxOutput
+				break
+			}
+		}
+		if hint >= 1024 {
+			m.out.Grow(hint)
+		}
+	}
 	result = interpret(m, p, index, args)
 	return
 }

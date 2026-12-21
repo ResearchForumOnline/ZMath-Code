@@ -295,7 +295,7 @@ func (b *builder) expression(e *expr) int {
 				if part.op != "str" {
 					continue
 				}
-				phase, _ := strconv.Unquote(part.s)
+				phase := part.literal
 				index := -1
 				for j, s := range phaseNames {
 					if phase == s || phase == strings.ReplaceAll(s, "−", "-") {
@@ -422,8 +422,7 @@ func (b *builder) statement(s *stmt) bool {
 				b.emit(instruction{Op: "text", S: " "})
 			}
 			if a.op == "str" {
-				v, _ := strconv.Unquote(a.s)
-				b.emit(instruction{Op: "text", S: v})
+				b.emit(instruction{Op: "text", S: a.literal})
 			} else {
 				r := b.value(a)
 				if b.ty(r) == "vec" {

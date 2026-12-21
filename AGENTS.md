@@ -4,6 +4,7 @@ Use the zmath executable on PATH. Start by running zmath version and zmath spec.
 Read the user's main.zm before editing it. Keep their project intact.
 Write ordinary UTF-8 text with spaces for indentation. No downloads are needed for run or build.
 
+- zmath learn opens five beginner lessons. zmath shell keeps a practice draft. Use save NAME.zm to keep it.
 - zmath new website folder creates a static website.
 - zmath new app folder creates a calculator with two integer inputs.
 - zmath new chip folder creates a working two-qubit and four-lane example.
@@ -15,6 +16,7 @@ Write ordinary UTF-8 text with spaces for indentation. No downloads are needed f
 - zmath import file.py -o converted.zm imports the documented numeric subset. Verify against the original.
 - zmath bridge reads newline-delimited JSON. Example
   {"action":"run","source":"fn main(x: i64) -> i64 { return x*x; }","args":[7]}
+- Only use zmath ssh HOST FILE.zm [numbers] for an explicit remote run on a trusted host. It sends the file contents and arguments. Never put secrets in either.
 - zmath mcp starts a local stdio tool server. It cannot browse the filesystem or launch a shell.
 
 Use fn name(param: i64) -> i64 with a colon and indented block, or braces and semicolons.

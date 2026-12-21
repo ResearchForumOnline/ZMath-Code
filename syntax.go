@@ -155,10 +155,6 @@ func lex(src, lang string) []token {
 				if !closed {
 					fail(line, "unterminated string")
 				}
-				v, e := strconv.Unquote(s[start:i])
-				if e != nil || len(v) > 8192 || !utf8.ValidString(v) {
-					fail(line, "invalid string literal")
-				}
 			case strings.ContainsRune("(){}[];,.=<>!:^&|+-*/%~", rune(c)):
 				if i < len(s) {
 					switch s[start : i+1] {
@@ -247,7 +243,43 @@ func lex(src, lang string) []token {
 	return append(tokens, token{"", last})
 }
 
+// literalText runs once for each parsed string. lex has already checked
+// the quotes, UTF-8, and line boundaries. Copy ordinary spans in bulk.
+// Less common escapes retain the full strconv syntax and validation.
+func literalText(raw string) (string, error) {
+	text := raw[1 : len(raw)-1]
+	i := strings.IndexByte(text, '\\')
+	if i < 0 {
+		return text, nil
+	}
+	var out strings.Builder
+	out.Grow(len(text))
+	for i >= 0 {
+		if i+1 == len(text) {
+			return "", strconv.ErrSyntax
+		}
+		out.WriteString(text[:i])
+		switch text[i+1] {
+		case '\\', '"':
+			out.WriteByte(text[i+1])
+		case 'n':
+			out.WriteByte('\n')
+		case 'r':
+			out.WriteByte('\r')
+		case 't':
+			out.WriteByte('\t')
+		default:
+			return strconv.Unquote(raw)
+		}
+		text = text[i+2:]
+		i = strings.IndexByte(text, '\\')
+	}
+	out.WriteString(text)
+	return out.String(), nil
+}
+
 type expr struct {
+	literal string // decoded value for str, preserving the token for translation
 	token
 	op     string
 	args   []*expr
@@ -264,7 +296,7 @@ func node(t token, op string, args ...*expr) *expr {
 	if h > maxDepth {
 		fail(t.line, "expression too deep")
 	}
-	return &expr{t, op, args, h}
+	return &expr{token: t, op: op, args: args, height: h}
 }
 
 type stmt struct {
@@ -673,7 +705,12 @@ func (p *parser) expr(min int) *expr {
 		if digit(t.s[0]) {
 			x = node(t, "num")
 		} else if t.s[0] == '"' {
+			v, err := literalText(t.s)
+			if err != nil || len(v) > 8192 || !utf8.ValidString(v) {
+				fail(t.line, "invalid string literal")
+			}
 			x = node(t, "str")
+			x.literal = v
 		} else if validName(t.s) {
 			if (t.s == "math" && p.lang == "py" || t.s == "Math" && (p.lang == "js" || p.lang == "ts")) && p.eat(".") {
 				t = p.name()

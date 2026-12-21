@@ -21,12 +21,12 @@ for f in ('LICENSE','LICENSE-GO','LICENSE-TERM','LICENSE-SYS','NOTICE'):
 def sample(name):
     return (root/'examples'/f'{name}.zm').read_text(encoding='utf8')
 kinds=['website','app','chip']
-cfg={'samples':{n:sample(n) for n in kinds},'kind':'website','version':'0.1.3','browser':True,'models':[{'Name':'Offline','ID':'local','Input':0,'Output':0}],'extras':{n:sample(n) for n in ['rose','ledger','bell','zero','hello','likeness','entangle','codebook']}}
+cfg={'samples':{n:sample(n) for n in kinds},'kind':'website','version':'0.1.4','browser':True,'models':[{'Name':'Offline','ID':'local','Input':0,'Output':0}],'extras':{n:sample(n) for n in ['rose','ledger','bell','zero','hello','likeness','entangle','codebook']}}
 html=(root/'studio.html').read_text('utf8').replace('__ZM_SETTINGS__',json.dumps(cfg).replace('<',r'\u003c'))
 head="""<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><script src="wasm_exec.js"></script>
 <script>
 const runtime=new Go();
-let ready=fetch('zmath.wasm').then(r=>{if(!r.ok)throw Error('Compiler download failed');return r.arrayBuffer()}).then(b=>WebAssembly.instantiate(b,runtime.importObject)).then(({instance})=>{runtime.run(instance);if(!window.zmathRun)throw Error('WebAssembly could not start.')})
+let ready=fetch('zmath.wasm').then(r=>{if(!r.ok)throw Error('Compiler download failed');if(typeof WebAssembly.instantiateStreaming==='function'&&(r.headers.get('content-type')||'').trim().toLowerCase()==='application/wasm')return WebAssembly.instantiateStreaming(r,runtime.importObject);return r.arrayBuffer().then(b=>WebAssembly.instantiate(b,runtime.importObject))}).then(({instance})=>{runtime.run(instance);if(!window.zmathRun)throw Error('WebAssembly could not start.')})
 async function dispatchWasm(body){await ready;return window.zmathRun(body)}
 </script>"""
 html=html.replace('</head>',head+'</head>').replace('Stop Studio with Ctrl+C in its terminal.','The compiler runs in your browser. For the optional OpenAI agent install the desktop version.').replace('ZMath Code Studio</title>','ZMath Code • Browser playground</title>')

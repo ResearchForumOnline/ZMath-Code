@@ -4,7 +4,6 @@ package main
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strings"
 )
 
@@ -30,8 +29,6 @@ func mathAlias(s string) bool {
 	}
 	return false
 }
-
-var intImport = regexp.MustCompile("^[a-zA-Z_][a-zA-Z_0-9]*$")
 
 func prepare(src, lang string) (string, error) {
 	if lang != "py" && lang != "ts" && lang != "js" {
