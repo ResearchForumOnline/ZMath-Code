@@ -44,9 +44,10 @@ jobs:
           exe,=Path(os.environ['RUNNER_TEMP'],'zmath-bin').glob('*')
           with open(os.environ['GITHUB_ENV'],'a') as f:print('ZMATH='+str(exe),file=f)
           PY
-      - name: Check offline runner parity and measure paired local launches
+      - name: Check local CLI behavior and test the runner where distributed
         run: python tests/runner.py --timings
       - uses: actions/upload-artifact@v4
+        if: runner.os != 'Windows'
         with:
           name: runner-${{ matrix.os }}
           path: build/runner.json
@@ -81,10 +82,10 @@ jobs:
         shell: bash
         run: python tests/install.py
       - name: Check stream compatibility with 0.1.6 and measure unscored file times
-        if: github.ref == 'refs/heads/bench/native-tools-015'
+        if: github.ref == 'refs/heads/bench/native-tools-015' && runner.os != 'Windows'
         run: python bench/launch/compare_release.py
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/bench/native-tools-015'
+        if: github.ref == 'refs/heads/bench/native-tools-015' && runner.os != 'Windows'
         with:
           name: cli-io-${{ matrix.os }}
           path: build/io-results.csv
@@ -117,7 +118,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deploy
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.6'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.7'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -136,8 +137,8 @@ jobs:
           cd dist/release
           test "$(wc -l < SHA256SUMS.txt)" -eq 7
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.6" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz ./*.vsix SHA256SUMS.txt
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.6") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.7" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz ./*.vsix SHA256SUMS.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.7") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
           while read -r digest name; do
             grep -Fx "$(printf 'sha256:%s\t%s' "$digest" "$name")" uploaded.tsv
           done < <(cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt)

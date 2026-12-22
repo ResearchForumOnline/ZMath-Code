@@ -1,0 +1,23 @@
+[
+  {
+    "id": 17495086081,
+    "name": "cli-io-ubuntu-24.04",
+    "size": 1795,
+    "digest": "sha256:2007b8ef5ca593efb63a91ede5a95e3771097fd85c9db4396c202697ace1b651",
+    "run_id": 50933232861
+  },
+  {
+    "id": 17493808144,
+    "name": "cli-io-windows-2025",
+    "size": 1689,
+    "digest": "sha256:2d1e982972aaac7c643c554a5abeda6ce202b908e1a48f9a06f080f7c09ea542",
+    "run_id": 50933232861
+  },
+  {
+    "id": 17492954440,
+    "name": "cli-io-macos-15",
+    "size": 1791,
+    "digest": "sha256:1d7d1fe47e15e42065127fbc1399ff7982f297acf68d25a760366f3349cef3e2",
+    "run_id": 50933232861
+  }
+]

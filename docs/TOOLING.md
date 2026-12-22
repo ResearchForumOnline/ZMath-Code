@@ -1,8 +1,10 @@
-# ZMath Code 0.1.6 | From first file to debugger
+# ZMath Code 0.1.7 | From first file to debugger
 
 ## Run a local file
 
-In the GitHub packages, `zmath-run main.zm` uses the same interpreter as `zmath run main.zm`. Arguments go after the file name. For repeated runs, first use `zmath build main.zm -o main.zmb` in a folder with no existing main.zmb, then `zmath-run main.zmb`. The runner can read sealed files with the original keys. Use `zmath` for Studio, libraries, the debugger and the AI agent. If you use the Microsoft Store alias, `zmath run` works as before.
+Use `zmath run main.zm` on every platform. Put program arguments after the file name. To run a saved build, first use `zmath build main.zm -o main.zmb` with an unused output path, then `zmath run main.zmb`. The same command reads sealed programs with their original keys. Use `zmath` for Studio, libraries, the debugger and the AI agent.
+
+Windows x64 packages for 0.1.7 intentionally omit the separate runner. The Linux, macOS and Windows ARM64 archives also contain `zmath-run` for local use. The Store command is `zmath run`.
 
 ## Make something change
 
@@ -68,7 +70,7 @@ For a missing local file, restore the cached snapshot from version control or ad
 
 ## Edit with completions
 
-Install the compiler, then get **zmath-code-0.1.6.vsix** from the release. In VS Code select **Extensions**, the **…** menu, then **Install from VSIX**. Open a trusted local folder and create a .zm file. A custom compiler location can be set in the user setting `zmath.executable` with an absolute path. Reopen VS Code after a PATH change. The extension uses the local CLI.
+Install the compiler, then get **zmath-code-0.1.7.vsix** from the release. In VS Code select **Extensions**, the **…** menu, then **Install from VSIX**. Open a trusted local folder and create a .zm file. A custom compiler location can be set in the user setting `zmath.executable` with an absolute path. Reopen VS Code after a PATH change. The extension uses the local CLI.
 
 Type `zmstart` for a starter, `zmfn` for a function, `zmfor` for a loop or `zmword` for a mirrored pair. Click the triangle to run or right-click for Check, Debug or Profile. Debug opens the terminal. Use `break 4` there. The native VS Code debug sidebar and gutter are outside this version.
 

@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.6'
+version='0.1.7'
 subprocess.run([sys.executable,'tools/vsix.py'],check=True)
 extension=out/f'zmath-code-{version}.vsix'
 shutil.copyfile(base/'dist'/extension.name,extension)
@@ -19,9 +19,14 @@ for system in ['windows','linux','darwin']:
         subprocess.run(['go','build','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',exe,'.'],
                        env=dict(os.environ,GOOS=system,GOARCH=arch,CGO_ENABLED='0'),check=True)
         runner=work/('zmath-run.exe' if system=='windows' else 'zmath-run')
-        subprocess.run(['go','build','-tags','zmath_runner','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',runner,'.'],
-                       env=dict(os.environ,GOOS=system,GOARCH=arch,CGO_ENABLED='0'),check=True)
-        files=[exe,runner]
+        # Windows x64 ships just the main CLI while the 0.1.6 runner
+        # detection is unresolved. Never package stale build outputs.
+        files=[exe]
+        with_runner=(system,arch)!=('windows','amd64')
+        if with_runner:
+            subprocess.run(['go','build','-tags','zmath_runner','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',runner,'.'],
+                           env=dict(os.environ,GOOS=system,GOARCH=arch,CGO_ENABLED='0'),check=True)
+            files.append(runner)
         for name in ['NOTICE','LICENSE','LICENSE-GO','LICENSE-SYS','LICENSE-TERM','README.md','PRIVACY.md','AGENTS.md']:
             files.append(base/name)
         for folder in ['examples','bindings','docs','data']:
@@ -33,7 +38,14 @@ for system in ['windows','linux','darwin']:
             result=out/(label+'.zip')
             with zipfile.ZipFile(result,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=8) as archive:
                 for path,name in items:archive.write(path,name)
-            with zipfile.ZipFile(result) as a:assert a.testzip() is None and all(a.read(n)==p.read_bytes() for p,n in items[:2])
+            with zipfile.ZipFile(result) as a:
+                assert a.testzip() is None
+                assert set(a.namelist())=={n for _,n in items}
+                assert all(a.read(n)==p.read_bytes() for p,n in items)
+                binaries={n for n in a.namelist() if n.lower().endswith('.exe')}
+                expected={label+'/zmath.exe'}
+                if with_runner: expected.add(label+'/zmath-run.exe')
+                if binaries!=expected: raise RuntimeError('Unexpected Windows executables')
         else:
             result=out/(label+'.tar.gz')
             with tarfile.open(result,'w:gz') as archive:

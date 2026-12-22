@@ -126,13 +126,8 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 			// Keep two iterations in flight without cloning the body four times.
 			armWidth = min(2, width)
 		}
-		avxWidth, wideWidth := width, min(width, 3)
-		if pair && carry {
-			// A NEON block already expands into multiple reductions.
-			// On x86 overlap successive carries while limiting cleanup
-			// to three extra blocks on AVX2 and two on AVX-512.
-			armWidth, avxWidth = 1, min(width, 4)
-		} else if carry && width == 4 {
+		avxWidth := width
+		if carry && width == 4 {
 			avxWidth = 5
 		}
 		return fmt.Sprintf(`/* Grouped mask spans. Complete mask blocks. */
@@ -153,7 +148,7 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
     r%[4]d=0;
     goto L%[7]d;
 }
-`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, wideWidth, armWidth, avxWidth)
+`, vec, span, cost, t.D, strings.Join(body, ""), idx, end, min(width, 3), armWidth, avxWidth)
 	}
 	return fmt.Sprintf(`/* Grouped mask spans. Checked scalar handling of partial blocks. */
 if(r%[1]d==%[2]d && r%[3]d>=0 && r%[3]d<r%[4]d && r%[4]d<=r%[5]d.n){

@@ -16,11 +16,7 @@ static inline I zm_parity64(I v) {
 #endif
 }
 static inline void zm_byte_bounds(ZM_FUEL V v, I a, I b, I n) {
-    /* After rejecting negatives, the largest possible endpoint is
-     * 2*INT64_MAX, which fits in U. The vector length is nonnegative.
-     * Use endpoints so the compiler can prove that adjacent half spans
-     * fit (2*floor(length/2) <= length), even at an odd length. */
-    if (n < 0 || a < 0 || b < 0 || (U)a+(U)n > (U)v.n || (U)b+(U)n > (U)v.n)
+    if (n < 0 || a < 0 || b < 0 || a > v.n-n || b > v.n-n)
         stop("invalid byte span");
     charge(n);
 }
@@ -304,21 +300,20 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
 #if defined(__ARM_FEATURE_DOTPROD)
-    /* Two adjacent counts fit in each byte (at most 16). Add them
-     * before widening to halve the number of dot-product reductions. */
-    uint32x4_t lanes[4]={0};
+    /* Sum the four byte counts in each word without a narrow carry
+     * chain. Even an all-ones maximum input counts only 8,388,608. */
+    /* Reduce register pressure and bound the tail to seven vectors. */
+    uint32x4_t lanes[8]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
     for(;i+128<=n;i+=128){
-        for(int j=0;j<4;j++){
-            const uint8_t *p=input+i+32*j;
-            uint8x16_t a=vcntq_u8(vld1q_u8(p));
-            uint8x16_t b=vcntq_u8(vld1q_u8(p+16));
-            lanes[j]=vdotq_u32(lanes[j],vaddq_u8(a,b),vdupq_n_u8(1));
+        for(int j=0;j<8;j++){
+            uint8x16_t counts=vcntq_u8(vld1q_u8(input+i+16*j));
+            lanes[j]=vdotq_u32(lanes[j],counts,vdupq_n_u8(1));
         }
     }
-    sum=vaddq_u32(vaddq_u32(lanes[0],lanes[1]),vaddq_u32(lanes[2],lanes[3]));
+    for(int j=0;j<8;j++)sum=vaddq_u32(sum,lanes[j]);
 #else
     /* A byte lane sees at most 16*8 bits before widening. */
     for(;i+256<=n;i+=256){

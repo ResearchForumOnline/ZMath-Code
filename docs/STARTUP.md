@@ -38,7 +38,7 @@ We resampled the paired reference-to-ZMath ratios 5,000 times. In Round 43, 16 b
 
 ## A shorter path to a local program
 
-Use `zmath-run main.zm` for a local program. For a saved build, use `zmath-run main.zmb`. The runner shares the VM, execution limits, package checks and sealed-file handling with the full CLI. It leaves out Studio, SSH, the online package installer and AI services. Both commands still work offline for local programs. The Windows x64 runner in Round 43 occupied 3,951,104 bytes against 9,650,176 for the full CLI.
+These historical measurements cover version 0.1.6. The 0.1.7 Windows x64 packages omit the offline runner. On all systems, use `zmath run main.zm` or `zmath run main.zmb`. The smaller program in Round 43 occupied 3,951,104 bytes on Windows x64 against 9,650,176 for the full CLI. [See the current package policy and file tests](FILE-IO.md).
 
 These are separate end-to-end launch checks against `zmath run`. Each cell gives the full CLI time followed by the runner time in milliseconds. The test uses three warm-ups and 41 randomised pairs per cell, in the same directory, checking output, errors and exit status.
 

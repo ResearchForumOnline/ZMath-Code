@@ -12,7 +12,7 @@ printf '%s\n' '{"telemetry.telemetryLevel":"off","extensions.autoUpdate":false,"
 curl -fsSL --retry 3 --max-time 150 https://update.code.visualstudio.com/latest/linux-x64/stable -o "$tmp/code.tgz"
 tar -xzf "$tmp/code.tgz" -C "$tmp/code" --strip-components=1
 opts=("--user-data-dir=$tmp/user" "--extensions-dir=$tmp/extensions")
-"$tmp/code/bin/code" "${opts[@]}" --install-extension "$root/dist/zmath-code-0.1.6.vsix"
+"$tmp/code/bin/code" "${opts[@]}" --install-extension "$root/dist/zmath-code-0.1.7.vsix"
 mkdir -p "$tmp/bin"
 ln -s "$ZMATH" "$tmp/bin/zmath"
 export PATH="$tmp/bin:$PATH"

@@ -5,7 +5,8 @@ import json, os, platform, random, shutil, statistics, subprocess as sp, sys, te
 root=Path(__file__).resolve().parents[1]
 exe=Path(os.environ['ZMATH']).resolve(strict=True)
 ext='.exe' if os.name=='nt' else ''
-timing='--timings' in sys.argv
+cli_only=sys.platform=='win32' and platform.machine().lower() in ('amd64','x86_64')
+timing='--timings' in sys.argv and not cli_only
 with tempfile.TemporaryDirectory(prefix='ZMath runner ') as td:
     d=Path(td)
     small=d/('zmath-run'+ext)
@@ -13,7 +14,9 @@ with tempfile.TemporaryDirectory(prefix='ZMath runner ') as td:
     env.pop('OPENAI_API_KEY',None)
     deps=sp.check_output(['go','list','-deps','-tags','zmath_runner','.'],cwd=root,env=env,text=True)
     assert not {'net','net/http','crypto/tls'}.intersection(deps.splitlines())
-    if 'ZMATH_RUNNER' in env:
+    if cli_only:
+        small=None
+    elif 'ZMATH_RUNNER' in env:
         small=Path(env['ZMATH_RUNNER']).resolve(strict=True)
     else:
         sp.run(['go','build','-tags','zmath_runner','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',small,'.'],
@@ -28,10 +31,10 @@ with tempfile.TemporaryDirectory(prefix='ZMath runner ') as td:
     def same(*args,fail=False,stdin=b''):
         r=call([exe,'run',*args],stdin)
         assert bool(r[0])==fail,(args,r)
-        assert r==call([small,*args],stdin),(args,r)
+        if small: assert r==call([small,*args],stdin),(args,r)
         return r
-    assert call([small,'--version'])[1]==must('version').replace(b'ZMath Code',b'ZMath Runner')
-    assert b'zmath-run' in call([small,'--help'])[1]
+    if small: assert call([small,'--version'])[1]==must('version').replace(b'ZMath Code',b'ZMath Runner')
+    if small: assert b'zmath-run' in call([small,'--help'])[1]
     source='fn main(n: i64) -> i64:\n    print!("value=")\n    return n * 2\n'
     f=d/'two numbers.zm'
     f.write_bytes(source.encode())
@@ -63,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='ZMath runner ') as td:
     lib,=(d/'.zmath/packages').glob('stats-*.zm')
     lib.write_text('print(99)')
     same(task,'22',fail=True)
-    print('Runner parity passed for source, stdin, arithmetic, simulator, packages, bytecode, sealing, limits and errors.')
+    print('Runner parity' if small else 'Full CLI on Windows x64', 'passed for source, stdin, arithmetic, simulator, packages, bytecode, sealing, limits and errors.')
     if timing:
         # Use one directory per pair. Launching one binary from a temporary
         # folder and the other from the installed path can bias startup.
