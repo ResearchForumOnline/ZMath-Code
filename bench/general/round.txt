@@ -1,2 +1,2 @@
-47
-Prove span bounds with nonnegative unsigned endpoints. Test two independent mask blocks per loop on AVX-512 with one copy each on AVX2 and Arm, retain compact bit counts. Unscored packed mirror preflight. Same 19 protocol files. First complete correct run.
+48
+Test two 64-byte differences per trip on AVX-512 and sliding four-block windows on Arm. Stream source lines in the separate command-line test. Same 19 protocol files including driver, inputs, references and flags. First complete correct run.

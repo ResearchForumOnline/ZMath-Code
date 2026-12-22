@@ -387,8 +387,15 @@ func withPackages(dir, sourceText string) (string, error) {
 		return sourceText, nil
 	}
 	var names []string
-	lines := strings.Split(sourceText, "\n")
-	for i, s := range lines {
+	// Scan only the import header, preserving all original line breaks.
+	// In particular a comment or identifier containing "use" should not
+	// materialize the rest of the file as a slice of strings.
+	var header strings.Builder
+	keep, offset, i := 0, 0, 0
+	for s := range strings.SplitSeq(sourceText, "\n") {
+		begin := offset
+		offset += len(s) + 1
+		i++
 		line := strings.TrimSpace(s)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -398,10 +405,11 @@ func withPackages(dir, sourceText string) (string, error) {
 			break
 		}
 		if len(fields) != 2 || !pkgName().MatchString(fields[1]) {
-			return "", diagnostic{i + 1, "use one package name per line"}
+			return "", diagnostic{i, "use one package name per line"}
 		}
 		names = append(names, fields[1])
-		lines[i] = ""
+		header.WriteString(sourceText[keep:begin])
+		keep = begin + len(s)
 	}
 	if len(names) == 0 {
 		return sourceText, nil
@@ -413,8 +421,8 @@ func withPackages(dir, sourceText string) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	var buf strings.Builder
-	buf.WriteString(strings.Join(lines, "\n"))
+	buf := &header
+	buf.WriteString(sourceText[keep:])
 	seen := map[string]bool{}
 	for _, name := range names {
 		if seen[name] {

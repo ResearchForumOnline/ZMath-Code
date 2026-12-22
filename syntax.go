@@ -68,10 +68,20 @@ func lex(src, lang string) []token {
 	need := false
 	brace := 0
 	last := 0
-	for n, row := range strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n") {
-		line := n + 1
-		last = line
-		if strings.ContainsRune(row, '\t') {
+	// Consume one line at a time. A source with many short lines needs
+	// neither a second copy of the file nor a string header for each row.
+	// Cut only CR followed by LF. Keep the empty row after a final LF so
+	// token line numbers and end-of-file diagnostics stay identical.
+	var scratch [16]string
+	for rest, more := src, true; more; {
+		var row string
+		row, rest, more = strings.Cut(rest, "\n")
+		if more {
+			row, _ = strings.CutSuffix(row, "\r")
+		}
+		last++
+		line := last
+		if strings.IndexByte(row, '\t') >= 0 {
 			fail(line, "use spaces for indentation")
 		}
 		s := strings.TrimLeft(row, " ")
@@ -86,7 +96,7 @@ func lex(src, lang string) []token {
 			}
 			fail(line, "unsupported preprocessor directive")
 		}
-		var a []string
+		a := scratch[:0]
 		for i := 0; i < len(s); {
 			c := s[i]
 			if c == ' ' {
