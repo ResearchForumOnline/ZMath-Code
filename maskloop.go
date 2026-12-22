@@ -128,10 +128,10 @@ func maskLoop(code []instruction, pc int, lines []string, start map[int]bool) st
 		}
 		avxWidth, wideWidth := width, min(width, 3)
 		if pair && carry {
-			// The body already contains independent prefix work. A single
-			// copy needs no peeled whole-block loop or modulus at entry.
-			// Leave the partial slice to the original checked code.
-			armWidth, avxWidth, wideWidth = 1, 1, 1
+			// Two copies on AVX-512 overlap mask transfers from the
+			// next block. The remainder is a single whole block and
+			// needs only a low-bit test. Keep one copy on NEON/AVX2.
+			armWidth, avxWidth, wideWidth = 1, 1, 2
 		} else if carry && width == 4 {
 			avxWidth = 5
 		}

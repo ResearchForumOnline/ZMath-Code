@@ -51,6 +51,13 @@ static void verify(const unsigned char *p,int n){
     }
 }
 int main(int argc,char **argv){
+    if(argc==5){
+        I a=strtoll(argv[1],NULL,10),b=strtoll(argv[2],NULL,10);
+        I n=strtoll(argv[3],NULL,10),fuel=INT64_MAX;
+        V v={storage,33};
+        zm_byte_bounds(&fuel,v,a,b,n);
+        return fuel==INT64_MAX-n?0:21;
+    }
     if(argc==4){
         int t=atoi(argv[1]),n=atoi(argv[2]);
         if(n<0 || n>1048576 || t<1 || t>5)return 3;

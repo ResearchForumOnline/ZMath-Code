@@ -108,3 +108,40 @@ func BenchmarkFastStream(b *testing.B) {
 		})
 	}
 }
+
+func TestPackedPairBudget(t *testing.T) {
+	r := rand.New(rand.NewSource(52017))
+	// Every pair of ranks in all four positions, including cross-byte
+	// neighbours. Fill the remaining ranks with perfect mirrors.
+	for pos := 0; pos < 4; pos++ {
+		for code := 0; code < 1024; code++ {
+			a := []byte{0, 31, 7, 24, 31, 0, 16, 15}
+			a[2*pos], a[2*pos+1] = byte(code>>5), byte(code&31)
+			b := flowProject(a)
+			for limit := 1; limit <= 6; limit++ {
+				if packedPairsFit(b, limit) != pairsFit(a, limit) {
+					t.Fatal(code, pos, limit)
+				}
+			}
+		}
+	}
+	for count := 8; count <= flowRanks; count += 8 {
+		for pct := 0; pct <= 100; pct += 5 {
+			a := make([]byte, count)
+			for j := 0; j < count; j += 2 {
+				a[j] = byte(r.Intn(32))
+				a[j+1] = a[j] ^ 31
+				if r.Intn(100) < pct {
+					a[j+1] ^= byte(1 + r.Intn(31))
+				}
+			}
+			b := flowProject(a)
+			size := len(pairEncode(a))
+			for _, limit := range []int{len(b), len(b)/2 + 1, size, size + 1, size + 2} {
+				if limit > 0 && packedPairsFit(b, limit) != pairsFit(a, limit) {
+					t.Fatal(count, pct, limit)
+				}
+			}
+		}
+	}
+}

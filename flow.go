@@ -176,7 +176,8 @@ func encodeFlow(in io.Reader, out io.Writer, flags byte) error {
 				payload = buf[:(n+4)/5*5]
 				clear(payload[n:])
 			}
-			if flags&(flowFast|flowInput|flowFold) == flowFast && fullWidthTiles(payload) {
+			if flags&(flowFast|flowFold) == flowFast && fullWidthTiles(payload) &&
+				(flags&flowInput == 0 || !packedPairsFit(payload, len(payload))) {
 				// The same last rank would survive expansion and widthBlock.
 				f.prev = payload[len(payload)-1] & 31
 			} else {

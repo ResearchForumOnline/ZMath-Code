@@ -16,7 +16,11 @@ static inline I zm_parity64(I v) {
 #endif
 }
 static inline void zm_byte_bounds(ZM_FUEL V v, I a, I b, I n) {
-    if (n < 0 || a < 0 || b < 0 || a > v.n-n || b > v.n-n)
+    /* After rejecting negatives, the largest possible endpoint is
+     * 2*INT64_MAX, which fits in U. The vector length is nonnegative.
+     * Use endpoints so the compiler can prove that adjacent half spans
+     * fit (2*floor(length/2) <= length), even at an odd length. */
+    if (n < 0 || a < 0 || b < 0 || (U)a+(U)n > (U)v.n || (U)b+(U)n > (U)v.n)
         stop("invalid byte span");
     charge(n);
 }

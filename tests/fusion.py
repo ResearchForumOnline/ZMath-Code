@@ -21,3 +21,13 @@ with tempfile.TemporaryDirectory(prefix='zmath grid ') as d:
             failed=sp.run([out,str(task),str(n),'entry'],capture_output=True,timeout=15)
             assert failed.returncode==1 and not failed.stdout and failed.stderr.strip()==b'zmath: execution budget exceeded', (task,n,failed)
     print('All 40 entry points one unit below their required budget stopped correctly.')
+
+    for a,b,n in ((0,0,33),(33,33,0),(0,16,16),(17,0,16),(1,32,1)):
+        sp.run([out,str(a),str(b),str(n),'span'],check=True,timeout=15)
+    hi=2**63-1
+    for a,b,n in ((-1,0,1),(0,-1,1),(0,0,-1),(0,0,-2**63),
+                  (0,17,17),(17,0,17),(33,0,1),(0,34,0),
+                  (hi,hi,hi),(1,0,hi),(0,hi,1),(hi,0,1)):
+        failed=sp.run([out,str(a),str(b),str(n),'span'],capture_output=True,timeout=15)
+        assert failed.returncode==1 and not failed.stdout and failed.stderr.strip()==b'zmath: invalid byte span',(a,b,n,failed)
+    print('Five valid and twelve invalid byte endpoints verified, including signed extremes.')

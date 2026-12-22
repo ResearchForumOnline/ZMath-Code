@@ -1,2 +1,2 @@
-46
-Keep compact paired scans. Test AVX-512 masked dual comparisons and a shorter bit-count loop, pair Arm byte counts before widening. Unscored CLI work covers small artifacts, scalar output and reversible files. Fixed protocol. First complete correct run.
+47
+Prove span bounds with nonnegative unsigned endpoints. Test two independent mask blocks per loop on AVX-512 with one copy each on AVX2 and Arm, retain compact bit counts. Unscored packed mirror preflight. Same 19 protocol files. First complete correct run.

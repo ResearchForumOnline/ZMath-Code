@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"errors"
 	"math/bits"
 	"sync"
@@ -180,4 +181,38 @@ func funnelQuick(data []byte) ([]byte, error) {
 	}
 	x := splitInput(data, false)
 	return ringFrame(data, x, ringRaw, x.compact), nil
+}
+
+// packedPairsFit applies the same cost bound to groups of eight 5-bit
+// ranks, before allocating an expanded block. Adjacent mirrors differ
+// in all five bits. Mark the first bit of each all-ones difference and
+// count the four independent pairs per group. A partial final group is
+// never valid here. Use the regular path if the shape is unfamiliar.
+func packedPairsFit(b []byte, limit int) bool {
+	if len(b) == 0 || len(b)%5 != 0 || len(b) > flowCompact || limit <= 0 {
+		return true
+	}
+	used, budget := len(b)*4, (limit-1)*8
+	if used > budget {
+		return false
+	}
+	c := pairCombinations()
+	for len(b) > 0 {
+		n := min(16, len(b)/5)
+		missing := 4 * n
+		for i := 0; i < n; i++ {
+			x := uint64(binary.BigEndian.Uint32(b))<<8 | uint64(b[4])
+			d := x ^ (x >> 5)
+			two := d & (d >> 1)
+			hit := two & (two >> 2) & (d >> 4)
+			missing -= bits.OnesCount32(uint32(hit) & 0x40100401)
+			b = b[5:]
+		}
+		pairs := 4 * n
+		used += bits.Len(uint(pairs)) + bits.Len64(c[pairs][missing]-1) + 5*missing
+		if used > budget {
+			return false
+		}
+	}
+	return true
 }
