@@ -9,6 +9,8 @@ import random
 import subprocess
 import sys
 import tarfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -30,8 +32,18 @@ if len(sys.argv) == 2:
     data = (Path(sys.argv[1]) / archive).read_bytes()
 else:
     url = 'https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.6/' + archive
-    with urllib.request.urlopen(url, timeout=45) as response:
-        data = response.read(10_000_000)
+    # Retry only transient gateway failures before validation or timing.
+    # A corrupted archive must still stop the run immediately.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=45) as response:
+                data = response.read(10_000_000)
+            break
+        except urllib.error.HTTPError as error:
+            error.close()
+            if attempt == 2 or error.code not in (502, 503, 504):
+                raise
+            time.sleep(2 ** (attempt + 1))
 if hashlib.sha256(data).hexdigest() != expected:
     raise RuntimeError('Unexpected reference archive')
 member = label + '/' + binary

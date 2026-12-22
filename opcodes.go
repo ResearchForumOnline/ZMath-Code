@@ -1,9 +1,16 @@
 // Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
 package main
 
-import "strings"
-
-var operations = strings.Fields("const move itof ftoi neg inv not bool text print step load store jmp jnz jz call builtin ret within advance // % pymod & | ^ << >> + - * / < > == != <= >= zmirror z+ z- z* z& z| z^ z== z!=")
+// This order is part of the bytecode format. Keep it static at startup.
+var operations = [...]string{
+	"const", "move", "itof", "ftoi", "neg", "inv", "not",
+	"bool", "text", "print", "step", "load", "store", "jmp",
+	"jnz", "jz", "call", "builtin", "ret", "within", "advance",
+	"//", "%", "pymod", "&", "|", "^", "<<",
+	">>", "+", "-", "*", "/", "<", ">",
+	"==", "!=", "<=", ">=", "zmirror", "z+", "z-",
+	"z*", "z&", "z|", "z^", "z==", "z!=",
+}
 
 func wordsFor(op string) (uint16, uint16) {
 	for n, s := range operations {

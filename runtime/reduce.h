@@ -127,7 +127,9 @@ static ZM_SHORT I zm_dot8(ZM_FUEL V v,I a,I b,I n){
 #endif
 static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     I total=0,i=0;
-#if defined(ZM_BYTES) && defined(__AVX512BW__)
+    /* On targets with short masked loads, use 32-byte chunks for two
+     * independently aligned streams. One can straddle a cache line. */
+#if defined(ZM_BYTES) && defined(__AVX512BW__) && !(defined(__AVX512VL__) && defined(__AVX2__))
     __m512i s=_mm512_setzero_si512();
     /* Align the first stream. A masked leading chunk cannot read
      * outside the original span, and all skipped lanes contribute zero. */
@@ -140,24 +142,23 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
             i=lead;
         }
 
-        /* Two independent 64-byte differences per trip. Each result
-         * occupies the low 32 bits of a 64-bit lane. Even the full
-         * 2^20-byte sum at 255 per byte is strictly below 2^28. */
-        __m512i other=_mm512_setzero_si512();
+        /* Half a KiB per trip. Limit serial cleanup to seven full vectors. */
+        __m512i sums[4]={0};
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-        for(;i+128<=n;i+=128){
-            __m512i x=_mm512_loadu_si512(left+i);
-            __m512i y=_mm512_loadu_si512(right+i);
-            __m512i u=_mm512_loadu_si512(left+i+64);
-            __m512i v=_mm512_loadu_si512(right+i+64);
-            s=_mm512_add_epi32(s,_mm512_sad_epu8(x,y));
-            other=_mm512_add_epi32(other,_mm512_sad_epu8(u,v));
+        for(;i+512<=n;i+=512){
+#ifdef __clang__
+#pragma clang loop unroll(full)
+#endif
+            for(int j=0;j<8;j++){
+                __m512i x=_mm512_loadu_si512(left+i+64*j);
+                __m512i y=_mm512_loadu_si512(right+i+64*j);
+                sums[j%4]=_mm512_add_epi64(sums[j%4],_mm512_sad_epu8(x,y));
+            }
         }
-        s=_mm512_add_epi32(s,other);
+        for(int j=0;j<4;j++)s=_mm512_add_epi64(s,sums[j]);
     }
-    ZM_CLEANUP
     for(;i+64<=n;i+=64) {
         __m512i x=_mm512_loadu_si512(left+i);
         __m512i y=_mm512_loadu_si512(right+i);
@@ -171,18 +172,26 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
     }
     return _mm512_reduce_add_epi64(s);
 #elif defined(ZM_BYTES) && defined(__AVX2__)
+#if !defined(__AVX512BW__) || !defined(__AVX512VL__)
     const __m256i pos=_mm256_setr_epi8(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
                                       16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31);
+#endif
     /* SAD yields zeros in the upper 32 bits of each 64-bit lane.
      * Even 2^20 maximal octets total less than 2^28. */
     __m256i lanes[4]={0};
     if(n>=128){
         I lead=(I)((0-(uintptr_t)(left))&31);
         if(lead){
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+            __mmask32 mask=(UINT32_C(1)<<lead)-1;
+            lanes[0]=_mm256_sad_epu8(_mm256_maskz_loadu_epi8(mask,left),
+                                     _mm256_maskz_loadu_epi8(mask,right));
+#else
             __m256i keep=_mm256_cmpgt_epi8(_mm256_set1_epi8((char)lead),pos);
             __m256i x=_mm256_loadu_si256((const __m256i*)(left));
             __m256i y=_mm256_loadu_si256((const __m256i*)(right));
             lanes[0]=_mm256_sad_epu8(_mm256_and_si256(keep,x),_mm256_and_si256(keep,y));
+#endif
             i=lead;
         }
     }
@@ -207,6 +216,15 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
         __m256i y=_mm256_loadu_si256((const __m256i*)(right+i));
         s=_mm256_add_epi64(s,_mm256_sad_epu8(x,y));
     }
+#if defined(__AVX512BW__) && defined(__AVX512VL__)
+    if(i<n){
+        __mmask32 mask=(UINT32_C(1)<<(n-i))-1;
+        __m256i x=_mm256_maskz_loadu_epi8(mask,left+i);
+        __m256i y=_mm256_maskz_loadu_epi8(mask,right+i);
+        s=_mm256_add_epi64(s,_mm256_sad_epu8(x,y));
+        i=n;
+    }
+#else
     if(i<n && n>=32){
         /* Reread the last in-bounds vector, zeroing prior lanes. */
         __m256i keep=_mm256_cmpgt_epi8(pos,_mm256_set1_epi8((char)(31-(n-i))));
@@ -215,6 +233,7 @@ static ZM_WALK I zm_sad8_walk(const Cell *left,const Cell *right,I n){
         s=_mm256_add_epi64(s,_mm256_sad_epu8(_mm256_and_si256(keep,x),_mm256_and_si256(keep,y)));
         i=n;
     }
+#endif
     __m128i h=_mm_add_epi64(_mm256_castsi256_si128(s),_mm256_extracti128_si256(s,1));
     total=_mm_cvtsi128_si64(_mm_add_epi64(h,_mm_srli_si128(h,8)));
 #elif defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
@@ -285,8 +304,6 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #if defined(ZM_BYTES) && defined(__aarch64__) && defined(__ARM_NEON)
     uint32x4_t sum=vdupq_n_u32(0);
 #if defined(__ARM_FEATURE_DOTPROD)
-    /* Sum the four byte counts in each word without a narrow carry
-     * chain. Even an all-ones maximum input counts only 8,388,608. */
     /* Two adjacent counts fit in each byte (at most 16). Add them
      * before widening to halve the number of dot-product reductions. */
     uint32x4_t lanes[4]={0};
@@ -332,13 +349,11 @@ static ZM_WALK I zm_bits8_walk(const Cell *input,I n){
 #ifdef __clang__
 #pragma clang loop unroll(disable)
 #endif
-    /* A shorter unrolled scan touches four cache lines per trip.
-     * It leaves at most three full lines to the sequential cleanup. */
-    for(;i+256<=n;i+=256){
+    for(;i+512<=n;i+=512){
 #ifdef __clang__
 #pragma clang loop unroll(full)
 #endif
-        for(int j=0;j<4;j++){
+        for(int j=0;j<8;j++){
             __m512i x=_mm512_loadu_si512(input+i+64*j);
             sums[j%4]=_mm512_add_epi64(sums[j%4],_mm512_popcnt_epi64(x));
         }

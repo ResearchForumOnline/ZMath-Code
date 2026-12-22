@@ -57,6 +57,7 @@ func nativeWordTables(s *strings.Builder) {
 		fmt.Fprintf(s, "%d:%d,\n", w, 48+signed5(int64(i)))
 	}
 	fmt.Fprintln(s, "}")
+	fmt.Fprintln(s, "func productLanes() *[1<<14]uint8 { return &laneTable }")
 }
 
 // Keep the two proven coefficients literal in the standalone loop.

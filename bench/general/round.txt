@@ -1,2 +1,2 @@
-48
-Test two 64-byte differences per trip on AVX-512 and sliding four-block windows on Arm. Stream source lines in the separate command-line test. Same 19 protocol files including driver, inputs, references and flags. First complete correct run.
+49
+Restore eight-block Arm filter, short masked distances and long wide bit scans. Cap paired carry unrolling at one on Arm, three on AVX-512 and four on AVX2. Separate CLI defers V14 multiplication setup. Original driver, flags, references and schedule. First complete correct run.

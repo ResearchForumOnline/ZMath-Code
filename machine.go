@@ -204,6 +204,10 @@ func (e *vectorEngine) retire(n int, words bool) {
 }
 
 func (m *machine) laneProduct(x, y int64) int32 {
+	return m.productFrom(productLanes(), x, y)
+}
+
+func (m *machine) productFrom(laneTable *[1 << 14]uint8, x, y int64) int32 {
 	a, b := laneTable[x&16383], laneTable[y&16383]
 	if uint64(x)|uint64(y) >= 16384 || a&b == 0 {
 		m.stop("invalid V14 word")
@@ -222,14 +226,19 @@ func (m *machine) vectorDot(v, w []int64, words bool) int64 {
 	m.charge(int64(n))
 	var a, b, c, d int64
 	if words {
+		if n == 0 {
+			return 0
+		}
+		// Resolve the table once per vector, outside the four-lane loop.
+		lanes := productLanes()
 		for i := 3; i < n; i += 4 {
-			a += int64(m.laneProduct(v[i-3], w[i-3]))
-			b += int64(m.laneProduct(v[i-2], w[i-2]))
-			c += int64(m.laneProduct(v[i-1], w[i-1]))
-			d += int64(m.laneProduct(v[i], w[i]))
+			a += int64(m.productFrom(lanes, v[i-3], w[i-3]))
+			b += int64(m.productFrom(lanes, v[i-2], w[i-2]))
+			c += int64(m.productFrom(lanes, v[i-1], w[i-1]))
+			d += int64(m.productFrom(lanes, v[i], w[i]))
 		}
 		for i := n &^ 3; i < n; i++ {
-			a += int64(m.laneProduct(v[i], w[i]))
+			a += int64(m.productFrom(lanes, v[i], w[i]))
 		}
 	} else {
 		// Ordinary integer vectors always retain all 64 bits.
