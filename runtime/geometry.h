@@ -13,7 +13,7 @@ static inline I zreflect(I w,I mask){
  return zm_pair(a^((mask>>(a>>1))&1),b^((mask>>(b>>1))&1));
 }
 static inline I inner5(I a,I b){
- return phasedot(P[a][0],P[b][0])+phasedot(P[a][1],P[b][1]);
+ return INNER[a][b];
 }
 static inline I zinner(I a,I b){return inner5(dec(a),dec(b));}
 static I zalign(ZM_FUEL V x,V y){

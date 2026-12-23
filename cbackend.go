@@ -37,6 +37,29 @@ func usesGeometry(p *program) bool {
 	return false
 }
 
+// A direct z5 conversion already checked its payload. Reuse that payload
+// for the dot product only while both registers still have the same values.
+// The original conversion, its range check and the block charge stay in C.
+func checkedPayload(code []instruction, starts map[int]bool, pc, word int) (int, bool) {
+	for j := pc - 1; j >= 0 && pc-j <= 24 && !starts[j+1]; j-- {
+		x := code[j]
+		if x.D != word {
+			continue
+		}
+		if x.Op != "builtin" || x.S != "z5" || len(x.Args) != 1 {
+			break
+		}
+		src := x.Args[0]
+		for k := j; k < pc; k++ {
+			if code[k].D == src {
+				return 0, false
+			}
+		}
+		return src, true
+	}
+	return 0, false
+}
+
 //go:embed runtime/signals.h
 var cSignals string
 
@@ -199,6 +222,15 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 	}
 	put("%s", cBlocks)
 	if usesGeometry(p) {
+		put("static const signed char INNER[32][32]={")
+		for _, row := range innerProducts {
+			out.WriteByte('{')
+			for _, x := range row {
+				fmt.Fprintf(&out, "%d,", x)
+			}
+			put("},")
+		}
+		put("};")
 		put("static const unsigned short PAIR[6][6]={")
 		for _, row := range pairWords {
 			put("{%d,%d,%d,%d,%d,%d},", row[0], row[1], row[2], row[3], row[4], row[5])
@@ -411,7 +443,15 @@ func cSource(p *program, bytesMode bool) ([]byte, error) {
 					emit("dec(" + joined + ")")
 				case "valid14":
 					emit("valid(" + joined + ")")
-				case "mirror", "signed5", "phasedot", "zinner", "zreflect":
+				case "zinner":
+					x, okX := checkedPayload(g.Code, start, pc, i.Args[0])
+					y, okY := checkedPayload(g.Code, start, pc, i.Args[1])
+					if okX && okY && os.Getenv("ZMATH_SCALAR") != "1" {
+						emit("inner5(" + reg(x) + "," + reg(y) + ")")
+					} else {
+						emit("zinner(" + joined + ")")
+					}
+				case "mirror", "signed5", "phasedot", "zreflect":
 					emit(i.S + "(" + joined + ")")
 				case "zalign":
 					emit("zalign(ZM_PASS " + joined + ")")
