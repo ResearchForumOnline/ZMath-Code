@@ -8,6 +8,7 @@ import (
 	"math/cmplx"
 	"math/rand"
 	rng2 "math/rand/v2"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -45,6 +46,52 @@ func TestQWordsAndInverses(t *testing.T) {
 				for i, x := range a.q {
 					if cmplx.Abs(x-b.q[i]) > 1e-14 {
 						t.Fatal("inverse", index, prefix, form, i, x, b.q[i])
+					}
+				}
+			}
+		}
+	}
+}
+
+// Exercise both sides of the directory threshold, exact CDF boundaries,
+// zero-probability tails and nonuniform dense and sparse inputs.
+func TestQIndexedReadout(t *testing.T) {
+	for _, width := range []int{2, 5, 9, 12, 14} {
+		n := 1 << width
+		for kind := 0; kind < 3; kind++ {
+			m := &machine{fuel: DefaultBudget, q: make([]complex128, n)}
+			cdf := make([]float64, n)
+			var total float64
+			for i := range m.q {
+				v := complex(1, 0)
+				if kind == 1 {
+					v = complex(float64((i*17)%97)/37, float64(i%13)/21)
+				} else if kind == 2 && i != 0 && i != n/2 && i != n-2 {
+					v = 0
+				}
+				m.q[i] = v
+				total += norm(v)
+				cdf[i] = total
+			}
+			for _, shots := range []int64{8191, 8192, 100000} {
+				seed := uint64(73 + kind)
+				rng := rng2.NewPCG(seed, 0x5a4d41544851)
+				want := make([]int64, n)
+				for j := int64(0); j < shots; j++ {
+					u := float64(rng.Uint64()>>11) / (1 << 53) * total
+					if u >= total {
+						u = math.Nextafter(total, 0)
+					}
+					want[sort.Search(n, func(i int) bool { return cdf[i] > u })]++
+				}
+				fuel := m.fuel
+				got := m.vector(m.sampleQ(shots, int64(seed)))
+				if fuel-m.fuel != int64(2*n)+shots*int64(width+1) {
+					t.Fatal("sampling budget")
+				}
+				for i := range want {
+					if want[i] != got[i] {
+						t.Fatal(width, kind, shots, i, want[i], got[i])
 					}
 				}
 			}

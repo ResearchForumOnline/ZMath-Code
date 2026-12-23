@@ -115,7 +115,7 @@ func createWorkspace(path, host string) (*workspace, error) {
 	}
 	token := rand.Text()
 	extras := map[string]string{}
-	for _, n := range []string{"rose", "ledger", "bell", "zero", "hello", "likeness", "entangle", "codebook"} {
+	for _, n := range []string{"rose", "ledger", "bell", "zero", "hello", "likeness", "entangle", "codebook", "geometry"} {
 		extras[n] = resource("examples/" + n + ".zm")
 	}
 	settings, e := json.Marshal(obj{"samples": sources, "extras": extras, "kind": initial, "token": token, "version": version, "models": models, "connected": os.Getenv("OPENAI_API_KEY") != ""})

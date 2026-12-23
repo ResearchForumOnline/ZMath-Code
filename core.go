@@ -30,15 +30,30 @@ type request struct {
 	Vectors  [][]int64     `json:"vectors,omitempty"`
 }
 type reply struct {
-	OK        bool     `json:"ok"`
-	Error     string   `json:"error,omitempty"`
-	Line      int      `json:"line,omitempty"`
-	Output    string   `json:"output"`
-	Value     any      `json:"value"`
-	Type      string   `json:"type,omitempty"`
-	Fuel      int64    `json:"steps,omitempty"`
-	Functions []string `json:"functions,omitempty"`
-	Source    string   `json:"source,omitempty"`
+	OK        bool      `json:"ok"`
+	Error     string    `json:"error,omitempty"`
+	Line      int       `json:"line,omitempty"`
+	Output    string    `json:"output"`
+	Value     any       `json:"value"`
+	Type      string    `json:"type,omitempty"`
+	Fuel      int64     `json:"steps,omitempty"`
+	Functions []string  `json:"functions,omitempty"`
+	Source    string    `json:"source,omitempty"`
+	Word      *wordInfo `json:"word,omitempty"`
+}
+
+// Preserve the printable z5 value while allowing hosts to use the signal
+// and coordinates directly, without parsing Unicode display text.
+type wordInfo struct {
+	Payload int64     `json:"payload"`
+	Raw14   int64     `json:"raw14"`
+	Indices [2]int64  `json:"indices"`
+	Symbols [2]string `json:"symbols"`
+}
+
+func describeWord(n int64) wordInfo {
+	p := phases[n]
+	return wordInfo{n, codewords[n], p, [2]string{phaseNames[p[0]], phaseNames[p[1]]}}
 }
 
 func negative(err error) reply {
@@ -102,8 +117,9 @@ func invokeInputs(p *program, name string, args []string, vectors [][]int64, fue
 		if n < 0 {
 			return negative(errors.New("invalid z5 result"))
 		}
-		pair := phases[n]
-		r.Value = fmt.Sprintf("%05b [%s, %s] %014b", n, phaseNames[pair[0]], phaseNames[pair[1]], v)
+		w := describeWord(n)
+		r.Word = &w
+		r.Value = fmt.Sprintf("%05b [%s, %s] %014b", n, w.Symbols[0], w.Symbols[1], v)
 	}
 	return r
 }

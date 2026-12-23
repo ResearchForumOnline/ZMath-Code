@@ -319,18 +319,13 @@ func (b *builder) expression(e *expr) int {
 		return b.op(op, ty, a, c)
 	case "call":
 		name := e.s
-		if name == "pair" && len(e.args) == 2 {
+		if (name == "pair" || name == "phasedot") && len(e.args) == 2 {
 			for i, part := range e.args {
 				if part.op != "str" {
 					continue
 				}
 				phase := part.literal
-				index := -1
-				for j, s := range phaseNames {
-					if phase == s || phase == strings.ReplaceAll(s, "−", "-") {
-						index = j
-					}
-				}
+				index := phaseIndex(phase)
 				if index < 0 {
 					fail(part.line, "unknown ZBA symbol %q", phase)
 				}

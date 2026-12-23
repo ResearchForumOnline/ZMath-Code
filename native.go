@@ -243,6 +243,8 @@ func nativeSource(p *program) ([]byte, error) {
 						continue
 					}
 					switch i.S {
+					case "pair", "phasedot", "zreflect", "zinner", "zalign":
+						put("m." + i.S + "(" + args[1:] + ")")
 					case "zfold5", "zunfold5":
 						put(fmt.Sprintf("m.ringWords(%s,%t)", args[1:], i.S == "zunfold5"))
 					case "zeros":
@@ -264,6 +266,8 @@ func nativeSource(p *program) ([]byte, error) {
 						put("m.decode(" + r(i.Args[0]) + ")")
 					case "valid14":
 						put("truth(decodeWord(" + r(i.Args[0]) + ")>=0)")
+					case "recover14":
+						put("recover14(" + r(i.Args[0]) + ")")
 					case "min", "max":
 						put(i.S + "(" + args[1:] + ")")
 					default:

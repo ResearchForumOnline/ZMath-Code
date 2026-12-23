@@ -58,6 +58,10 @@ with tempfile.TemporaryDirectory() as temp:
             actual=z.call("def calc(a: int,b: int,c: int) -> int:\n    return (a//b)*c + a%b\n",a,b,c,entry="calc",language="py")
             assert actual==expected,(a,b,c,actual,expected)
         assert z.dot([5,3],[4,-4])==8
+        word=z.request('fn main() -> z5 { return pair("-0","0"); }')
+        assert word["value"]=="00001 [−0, 0] 01110001011001"
+        assert word["word"]==dict(payload=1,raw14=0b01110001011001,indices=[0,2],symbols=["−0","0"])
+        assert z.call("fn main(a:vec,b:vec)->i64{return zalign(a,b);}",[word["word"]["raw14"]],[0b10001110100101])==-2
         try:
             import numpy as np
         except ImportError:

@@ -1,0 +1,11 @@
+# Prepare the +X direction, then compare against +X, +Y and -X.
+# With qubit zero on the right, the ideal outcomes are 100 and 110.
+qubits 3
+orient 0 −0
+orient 1 −0
+orient 2 −0
+barrier
+unorient 0 −0
+unorient 1 0
+unorient 2 −-0
+probs

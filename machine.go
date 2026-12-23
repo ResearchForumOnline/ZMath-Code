@@ -481,6 +481,27 @@ func (m *machine) sampleQ(shots, seed int64) int64 {
 	rng := rand.NewPCG(uint64(seed), 0x5a4d41544851)
 	if active == 2 {
 		cutoff := cumulative[first]
+		// Find the first 53-bit draw on the right exactly once. A
+		// division followed by rounding can move the boundary by one.
+		// For small requests keep the cheaper direct comparison.
+		if shots >= 1024 {
+			lo, hi := uint64(0), uint64(1<<53)
+			for lo < hi {
+				mid := (lo + hi) / 2
+				if float64(mid)*(1.0/(1<<53))*total < cutoff {
+					lo = mid + 1
+				} else {
+					hi = mid
+				}
+			}
+			var left uint64
+			for j := int64(0); j < shots; j++ {
+				_, below := bits.Sub64(rng.Uint64()>>11, lo, 0)
+				left += below
+			}
+			histogram[first], histogram[second] = int64(left), shots-int64(left)
+			return out
+		}
 		var left int64
 		for j := int64(0); j < shots; j++ {
 			u := float64(rng.Uint64()>>11) * (1.0 / (1 << 53)) * total
@@ -489,6 +510,10 @@ func (m *machine) sampleQ(shots, seed int64) int64 {
 			}
 		}
 		histogram[first], histogram[second] = left, shots-left
+		return out
+	}
+	if shots >= 8192 {
+		sampleIndexed(cumulative, histogram, rng, shots, total)
 		return out
 	}
 	for j := int64(0); j < shots; j++ {
@@ -508,6 +533,50 @@ func (m *machine) sampleQ(shots, seed int64) int64 {
 		histogram[lo]++
 	}
 	return out
+}
+
+// Narrow the binary search with the top 12 bits of the same 53-bit
+// draw. Each entry is the first CDF value strictly above the smallest
+// possible draw in that bucket. The next bucket bounds the answer from
+// above by monotonicity. Multiplying a binary fraction by total in the
+// same order as the sampling loop preserves ties and seeded histograms.
+func sampleIndexed(cdf []float64, hist []int64, rng *rand.PCG, shots int64, total float64) {
+	const buckets = 1 << 12
+	var index [buckets + 1]uint16 // maxQubits is 14
+	last, pos := len(cdf)-1, 0
+	for k := 0; k < buckets; k++ {
+		start := float64(k) * (1.0 / buckets) * total
+		if start >= total {
+			start = math.Nextafter(total, 0)
+		}
+		for pos < last && cdf[pos] <= start {
+			pos++
+		}
+		index[k] = uint16(pos)
+	}
+	index[buckets] = uint16(last)
+	for j := int64(0); j < shots; j++ {
+		draw := rng.Uint64() >> 11
+		k := draw >> (53 - 12)
+		u := float64(draw) * (1.0 / (1 << 53)) * total
+		if u >= total {
+			u = math.Nextafter(total, 0)
+		}
+		lo := int(index[k])
+		if u >= cdf[lo] {
+			lo++
+			hi := int(index[k+1])
+			for lo < hi {
+				mid := (lo + hi) / 2
+				if u < cdf[mid] {
+					hi = mid
+				} else {
+					lo = mid + 1
+				}
+			}
+		}
+		hist[lo]++
+	}
 }
 
 func norm(x complex128) float64 { return real(x)*real(x) + imag(x)*imag(x) }
@@ -533,7 +602,9 @@ var intrinsic = map[string]string{
 	"u64le":        "ivi",
 	"u16le":        "ivi",
 	"pair":         "wii",
-	"v14":          "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
+	"recover14":    "ii",
+	"phasedot":     "iii", "zinner": "iww", "zreflect": "wwi", "zalign": "ivv",
+	"v14": "ii", "unv14": "ii", "valid14": "ii", "mirror": "ii", "phase": "iii", "showword": "-i",
 	"pack5": "ii", "signed5": "ii", "mac": "-iii", "lane": "ii", "sync": "i", "macs": "i", "clear": "-",
 	"zeros": "vi", "len": "iv", "dot": "ivv",
 	"eqmask": "iviii", "diffmask": "iviii", "popcount": "ii", "ctz": "ii",
@@ -598,6 +669,58 @@ func (m *machine) ringWords(id, first, n, seed int64, inverse bool) int64 {
 	return int64(prev)
 }
 
+// This is deliberately separate from strict decoding. The minimum V14
+// distance is six, so at most one candidate can be within two bit flips.
+func recover14(w int64) int64 {
+	if uint64(w) >= 1<<14 {
+		return -1
+	}
+	for i, candidate := range codewords {
+		if bits.OnesCount64(uint64(w^candidate)) <= 2 {
+			return int64(i)
+		}
+	}
+	return -1
+}
+
+func (m *machine) pair(a, b int64) int64 {
+	if uint64(a) < 6 && uint64(b) < 6 {
+		if w := pairWords[a][b]; w != 0 {
+			return int64(w)
+		}
+	}
+	m.stop("unused V14 phase pair")
+	return 0
+}
+
+func (m *machine) phasedot(a, b int64) int64 {
+	return directionDot(m.index(a, 6, "phase"), m.index(b, 6, "phase"))
+}
+
+func (m *machine) zreflect(w, mask int64) int64 {
+	m.index(mask, 8, "reflection mask")
+	p := phases[m.decode(w)]
+	// The omitted pairs are four diagonals closed under axis reflection.
+	return m.pair(p[0]^((mask>>(p[0]>>1))&1), p[1]^((mask>>(p[1]>>1))&1))
+}
+
+func (m *machine) zinner(a, b int64) int64 {
+	return int64(innerProducts[m.decode(a)][m.decode(b)])
+}
+
+func (m *machine) zalign(a, b int64) int64 {
+	x, y := m.vector(a), m.vector(b)
+	if len(x) != len(y) {
+		m.stop("mismatched vectors")
+	}
+	m.charge(int64(len(x)))
+	var sum int64
+	for i, w := range x {
+		sum += m.zinner(w, y[i])
+	}
+	return sum
+}
+
 func (m *machine) callBuiltin(name string, a ...int64) int64 {
 	switch name {
 	case "z5":
@@ -610,14 +733,18 @@ func (m *machine) callBuiltin(name string, a ...int64) int64 {
 		return a[0]
 	case "value5":
 		return m.decode(a[0])
+	case "recover14":
+		return recover14(a[0])
 	case "pair":
-		for i, p := range phases {
-			if p[0] == a[0] && p[1] == a[1] {
-				return codewords[i]
-			}
-		}
-		m.stop("unused V14 phase pair")
-		return 0
+		return m.pair(a[0], a[1])
+	case "phasedot":
+		return m.phasedot(a[0], a[1])
+	case "zreflect":
+		return m.zreflect(a[0], a[1])
+	case "zinner":
+		return m.zinner(a[0], a[1])
+	case "zalign":
+		return m.zalign(a[0], a[1])
 	case "first":
 		return phases[m.decode(a[0])][0]
 	case "second":

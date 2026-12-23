@@ -56,6 +56,10 @@ The [V14 table](../data/vocabulary.csv) assigns 32 of the 36 ordered pairs. pair
 
 A signal 01110001011001 represents payload 1. Its mirror 10001110100101 represents 30. Arithmetic on these words is a finite 32-value algebra implemented with a specific signal representation. This is software running on ordinary CPUs.
 
+The [direction operations](SYMBOLS.md#computing-with-the-directions) use signed X, Y and Z axes. `phasedot(a,b)` accepts two indices or literal names and returns an integer in −1 through 1. `zinner(a,b)` takes two z5 words and returns −2 through 2. `zreflect(w,mask)` returns a z5 word, with mask bits 1, 2 and 4 selecting X, Y and Z. `recover14(w)` returns a payload from 0 through 31 or −1. Reliable recovery assumes at most two flipped bits.
+
+These built-ins, including `zalign`, reserve their function names. Rename any older helper with the same name before recompiling. Programs using these operations need a runtime that lists them in `zmath spec`. The on-disk vocabulary and existing opcodes have not changed.
+
 ## Vectors and inference
 
 zeros(n) returns a new vector. Assignment aliases the same storage. Use len, a[i], a[i]=n, dot(a,b) and assert(condition). A z5 value needs raw14 before ordinary vector storage.
@@ -68,6 +72,7 @@ zeros(n) returns a new vector. Assignment aliases the same storage. Use len, a[i
 | zhist(a) | Vector of 32 frequencies |
 | zinvalid(a) | Number of invalid raw words |
 | zdot(a,b) | Dot product of decoded signed five-bit values |
+| zalign(a,b) | Sum of direction inner products at matching positions of two equal-length V14 vectors |
 
 The signal reductions other than zinvalid require valid words. pack5 accepts -16 through 15 and signed5 recovers the signed value. Four simulated lanes accept mac(lane, packedInput, packedWeight). Each issues one product per simulated cycle, retiring after two. Read lane(i), wait with sync(), inspect macs() and reset accumulators with clear(). No clock speed is implied.
 

@@ -29,6 +29,11 @@ Use print!("part", n, "end") to emit exact fragments with no spaces or final new
 V14 encodes values 0..31. Use v14, mirror, unv14 and showword. zdist takes a vector of V14 words.
 For a typed word use let a: z5 = pair("−0", "0") or z5(1). Its mirror is ~a. Arithmetic wraps at 32.
 Use value5(a), raw14(a), from14(w), first(a), second(a). pair takes two valid indexes or literal phase names.
+Use phasedot(a,b) on the six indices or phase names. In order they represent +X, -X, +Y, -Y, +Z, -Z.
+Use zinner(a,b) on typed words and zalign(x,y) on equally long vectors of raw V14 words.
+zreflect(a,mask) flips the X, Y and Z axes selected by mask bits 1, 2 and 4. zreflect(a,7) equals ~a.
+recover14(raw) returns a payload or -1. Use it only when at most two flips are assumed. Strict decoding still rejects invalid words.
+zmath demo geometry checks these operations. zmath spec lists all 32 words under v14. JSON z5 results include a word object.
 Use a separate JSON vectors field for integer arrays, in order of vec parameters. args contains just the scalar values.
 The simulation uses qinit(n), h(q), ry(q, radians), cx(a,b), prob(index), ez(q), ezz(a,b).
 clear(), mac(lane,pack5(x),pack5(w)), sync() and lane(i) model four signed multiply-accumulate lanes.
@@ -41,6 +46,8 @@ For a quantum circuit, create a .zq file with one instruction per line. Example 
 Use zmath check file.zq then zmath run file.zq. Use zmath import file.zq to inspect the .zm translation.
 A JSON bridge request may set language to zq and source to the circuit. It runs on the CPU.
 Supported gates are h, x, z, s, t, rx, ry, rz, cx, cz, swap, bell and ghz. Angles accept radians or pi/2.
+Use orient 0 −0 then unorient 0 +0 to compare directions. The second argument is a phase name.
+zmath emit-cqasm file.zq -o file.cq exports cQASM 3.0 locally. Check device limits and set shots separately on the provider.
 Use zry 0 7 and mirror 0 7 for opposite V14 rotations. Add v14 to label up to five qubits.
 Use probs instead of shots and seed for probabilities. In .zm use qsample(shots,seed) after qinit for a histogram vector.
 When asked for a .zm program, use ordinary .zm functions. Keep .zq syntax in .zq files only.
