@@ -12,7 +12,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        os:
+          - ubuntu-24.04
+          - windows-2025
+          # Check Intel Macs on main and Apple silicon on pull requests and release tags.
+          - ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'macos-15-intel' || 'macos-15' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 22
     env:
