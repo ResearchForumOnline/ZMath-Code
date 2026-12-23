@@ -32,8 +32,19 @@ with tempfile.TemporaryDirectory() as tmp, ZMath(z) as lib:
                 expected=(r["output"]+('' if r['value'] is None else str(r['value'])+'\n')).encode()
                 assert result.returncode==0 and result.stdout.replace(b'\r\n',b'\n')==expected,(src,v,result.stderr,result.stdout[:110],expected[:110])
             HITS+=1
-    for fname,vs in [('zero',[[]]),('codebook',[[]]),('app',[[4,8],[89,2],[-3,2]]),('functions',[[5],[20],[50000]]),('distance',[[3],[8000]])]:
+    for fname,vs in [('zero',[[]]),('codebook',[[]]),('geometry',[[]]),('app',[[4,8],[89,2],[-3,2]]),('functions',[[5],[20],[50000]]),('distance',[[3],[8000]])]:
         test((base/'examples'/f'{fname}.zm').read_text(encoding='utf8'),vs)
+    test("""fn main(n:i64,mask:i64) -> i64:
+    let a=zeros(32)
+    let b=zeros(32)
+    for i in range(32):
+        a[i]=v14(i)
+        b[i]=v14(31-i)
+    a[31]=a[31]^n
+    return zalign(a,b) + value5(zreflect(from14(a[0]),mask))
+""",[[0,0],[0,7],[1,2],[0,8],[0,-1]])
+    test("fn main(a:i64,b:i64)->i64 { return value5(pair(a,b)); }",
+         [[a,b] for a in range(-1,7) for b in range(-1,7)])
     test('fn main(n:i64){print!("<b>",n,"</b>");print!(" ✓");print(n,n);print!("end");}',[[0],[1],[-42],[1234567]])
     for k,m in [(48271,2147483647),(1,2147483647),(2147483646,2147483647),(2147483647,2147483647),(17,127),(3,65535),(1,9),(23,271),(2147483647,19999)]:
         src=f"""fn main(n:i64,seed:i64) -> i64:

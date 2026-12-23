@@ -27,6 +27,7 @@ Start a project
   zmath studio                         Open the beginner workspace on this computer
   zmath lab [FILE.html]                Make an interactive six-symbol diagram
   zmath demo symbols                   Test mirrors and V14 error detection
+  zmath demo geometry                  Test directions, reflections and sequence scores
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
   zmath serve [folder]                 Preview a project locally
@@ -46,6 +47,7 @@ Use the language
   zmath native FILE [-o OUT]           Make a standalone executable with Go 1.24+
   zmath fast FILE [-o OUT]             Compile an integer kernel via C17 and -O3
   zmath emit-c FILE [-o OUT.c]         Export standalone C17 for numeric kernels
+  zmath emit-cqasm FILE.zq [-o OUT.cq] Export cQASM 3.0 with terminal measurements
   zmath emit-bytes FILE [-o OUT.c]     Export a read-only C17 byte-buffer function
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset
   zmath web FILE [-o OUT]              Export a standalone, local HTML page
@@ -93,6 +95,24 @@ func compileFile(cmd string, a []string) error {
 	}
 	if cmd != "build" && seal {
 		return errors.New("only V14 bytecode builds can be sealed")
+	}
+	if cmd == "emit-cqasm" {
+		if dialect(path) != "zq" || (out != "" && !strings.HasSuffix(out, ".cq")) {
+			return errors.New("use a .zq circuit and an optional new .cq file")
+		}
+		data, err := readPath(path, maxSource)
+		if err != nil {
+			return err
+		}
+		cq, err := circuitSource(string(data), true)
+		if err != nil {
+			return err
+		}
+		if out == "" {
+			_, err = fmt.Print(cq)
+			return err
+		}
+		return writeNew(out, []byte(cq), 0644)
 	}
 	if cmd == "import" {
 		s, e := readPath(path, maxSource)
@@ -277,7 +297,16 @@ func cli(a []string) error {
 		fmt.Println(resource("AGENTS.md"))
 		return nil
 	case "spec":
-		return json.NewEncoder(os.Stdout).Encode(map[string]any{"version": version, "builtins": intrinsic, "types": map[string]string{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"}, "signature": "result followed by parameters", "examples": []string{"website", "app", "chip"}, "instructions": resource("AGENTS.md")})
+		var words [32]wordInfo
+		for i := range words {
+			words[i] = describeWord(int64(i))
+		}
+		return json.NewEncoder(os.Stdout).Encode(obj{
+			"version": version, "builtins": intrinsic, "signature": "result followed by parameters",
+			"types":    obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
+			"examples": []string{"website", "app", "chip"}, "instructions": resource("AGENTS.md"),
+			"v14": obj{"symbols": phaseNames, "directions": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}, "words": words},
+		})
 	case "bridge", "mcp":
 		return bridge(os.Stdin, os.Stdout, cmd == "mcp")
 	case "studio":
@@ -297,9 +326,9 @@ func cli(a []string) error {
 			n = a[0]
 		}
 		switch n {
-		case "hello", "chip", "website", "bell", "app", "symbols":
+		case "hello", "chip", "website", "bell", "app", "symbols", "geometry":
 		default:
-			return errors.New("choose hello, chip, bell, website, app or symbols")
+			return errors.New("choose hello, chip, bell, website, app, symbols or geometry")
 		}
 		return printResult(process(request{Source: resource("examples/" + n + ".zm"), Args: defaults(n)}, DefaultBudget))
 	case "keys":
@@ -369,7 +398,7 @@ func cli(a []string) error {
 			a = a[1:]
 		}
 		return printResult(invoke(p, entry, a, DefaultBudget))
-	case "build", "native", "web", "import", "fast", "emit-c", "emit-bytes":
+	case "build", "native", "web", "import", "fast", "emit-c", "emit-bytes", "emit-cqasm":
 		return compileFile(cmd, a)
 	}
 	return fmt.Errorf("unknown command %q. Try zmath help", cmd)

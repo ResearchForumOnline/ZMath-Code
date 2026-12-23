@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 exe = Path(os.environ["ZMATH"]).resolve(strict=True)
-assert b"ZMath Code 0.1.7 " in sp.check_output([exe, "version"])
+assert b"ZMath Code 0.1.8 " in sp.check_output([exe, "version"])
 suite = root / "bench" / "practical"
 sys.path.insert(0, str(suite))
 import build
@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory(prefix="zmath release ") as scratch:
     print("Packaged byte-buffer example returned 2", flush=True)
     runpy.run_path(str(root/"tests"/"fusion.py"),run_name="__main__")
     runpy.run_path(str(root/"tests"/"window.py"),run_name="__main__")
+    runpy.run_path(str(root/"tests"/"stride.py"),run_name="__main__")
     try:
         for test in ("check.py", "vectors.py", "sparse.py"):
             runpy.run_path(str(suite / test), run_name="__main__")

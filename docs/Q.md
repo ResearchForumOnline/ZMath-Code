@@ -47,11 +47,31 @@ The compiler translates .zq to standard ZMath Code. The VM, portable bytecode an
 | `bell`, `bell 1 2`, `ghz 5` | Append preparation gates. Start from a fresh register for the usual Bell or GHZ state. |
 | `zry 0 7`, `mirror 0 7` | Rotate by the chosen V14 angle or its negative. The value runs from 0 to 31. |
 | `zry 0 −0 0` | Select the V14 value by an ordered pair of phase names from [the table](../data/vocabulary.csv). Unused pairs are rejected. |
+| `orient 0 −0`, `unorient 0 0` | Rotate +Z to a named direction, or apply the inverse rotation. The last token is a phase name. ASCII `-0` and `--0` also work. |
+| `barrier` | Preserve a register-wide scheduling boundary on export. This leaves the local state unchanged. |
 | `v14` | Include the six-symbol phase pair and 14-bit word for each displayed state in registers up to five qubits. |
 | `shots 4096`, `seed 42` | Draw 1 to 1,000,000 simulated computational-basis samples. Defaults are 1,024 and 42. The allowed seed range is 0 through 2,147,483,647. |
 | `probs` | Show calculated probabilities above 10⁻¹⁴ in place of sampling. |
 
 The readout settings apply at the end of a circuit. Use each setting at most once. The console shows the first 64 occupied states in index order and reports the number of further states. Use `qsample(shots, seed)` inside a .zm function for the full histogram. Its deterministic simulation draws independent samples without modifying the register. There is no intermediate collapse, physical noise model or physical quantum execution. Keep the existing VM memory and execution limits in mind for large circuits.
+
+## Compare two directions
+
+The words in [the direction example](../circuits/directions.zq) use the same [signed axes](SYMBOLS.md#computing-with-the-directions) as `phasedot`. On a fresh qubit, `orient` prepares a signed Pauli eigenstate. The X directions use Ry(±π/2), the Y directions use Rx(∓π/2), and the Z directions use identity and X. The inverse operation `unorient` selects the comparison basis. Neither operation resets the state.
+
+For preparation **a** and comparison **b**, the ideal expectation of the final Z measurement is **P(0) − P(1) = phasedot(a,b)**. A matching direction gives 0 on every ideal shot. Opposites give 1. Different axes give equal probabilities. This follows from projecting one unit Bloch vector onto the other. The example compares +X to +X, +Y and −X. It produces 100 and 110 with probability one half each. The rightmost digit belongs to qubit zero.
+
+## Export a circuit
+
+~~~sh
+zmath check circuits/directions.zq
+zmath run circuits/directions.zq
+zmath emit-cqasm circuits/directions.zq -o directions.cq
+~~~
+
+Omit `-o` to print [cQASM 3.0](https://www.quantum-inspire.com/kbase/cqasm/) to standard output. Export shares the parser and operand checks with simulation, expands compound gates, expresses CX as H–CZ–H on the target and ends with `b = measure q`. The exporter only writes text. Set the number of shots at the provider. The local `seed`, `probs` and `v14` options have no hardware effect.
+
+Check the target register width, connectivity, gate support and angle precision before submitting. The exporter does not route gates. For instance, [Tuna hardware](https://www.quantum-inspire.com/kbase/tuna-operational-specifics/) rounds rotations to multiples of π/36. The axis rotations above lie on that grid. The V14 angles below generally require rounding. The [provider terms](https://www.quantum-inspire.com/terms-and-conditions/) also apply.
 
 ## V14 mirror rule
 

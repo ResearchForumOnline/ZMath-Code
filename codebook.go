@@ -2,6 +2,30 @@
 package main
 
 var phaseNames = [...]string{"−0", "−-0", "0", "+.0", "+0", "++0"}
+
+// The four unassigned pairs stay zero. No V14 word is zero.
+var pairWords = func() (table [6][6]uint16) {
+	for i, p := range phases {
+		table[p[0]][p[1]] = uint16(codewords[i])
+	}
+	return
+}()
+
+// Signed basis vectors (+X, -X, +Y, -Y, +Z, -Z). The two slots
+// of an ordered pair belong to separate copies of R^3.
+func directionDot(a, b int64) int64 {
+	return truth(a == b) - truth(a == b^1)
+}
+
+var innerProducts = func() (table [32][32]int8) {
+	for i, a := range phases {
+		for j, b := range phases {
+			table[i][j] = int8(directionDot(a[0], b[0]) + directionDot(a[1], b[1]))
+		}
+	}
+	return
+}()
+
 var phases = [...][2]int64{
 	{0, 1},
 	{0, 2},

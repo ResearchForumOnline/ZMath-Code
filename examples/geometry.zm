@@ -1,0 +1,42 @@
+# Compare a path with two observations, then check every allowed word.
+# Matching steps score 1, perpendicular steps 0, reversed steps -1.
+fn main():
+    let cue = pair("−0", "0")
+    let turn = pair("−0", "+0")
+    assert(phasedot("−0", "−-0") == -1)
+    assert(phasedot("0", "+0") == 0)
+    print("Reference", cue)
+    print("Same, one turn, mirror", zinner(cue,cue), zinner(cue,turn), zinner(cue,~cue))
+    let path = zeros(2)
+    let seen = zeros(2)
+    path[0] = raw14(cue)
+    path[1] = raw14(turn)
+    # This channel model allows at most two flipped bits per word.
+    let received = raw14(cue) ^ 33
+    assert(valid14(received) == 0)
+    let recovered = recover14(received)
+    assert(recovered == value5(cue))
+    seen[0] = v14(recovered)
+    seen[1] = raw14(cue)
+    print("Recovered payload after two bit flips", recovered)
+    assert(zalign(path, seen) == 3)
+    print("Path score out of 4", zalign(path,seen))
+    for i in range(32):
+        let a = z5(i)
+        assert(zreflect(a,0) == a)
+        assert(zreflect(a,7) == ~a)
+        for mask in range(8):
+            let r = zreflect(a,mask)
+            assert(zreflect(r,mask) == a)
+            for other in range(8):
+                assert(zreflect(r,other) == zreflect(a,mask^other))
+        for j in range(32):
+            let b = z5(j)
+            let k = zinner(a,b)
+            assert(k == zinner(b,a))
+            assert(k == -zinner(a,~b))
+            assert((k == 2) == (i == j))
+            assert((k == -2) == (i+j == 31))
+            for mask in range(8):
+                assert(zinner(zreflect(a,mask),zreflect(b,mask)) == k)
+    print("Verified 1024 word comparisons and 8192 shared reflections")

@@ -60,6 +60,23 @@ Start zmath bridge and write a JSON object per line. Send one request at a time.
 {"action":"run","source":"fn main(a:vec,x:i64)->i64 {return a[1]+x;}","vectors":[[7,9]],"args":[3]}
 ~~~
 
+## V14 results
+
+The `v14` object in `zmath spec` lists the six symbols, their directions and every valid word in payload order. The bridge preserves the existing printable `value` of a z5 result. The additional `word` object exposes numbers directly. For instance, call this function from Python.
+
+~~~python
+from zmath_code import ZMath
+with ZMath() as z:
+    result = z.request('fn main() -> z5 { return pair("-0","0"); }')
+    print(result["word"])
+~~~
+
+~~~json
+{"payload":1,"raw14":7257,"indices":[0,2],"symbols":["−0","0"]}
+~~~
+
+Use `payload` for scalar z5 arguments and `raw14` for vector cells consumed by `zalign`. JSON numbers omit leading zeros. Format the first two fields as five and fourteen binary digits to reproduce the display. In TypeScript, `Result.word` is optional for compatibility with scalar and older replies. For portable code, check the built-in names and the presence of the new fields.
+
 ## Converting source
 
 Use zmath import snippet.py -o snippet.zm, or pass a supported file directly to run. Source-language front ends support a small shared numeric subset of Python, JavaScript, TypeScript, C and C++. Examples include arithmetic functions with explicit results, simple loops, conditionals, integer vectors and selected math calls. These importers are not complete implementations of any of the five languages. They cannot install packages, evaluate arbitrary JavaScript or load Python modules. They do not import PHP or Rust. Use pipes or the native executable from those hosts.

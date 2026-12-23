@@ -1,7 +1,7 @@
 #!/bin/sh
 # Per-user ZMath Code installation, no sudo and no changes to shell startup files.
 set -eu
-version=0.1.7
+version=0.1.8
 case "$(uname -s)" in
  Linux) system=linux ;;
  Darwin) system=darwin ;;
@@ -31,7 +31,7 @@ mkdir -p "$dest/bin" "$dest/share/zmath-code"
 prior=$(readlink "$dest/bin/zmath" 2>/dev/null || true)
 if [ -e "$dest/bin/zmath" ] || [ -L "$dest/bin/zmath" ]; then
  case "$prior" in
-   "$target/zmath"|"$dest/share/zmath-code/"0.1.[0-6]/zmath) ;;
+   "$target/zmath"|"$dest/share/zmath-code/"0.1.[0-7]/zmath) ;;
    *) echo "Existing zmath found. Choose ZMATH_PREFIX." >&2; exit 1 ;;
  esac
 fi

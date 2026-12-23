@@ -1,5 +1,5 @@
 """Run the built CLI, including the debugger, packages and real LSP frames."""
-import json,os,subprocess as sp,tempfile
+import json,os,re,subprocess as sp,tempfile
 from pathlib import Path
 from io import BytesIO
 exe=Path(os.environ['ZMATH']).resolve(strict=True)
@@ -13,6 +13,22 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
     task=Path(__file__).resolve().parents[1]/'bench/general/task.zm'
     run('emit-bytes',task,'-o','generated.c')
     assert hashlib.sha256((root/'generated.c').read_bytes()).hexdigest()=='7faaee0a10abdf3c35eab29dcd9c15e7245c7c499ce3da54a0888d18cf8c19de'
+    circuit=Path(__file__).resolve().parents[1]/'circuits/directions.zq'
+    text=run('emit-cqasm',circuit)
+    assert text.startswith('version 3.0\nqubit[3] q') and text.endswith('b = measure q\n')
+    run('emit-cqasm',circuit,'-o','first.cq')
+    run('emit-cqasm',circuit,'-o','first.cq',fail=True)
+    run('emit-cqasm',circuit,'-o','wrong.zm',fail=True)
+    run('emit-cqasm',task,fail=True)
+    assert (root/'first.cq').read_text()==text
+    assert '8192' in run('demo','geometry')
+    snippets=json.loads((Path(__file__).resolve().parents[1]/'editors/vscode/snippets.json').read_text(encoding='utf8'))
+    by_prefix={s['prefix']:s['body'] for s in snippets.values()}
+    for prefix,expected in [('zmdirection','Direction score 0'),('zmrecover','00111')]:
+        lines=by_prefix[prefix]
+        source='fn main():\n'+''.join('    '+re.sub(r'\$\{[0-9]+:([^}]+)\}',r'\1',s)+'\n' for s in lines if s!='$0')
+        (root/'snippet.zm').write_bytes(source.encode())
+        assert expected in run('run','snippet.zm')
     run('pkg','add','std:stats')
     assert 'stats 1.0.0' in run('pkg','list')
     run('pkg','verify')
@@ -61,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
     assert messages[0]['capabilities']['textDocumentSync']==1
     assert 'twice' in messages[1]['contents']['value']
     assert messages[2]['range']['start']['line']==1
-    assert {'clamp','dot8','twice'}.issubset({x['label'] for x in messages[3]})
+    assert {'clamp','dot8','twice','zalign','phasedot','recover14'}.issubset({x['label'] for x in messages[3]})
     assert [x['name'] for x in messages[4]]==['twice','main']
     assert messages[5] is None
     assert list(map(len,diags))==[0,1,0,0],diags

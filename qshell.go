@@ -22,6 +22,8 @@ Type reset before trying a new example.
   ghz 3            Prepare a three-qubit example from zero
   zry 0 7          Rotate using the V14 value 7
   mirror 0 7       Apply its inverse
+  orient 0 −0      Rotate +Z to the +X direction
+  unorient 0 0     Rotate the +Y direction back to +Z
   shots 2048       Request a simulated histogram
   digit            Run the offline classifier separately
   show   code      See your circuit or its ZMath translation

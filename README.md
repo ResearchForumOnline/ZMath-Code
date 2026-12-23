@@ -19,15 +19,44 @@ fn main():
 
 The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
 
-## New in 0.1.7
+## Try direction arithmetic in 0.1.8
+
+Install 0.1.8 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
+
+~~~text
+fn main():
+    let cue = pair("−0", "0")
+    print(zinner(cue, cue))
+    print(zinner(cue, zreflect(cue, 1)))
+    print(zinner(cue, ~cue))
+~~~
+
+The scores are **2, 0 and −2**. Two directions match, then only the X direction reverses, then both reverse. [See the definitions, finite checks and recovery limits](docs/SYMBOLS.md). Use [`zalign` to compare sequences](examples/geometry.zm) and [read the numeric word fields from a host](docs/INTEROP.md#v14-results).
+
+Try `zmath run circuits/directions.zq` locally. To export the circuit for a compatible provider, use `zmath emit-cqasm circuits/directions.zq -o directions.cq`. [Export and device constraints](docs/Q.md#export-a-circuit). The CLI does not submit jobs.
+
+[Replay the earlier CPU comparison](docs/DIRECTION-BENCH.md). In the initial direction build on one Windows PC, 500,000 simulated samples of a weighted nine-qubit circuit took 4.05 ms at the median, down from 24.38 ms on 0.1.7. Both builds gave identical counts for every bin across the four sampling tests.
+
+## Split and restore a file
+
+Use a fresh directory with a copy of a file up to 8 MiB. These commands leave the input intact. The second one checks and restores the bytes.
+
+~~~sh
+zmath funnel split README.md -o example.zbp rapid
+zmath funnel join example.zbp -o restored.md
+~~~
+
+Omit `rapid` to search more layouts. The encoder can group bits by position, try differences between adjacent values or keep the older archive when it is smaller. The decoder selects the inverse from the file header. Keep the source and a compatible decoder while the format is experimental. See [the release notes](docs/RELEASE.md).
+
+## Running local programs
 
 Run a local program with **`zmath run main.zm`** on every platform. The source reader handles one line at a time. The [moving funnel](docs/FLOW.md) can skip work on frames that cannot shrink. [See the file tests and the backend decision](docs/FILE-IO.md).
 
-**Upgrading on Windows x64?** The 0.1.7 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
+**Upgrading on Windows x64?** The 0.1.8 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
 
 **[Explore the six symbols](https://researchforumonline.github.io/ZMath-Code/mirrors.html)** or run `zmath lab` for an offline copy. Select a pair, reverse both directions and see which errors the 14-bit table can detect. [What the symbols do](docs/SYMBOLS.md).
 
-Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.7/zmath-code-0.1.7.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
+Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.8/zmath-code-0.1.8.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
 
 The [five-workload benchmark](docs/STARTUP.md) covers matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Against the tested C, C++ and Rust implementations, the retained Round 43 backend recorded **40/45 lower batch medians and 33/45 lower single-launch medians**. A separate in-memory test reached 45/45 with process and file costs excluded. The earlier file study below used different tasks and references.
 
@@ -64,7 +93,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.7/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.8/install.ps1')))
 ~~~
 
 **macOS or Linux**
@@ -72,7 +101,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 The shell installer below recognises existing ZMath links from 0.1.0 through 0.1.5. It preserves the previous version folder and leaves unrelated executables alone.
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.7/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.8/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**

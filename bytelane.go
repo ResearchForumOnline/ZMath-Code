@@ -32,11 +32,16 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	}
 	body := code[at+2 : end-2]
 	changed := map[int]bool{idx: true, test.D: true}
+	mayFail := false
 	for _, op := range body {
 		switch op.Op {
 		case "move", "const", "load", "+", "-", "*", "<", "<=", ">", ">=", "==", "!=", "&", "|", "^", "neg", "not", "inv", "bool":
 		case "builtin":
-			if op.S != "min" && op.S != "max" && op.S != "len" && op.S != "u16le" {
+			switch op.S {
+			case "min", "max", "len", "u16le":
+			case "z5", "zinner":
+				mayFail = true
+			default:
 				return ""
 			}
 		default:
@@ -47,15 +52,15 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 		}
 		changed[op.D] = true
 	}
-	// Track only an invariant expression or counter + invariant. Once a
+	// Track an invariant expression or stride * counter + invariant. Once a
 	// value depends on an input byte or loop-carried state it is unknown.
 	type expr struct {
-		affine       bool
+		stride       int64
 		base         string
 		exact        bool
 		displacement int64
 	}
-	defs := map[int]expr{idx: {true, "0", true, 0}}
+	defs := map[int]expr{idx: {1, "0", true, 0}}
 	lookup := func(k int) expr {
 		if e, ok := defs[k]; ok {
 			return e
@@ -69,6 +74,7 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	var bodyC strings.Builder
 	spanVec, lower, upper := -1, int64(0), int64(0)
 	fixed := end < len(code)
+	scaled := false
 	loads := map[int]string{}
 	for i, op := range body {
 		a, b := lookup(op.A), lookup(op.B)
@@ -80,9 +86,17 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 			result.base = fmt.Sprintf("UINT64_C(%d)", uint64(op.Imm))
 			result.exact = op.Imm >= -maxCells && op.Imm <= maxCells
 			result.displacement = op.Imm
+		case "*":
+			// Positive record strides only. The full span is checked below.
+			if a.stride == 0 {
+				a, b = b, a
+			}
+			if a.stride == 1 && b.stride == 0 && b.exact && b.displacement >= 2 && b.displacement <= 64 && len(a.base) < 240 {
+				result = expr{stride: b.displacement, base: fmt.Sprintf("(%s*%dULL)", a.base, b.displacement)}
+			}
 		case "+", "-":
-			if a.base != "" && b.base != "" && (!b.affine || (!a.affine && op.Op == "+")) && len(a.base)+len(b.base) < 256 {
-				result = expr{affine: a.affine || b.affine, base: "(" + a.base + op.Op + b.base + ")"}
+			if a.base != "" && b.base != "" && (b.stride == 0 || (a.stride == 0 && op.Op == "+")) && len(a.base)+len(b.base) < 256 {
+				result = expr{stride: a.stride + b.stride, base: "(" + a.base + op.Op + b.base + ")"}
 				if a.exact && b.exact {
 					d := a.displacement + b.displacement
 					if op.Op == "-" {
@@ -101,21 +115,26 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 				v, off, extra = op.Args[0], op.Args[1], 1
 				b = lookup(off)
 			}
-			if changed[v] || !b.affine || b.base == "" {
+			if changed[v] || b.stride == 0 || b.base == "" {
 				return ""
 			}
 			if spanVec < 0 {
 				spanVec = v
 			}
-			fixed = fixed && spanVec == v && b.exact
+			fixed = fixed && spanVec == v && b.exact && b.stride == 1
 			if fixed {
 				lower = min(lower, b.displacement)
 				upper = max(upper, b.displacement+int64(extra))
 			}
-			// The first offset may wrap to a valid index. The maximum span is
-			// below 2^20, and the guard checks before adding the last delta.
-			guards = append(guards, fmt.Sprintf("zm_span(r%d,(U)r%d+%s,delta+%d)", v, idx, b.base, extra))
-			loads[op.D] = fmt.Sprintf("r%d.p+((U)r%d+%s)", v, idx, b.base)
+			// The initial offset can wrap, but stride * delta is below 2^26.
+			// zm_span checks it before the final address is used.
+			if b.stride == 1 {
+				guards = append(guards, fmt.Sprintf("zm_span(r%d,(U)r%d+%s,delta+%d)", v, idx, b.base, extra))
+				loads[op.D] = fmt.Sprintf("r%d.p+((U)r%d+%s)", v, idx, b.base)
+			} else {
+				scaled = true
+				guards = append(guards, fmt.Sprintf("zm_span(r%d,(U)r%d*%dULL+%s,delta*%dULL+%d)", v, idx, b.stride, b.base, b.stride, extra))
+			}
 			if extra == 0 {
 				fmt.Fprintf(&bodyC, "r%d=r%d.p[(U)r%d];\n", op.D, v, off)
 			} else {
@@ -159,16 +178,21 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 		w("U delta=(U)((repeat-1)*r%d);", step)
 		w("if(%s){", strings.Join(guards, " && "))
 	}
-	// After the span checks this region is a total, read-only expression.
-	// Bytes already fit u16le. Arithmetic is modular and the final
-	// increment cannot exceed 2*maxCells. Only fuel exhaustion can fail.
+	// Payload checks can fail. If the complete charge would exceed the
+	// remaining budget, retain scalar error order and per-block charging.
+	if mayFail {
+		w("if(budget>=2+repeat*%d){", end-at)
+	}
 	// Include the last false test when a direct exit label is available.
 	if end < len(code) {
 		w("charge(2+repeat*%d);", end-at)
 	} else {
 		w("charge(repeat*%d);", end-at)
 	}
-	reduction := vectorReduction(body, loads, idx, step, fixed || guardStart)
+	reduction := ""
+	if !scaled && !mayFail {
+		reduction = vectorReduction(body, loads, idx, step, fixed || guardStart)
+	}
 	out.WriteString(reduction)
 	if guardStart && reduction == "" {
 		// The common case is a scalar suffix after a vector walk. Keep
@@ -184,6 +208,9 @@ func byteLoop(code []instruction, at int, lines []string, start map[int]bool) st
 	w("}")
 	if end < len(code) {
 		w("r%d=0; goto L%d;", test.D, end)
+	}
+	if mayFail {
+		w("}")
 	}
 	if fixed || guardStart {
 		w("}")

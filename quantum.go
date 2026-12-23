@@ -44,31 +44,76 @@ func qAngle(s string) (string, bool) {
 	return value, true
 }
 
-func qWord(parts []string) (string, bool) {
+func phaseIndex(label string) int {
+	for i, name := range phaseNames {
+		if label == name || label == strings.ReplaceAll(name, "−", "-") {
+			return i
+		}
+	}
+	return -1
+}
+
+func qWord(parts []string) (string, int, bool) {
 	switch len(parts) {
 	case 1:
 		n, e := strconv.Atoi(parts[0])
 		if e == nil && n >= 0 && n < 32 {
-			return fmt.Sprintf("z5(%d)", n), true
+			return fmt.Sprintf("z5(%d)", n), n, true
 		}
 	case 2:
-		for _, pair := range phases {
-			if parts[0] == phaseNames[pair[0]] && parts[1] == phaseNames[pair[1]] {
-				return fmt.Sprintf("pair(%d,%d)", pair[0], pair[1]), true
-			}
+		a, b := phaseIndex(parts[0]), phaseIndex(parts[1])
+		if a >= 0 && b >= 0 && pairWords[a][b] != 0 {
+			return fmt.Sprintf("pair(%d,%d)", a, b), int(decodeWord(int64(pairWords[a][b]))), true
 		}
 	}
-	return "", false
+	return "", 0, false
 }
 
 // Compile the circuit to ordinary ZMath. Its source, bytecode and native
 // executions share the same simulator, input limits and accounting.
 func quantumSource(src string) (string, error) {
+	return circuitSource(src, false)
+}
+
+// Both targets share parsing and range checks. Export never contacts a
+// provider. Shots, seed, probs and V14 display are local readout options.
+func circuitSource(src string, cq bool) (string, error) {
 	if len(src) > maxSource {
 		return "", fmt.Errorf("circuit exceeds source limit")
 	}
 	var gates strings.Builder
 	emit := func(s string, args ...any) { fmt.Fprintf(&gates, "    "+s+"\n", args...) }
+	single := func(op string, i int) {
+		if cq {
+			fmt.Fprintf(&gates, "%s q[%d]\n", strings.ToUpper(op), i)
+		} else {
+			emit("%s(%d)", op, i)
+		}
+	}
+	controlled := func(op string, i, j int) {
+		if !cq {
+			emit("%s(%d,%d)", op, i, j)
+			return
+		}
+		if op == "cx" {
+			single("h", j)
+		}
+		fmt.Fprintf(&gates, "CZ q[%d], q[%d]\n", i, j)
+		if op == "cx" {
+			single("h", j)
+		}
+	}
+	rotate := func(op string, i int, radians string) {
+		if cq {
+			fmt.Fprintf(&gates, "R%s(%s) q[%d]\n", op[1:], radians, i)
+		} else if op == "rx" {
+			single("h", i)
+			emit("rz(%d,%s)", i, radians)
+			single("h", i)
+		} else {
+			emit("%s(%d,%s)", op, i, radians)
+		}
+	}
 	width, declared := 0, 0
 	shots, seed := 1024, 42
 	var hasShots, hasSeed, exact, words bool
@@ -122,15 +167,22 @@ func quantumSource(src string) (string, error) {
 				}
 				words = true
 				continue
+			case "barrier":
+				if len(a) != 0 || max(width, declared) == 0 {
+					return fail("use barrier after a gate or register declaration")
+				}
+				if cq {
+					gates.WriteString("barrier q\n")
+				}
 			case "ghz":
 				n, ok := number(2, maxQubits)
 				if !ok || declared > 0 && n > declared {
 					return fail("ghz needs a width of 2 through 14 within the register")
 				}
 				width = max(width, n)
-				emit("h(0)")
+				single("h", 0)
 				for j := 1; j < n; j++ {
-					emit("cx(0,%d)", j)
+					controlled("cx", 0, j)
 				}
 			default:
 				count := 1
@@ -150,6 +202,10 @@ func quantumSource(src string) (string, error) {
 				case "rx", "ry", "rz":
 					if len(a) != 2 {
 						return fail("expected qubit and radians, for example ry 0 pi/2")
+					}
+				case "orient", "unorient":
+					if len(a) != 2 || phaseIndex(a[1]) < 0 {
+						return fail("expected qubit and one of the six phase names")
 					}
 				case "zry", "mirror":
 					if len(a) < 2 || len(a) > 3 {
@@ -173,41 +229,58 @@ func quantumSource(src string) (string, error) {
 				}
 				switch op {
 				case "x", "z", "h":
-					emit("%s(%d)", op, i)
-				case "s":
-					emit("rz(%d,pi/2.0)", i)
-				case "t":
-					emit("rz(%d,pi/4.0)", i)
+					single(op, i)
+				case "s", "t":
+					if cq {
+						single(op, i)
+					} else if op == "s" {
+						emit("rz(%d,pi/2.0)", i)
+					} else {
+						emit("rz(%d,pi/4.0)", i)
+					}
 				case "cx", "cz":
-					emit("%s(%d,%d)", op, i, j)
+					controlled(op, i, j)
 				case "bell":
-					emit("h(%d)", i)
-					emit("cx(%d,%d)", i, j)
+					single("h", i)
+					controlled("cx", i, j)
 				case "swap":
-					emit("cx(%d,%d)", i, j)
-					emit("cx(%d,%d)", j, i)
-					emit("cx(%d,%d)", i, j)
+					controlled("cx", i, j)
+					controlled("cx", j, i)
+					controlled("cx", i, j)
+				case "orient", "unorient":
+					// Rotate +Z to a signed axis, or apply the inverse.
+					// Neither instruction resets or measures the qubit.
+					p := phaseIndex(a[1])
+					if p == 5 {
+						single("x", i)
+					} else if p < 4 {
+						angle := "pi/2"
+						if (p == 1 || p == 2) != (op == "unorient") {
+							angle = "-pi/2"
+						}
+						radians, _ := qAngle(angle)
+						rotate([2]string{"ry", "rx"}[p/2], i, radians)
+					}
 				case "rx", "ry", "rz":
 					angle, ok := qAngle(a[1])
 					if !ok {
 						return fail("use finite radians, pi or a fraction such as -pi/4")
 					}
-					if op == "rx" {
-						emit("h(%d)", i)
-						emit("rz(%d,%s)", i, angle)
-						emit("h(%d)", i)
-					} else {
-						emit("%s(%d,%s)", op, i, angle)
-					}
+					rotate(op, i, angle)
 				case "zry", "mirror":
-					word, ok := qWord(a[1:])
+					word, payload, ok := qWord(a[1:])
 					if !ok {
 						return fail("use a value 0 through 31 or a valid pair of the six phase names")
 					}
 					if op == "mirror" {
 						word = "~" + word
+						payload = 31 - payload
 					}
-					emit("ry(%d, (pi/32.0)*(2*value5(%s)-31))", i, word)
+					if cq {
+						rotate("ry", i, strconv.FormatFloat(math.Pi/32*float64(2*payload-31), 'f', -1, 64))
+					} else {
+						emit("ry(%d, (pi/32.0)*(2*value5(%s)-31))", i, word)
+					}
 				}
 			}
 			if gates.Len() > maxSource/2 {
@@ -221,6 +294,9 @@ func quantumSource(src string) (string, error) {
 	}
 	if words && width > 5 {
 		return "", fmt.Errorf("one V14 word labels at most five qubits")
+	}
+	if cq {
+		return fmt.Sprintf("version 3.0\nqubit[%d] q\nbit[%d] b\n%sb = measure q\n", width, width, gates.String()), nil
 	}
 	var srcOut strings.Builder
 	fmt.Fprintf(&srcOut, "fn main():\n    qinit(%d)\n", width)

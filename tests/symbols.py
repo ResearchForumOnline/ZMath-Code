@@ -10,6 +10,9 @@ assert len(rows)==32
 names=['\u22120','\u2212-0','0','+.0','+0','++0']
 pairs=[(names.index(row['phase_1']),names.index(row['phase_2'])) for row in rows]
 valid=[int(row['V14'],2) for row in rows]
+spec=json.loads(sp.check_output([exe,'spec']))['v14']
+assert spec['symbols']==names and spec['directions']==['+X','-X','+Y','-Y','+Z','-Z']
+assert spec['words']==[dict(payload=i,raw14=valid[i],indices=[a,b],symbols=[names[a],names[b]]) for i,(a,b) in enumerate(pairs)]
 assert len(set(pairs))==32
 assert all(pairs[31-i]==(x^1,y^1) and valid[31-i]==(valid[i]^0x3ffc) for i,(x,y) in enumerate(pairs))
 def stats(words,bits):

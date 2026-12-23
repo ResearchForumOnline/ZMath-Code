@@ -32,6 +32,18 @@ Pass 10 for the example's target. Keep data valid throughout the call. The compi
 
 ## General operations
 
+For interleaved unsigned payloads, pass the number of pairs as the second argument. This example reads two bytes per pair. Each value must be from 0 to 31. It scores two signed directions per payload, with no need to store a temporary vector.
+
+~~~text
+fn main(a:vec, pairs:i64) -> i64:
+    let total = 0
+    for i in range(pairs):
+        total += zinner(z5(a[2*i]),z5(a[2*i+1]))
+    return total
+~~~
+
+The numeric backend can check a complete range of positive record strides up to 64 before a read-only loop. It keeps payload checks. If an address range is uncertain or the loop could exhaust its budget before a payload check, the compiler retains the original checked path. See `tests/stride.py` for comparisons with scalar execution.
+
 * `eqmask(v,start,value,n)` compares n elements with one value. Bit zero represents start. The result is a signed i64 carrying a bit pattern.
 * `diffmask(v,a,b,n)` sets a bit wherever corresponding elements at offsets a and b differ. Both comparison primitives accept 0 through 64 elements, check every span and charge for n comparisons.
 * `popcount(x)` counts bits in the 64-bit representation. `ctz(x)` counts trailing zero bits, with 64 for zero.

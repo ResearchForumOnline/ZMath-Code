@@ -274,6 +274,24 @@ func interpretObserved(m *machine, p *program, index int, args []int64, watch vm
 				pc = d - 1
 			}
 		case "call", "builtin":
+			// The verifier has checked these signatures. Avoid copying
+			// operands through the variadic dispatcher in word loops.
+			if op == "builtin" {
+				switch i.S {
+				case "pair":
+					reg[d] = m.pair(reg[i.Args[0]], reg[i.Args[1]])
+					continue
+				case "z5", "v14":
+					reg[d] = m.word(reg[i.Args[0]])
+					continue
+				case "value5", "unv14":
+					reg[d] = m.decode(reg[i.Args[0]])
+					continue
+				case "first", "second":
+					reg[d] = phases[m.decode(reg[i.Args[0]])][truth(i.S == "second")]
+					continue
+				}
+			}
 			for j, r := range i.Args {
 				params[j] = reg[r]
 			}
