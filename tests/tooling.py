@@ -1,5 +1,5 @@
 """Run the built CLI, including the debugger, packages and real LSP frames."""
-import json,os,subprocess as sp,tempfile
+import json,os,re,subprocess as sp,tempfile
 from pathlib import Path
 from io import BytesIO
 exe=Path(os.environ['ZMATH']).resolve(strict=True)
@@ -22,6 +22,13 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
     run('emit-cqasm',task,fail=True)
     assert (root/'first.cq').read_text()==text
     assert '8192' in run('demo','geometry')
+    snippets=json.loads((Path(__file__).resolve().parents[1]/'editors/vscode/snippets.json').read_text(encoding='utf8'))
+    by_prefix={s['prefix']:s['body'] for s in snippets.values()}
+    for prefix,expected in [('zmdirection','Direction score 0'),('zmrecover','00111')]:
+        lines=by_prefix[prefix]
+        source='fn main():\n'+''.join('    '+re.sub(r'\$\{[0-9]+:([^}]+)\}',r'\1',s)+'\n' for s in lines if s!='$0')
+        (root/'snippet.zm').write_bytes(source.encode())
+        assert expected in run('run','snippet.zm')
     run('pkg','add','std:stats')
     assert 'stats 1.0.0' in run('pkg','list')
     run('pkg','verify')

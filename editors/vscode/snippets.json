@@ -22,6 +22,27 @@
       "    ${0:print(i)}"
     ]
   },
+  "Compare signed directions": {
+    "prefix": "zmdirection",
+    "body": [
+      "let cue = pair(\"\u22120\", \"0\")",
+      "let reflected = zreflect(cue, ${1:1})",
+      "print(\"Direction score\", zinner(cue, reflected))",
+      "$0"
+    ]
+  },
+  "Recover at most two damaged V14 bits": {
+    "prefix": "zmrecover",
+    "body": [
+      "let received = v14(${1:7}) ^ ${2:33}",
+      "let payload = recover14(received)",
+      "if payload >= 0:",
+      "    showword(v14(payload))",
+      "else:",
+      "    print(\"No V14 word within two bit flips\")",
+      "$0"
+    ]
+  },
   "Explore a ZBA word": {
     "prefix": "zmword",
     "body": [

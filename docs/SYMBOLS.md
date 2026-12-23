@@ -1,5 +1,7 @@
 # What the six symbols do
 
+For a single-file copy of the editor and compiler, run `python tools/pages.py --offline` at the repository root with Go and Python installed. Open `dist/pages/zmath-offline.html` in a browser with WebAssembly support. This edition starts with the directions example and embeds its own compiler. It needs no server, account or download at run time. Use **Save project** to keep edited source before closing the page.
+
 [Open the interactive diagram](mirrors.html) · [ZMath source](../examples/mirrors.zm) · [Executable checks](../examples/symbols.zm)
 
 ZBA means Zero Boundary Algebra. Picture three axes. Each axis has two directions. These are symbolic states. Numeric zero keeps its ordinary meaning.
