@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.7'
+version='0.1.8'
 subprocess.run([sys.executable,'tools/vsix.py'],check=True)
 extension=out/f'zmath-code-{version}.vsix'
 shutil.copyfile(base/'dist'/extension.name,extension)

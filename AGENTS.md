@@ -9,7 +9,7 @@ Write ordinary UTF-8 text with spaces for indentation. No downloads are needed f
 - zmath new app folder creates a calculator with two integer inputs.
 - zmath new chip folder creates a working two-qubit and four-lane example.
 - zmath check main.zm reports compile errors. zmath run main.zm runs it.
-- Use zmath run main.zm on all platforms. The optional zmath-run executable is absent from Windows x64 packages in 0.1.7.
+- Use zmath run main.zm on all platforms. The optional zmath-run executable is absent from Windows x64 packages in 0.1.8.
 - zmath run main.zm 42 2 passes two parameters. zmath call file.zm name 2 calls a function.
 - zmath build main.zm -o main.zmb writes portable bytecode. Choose a new path each time.
 - Only use --seal with explicit user consent. Use .zms and keep both keys private.

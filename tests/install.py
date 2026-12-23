@@ -4,7 +4,7 @@ import tempfile,sys,os,hashlib,subprocess as sp,tarfile,zipfile,platform
 base=Path(__file__).resolve().parents[1]
 system={'win32':'windows','linux':'linux','darwin':'darwin'}[sys.platform]
 cpu={'amd64':'amd64','x86_64':'amd64','arm64':'arm64','aarch64':'arm64'}[platform.machine().lower()]
-patch_version=7
+patch_version=8
 label=f'zmath-0.1.{patch_version}-{system}-{cpu}'
 windows=system=='windows'
 with_runner=not (windows and cpu=='amd64')

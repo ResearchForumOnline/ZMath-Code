@@ -512,6 +512,10 @@ func (m *machine) sampleQ(shots, seed int64) int64 {
 		histogram[first], histogram[second] = left, shots-left
 		return out
 	}
+	if shots >= 262144 {
+		sampleSplit(cumulative, histogram, rng, shots, total)
+		return out
+	}
 	if shots >= 8192 {
 		sampleIndexed(cumulative, histogram, rng, shots, total)
 		return out
@@ -533,6 +537,63 @@ func (m *machine) sampleQ(shots, seed int64) int64 {
 		histogram[lo]++
 	}
 	return out
+}
+
+// Partition the existing 53-bit PCG draw, retaining every low bit when
+// needed. A bucket whose *last attainable* draw stays below its first
+// outcome's cumulative mass has only one possible answer. Slots with a
+// boundary carry a flag in the otherwise unused high bit of the index.
+// The caller bounds the state count by 2^14 and checks total > 0.
+func sampleSplit(cdf []float64, hist []int64, rng *rand.PCG, shots int64, total float64) {
+	const width = 14
+	const count = 1 << width
+	const shift = 53 - width
+	const mixed = uint16(1 << 15)
+	var table [count + 1]uint16
+	last, pos := len(cdf)-1, 0
+	for i := 0; i < count; i++ {
+		first := float64(uint64(i)<<shift) * (1.0 / (1 << 53)) * total
+		if first >= total {
+			first = math.Nextafter(total, 0)
+		}
+		for pos < last && cdf[pos] <= first {
+			pos++
+		}
+		lo := uint16(pos)
+		end := float64((uint64(i+1)<<shift)-1) * (1.0 / (1 << 53)) * total
+		if end >= cdf[pos] {
+			lo |= mixed
+		}
+		table[i] = lo
+	}
+	table[count] = uint16(last)
+	for i := int64(0); i < shots; i++ {
+		draw := rng.Uint64() >> 11
+		key := draw >> shift
+		tag := table[key]
+		if tag < mixed {
+			hist[tag]++
+			continue
+		}
+		lo := int(tag &^ mixed)
+		u := float64(draw) * (1.0 / (1 << 53)) * total
+		if u >= total {
+			u = math.Nextafter(total, 0)
+		}
+		if u >= cdf[lo] {
+			lo++
+			hi := int(table[key+1] &^ mixed)
+			for lo < hi {
+				m := (lo + hi) / 2
+				if u < cdf[m] {
+					hi = m
+				} else {
+					lo = m + 1
+				}
+			}
+		}
+		hist[lo]++
+	}
 }
 
 // Narrow the binary search with the top 12 bits of the same 53-bit
