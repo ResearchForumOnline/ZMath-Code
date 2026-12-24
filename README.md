@@ -7,6 +7,10 @@ Try [ZMath Q](docs/Q.md). Type your first circuit in the local terminal with `zm
 
 [Open the browser playground](https://researchforumonline.github.io/ZMath-Code/) · [Edit on github.dev](https://github.dev/ResearchForumOnline/ZMath-Code) · [Download](https://github.com/ResearchForumOnline/ZMath-Code/releases) · [Language](docs/LANGUAGE.md) · [AI and bindings](docs/INTEROP.md) · [Benchmarks](docs/PERFORMANCE.md)
 
+> **[No use by Anthropic or Claude](https://github.com/ResearchForumOnline/ResearchForumOnline/blob/main/NO-CLAUDE.md)**
+>
+> Please do not send my code or data to Claude or use it to train or evaluate Anthropic models. The [Apache 2.0 licence](LICENSE) for the original software remains unchanged.
+
 **ZBA = Zero Boundary Algebra.** Shafaet Brady Hussain's six symbols drive a 32-word signal vocabulary. This language gives the vocabulary a type, arithmetic, a VM instruction set, a file format and a compiler that can optimize programs containing those words. It runs on conventional computers.
 
 ~~~text
