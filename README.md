@@ -23,6 +23,8 @@ fn main():
 
 The first line of output includes the 5-bit payload 00001 and the 14-bit signal 01110001011001. The mirror has payload 11110 and signal 10001110100101. [Run more examples](examples).
 
+Sending signed values to ZChip Auto or Server? [Convert raw V14 words between `zmath-twos5` and `zchip-offset16`](docs/ZCHIP-SIGNED.md) with a small local ZMath library.
+
 ## Try direction arithmetic in 0.1.8
 
 Install 0.1.8 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.

@@ -1,0 +1,14 @@
+# Convert raw V14 words for signed values from -16 through 15.
+# Both directions return -1 on invalid input. Never repair or mask a word.
+
+# zmath-twos5 to zchip-offset16 for ZChip Auto and Server.
+fn to_offset16(word: i64) -> i64:
+    if valid14(word) == 0:
+        return -1
+    return v14(signed5(word) + 16)
+
+# zchip-offset16 to zmath-twos5 for signed5, mac and zdot.
+fn from_offset16(word: i64) -> i64:
+    if valid14(word) == 0:
+        return -1
+    return pack5(unv14(word) - 16)
