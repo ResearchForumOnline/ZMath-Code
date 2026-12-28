@@ -1,0 +1,29 @@
+# Packing costs for the companion exercise to SpectraMind-Q ZChip Fit 3.
+# These V14 words hold unsigned counts, never signed model weights.
+# The prices are whole dollars. Use 0 for each carton and 1 for each notebook.
+fn count_word(n: i64) -> i64:
+    assert(n >= 1 and n <= 12)
+    return v14(n)
+
+fn count_value(word: i64) -> i64:
+    assert(valid14(word))
+    n = unv14(word)
+    assert(n >= 1 and n <= 12)
+    return n
+
+fn packing_cost(carton_word: i64, contents_word: i64, price_word: i64, per_item: i64) -> i64:
+    cartons = count_value(carton_word)
+    contents = count_value(contents_word)
+    price = count_value(price_word)
+    assert(cartons >= 2 and contents >= 2 and contents <= 10 and price <= 9)
+    assert(per_item == 0 or per_item == 1)
+    if per_item == 1:
+        return cartons * contents * price
+    return cartons * price
+
+fn example(cartons: i64, contents: i64, price: i64, per_item: i64) -> i64:
+    return packing_cost(count_word(cartons), count_word(contents), count_word(price), per_item)
+
+fn main() -> i64:
+    assert(example(5, 4, 3, 0) == 15)
+    return example(5, 4, 3, 1)

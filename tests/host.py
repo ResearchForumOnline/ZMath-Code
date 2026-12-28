@@ -77,7 +77,32 @@ def cases(d):
                     ("bitops",[1,-1]),("bitops",[1,64]),("main",[1])]:
         yield op,args,"err"
 
+def check_packing(d):
+    (d/"packing.zm").write_bytes((root/"examples/host/packing.zm").read_bytes())
+    for mode, want in [(0, 15), (1, 60)]:
+        out = sp.check_output([exe, "call", "packing.zm", "example", "5", "4", "3", str(mode)],
+                              cwd=d, timeout=30)
+        assert int(out) == want
+    sp.run([exe, "emit-host", "packing.zm", "-o", "packing.mjs"], cwd=d, check=True, timeout=30)
+    (d/"packing-check.mjs").write_text("""import { zmathNumber } from "./packing.mjs"
+import assert from "node:assert/strict"
+for (let c = 2; c <= 12; ++c) {
+    for (let n = 2; n <= 10; ++n) {
+        for (let p = 1; p <= 9; ++p) {
+            assert.equal(zmathNumber("example", c, n, p, 0), c * p)
+            assert.equal(zmathNumber("example", c, n, p, 1), c * n * p)
+        }
+    }
+}
+for (const xs of [[1, 4, 3, 0], [5, 11, 3, 0], [5, 4, 10, 1], [5, 4, 3, 2]]) {
+    assert.throws(() => zmathNumber("example", ...xs), RangeError)
+}
+""", encoding="utf8")
+    sp.run(["node", "packing-check.mjs"], cwd=d, check=True, timeout=30)
+    print("Checked 891 packing pairs and invalid inputs")
+
 def run(d):
+    check_packing(d)
     (d/"kernel.zm").write_text(source,encoding="utf8")
     for name in ["kernel.py","kernel.mjs","ZMathKernel.kt"]:
         sp.run([exe,"emit-host","kernel.zm","-o",name],cwd=d,check=True,timeout=30)

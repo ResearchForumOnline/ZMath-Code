@@ -12,6 +12,8 @@ python -c "from weights import zmath_call; print(zmath_call('contribution', 3, 1
 
 Both runs print 15. You can also [update a vector cell](examples/host/counts.zm) with `bins[i] += 1` in .zm programs.
 
+**Does your model charge for the right unit?** [Try the Fit 3 exercise](https://talktoai.org/research/spectramind-q-zchip-fit-3/#try-pair) or [run it locally](docs/HOST-MODULES.md#test-whether-a-model-tracks-the-unit). Change the fee from per carton to per notebook and check both answers with [a short V14 program](examples/host/packing.zm).
+
 Try [ZMath Q](docs/Q.md). Type your first circuit in the local terminal with `zmath q shell` or run `zmath q digit` for offline classification. All quantum operations are CPU simulations.
 
 

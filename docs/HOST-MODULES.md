@@ -39,6 +39,33 @@ import ZMathWeights
 fun score(): Long = ZMathWeights.call("contribution", 3L, 12382L)
 ~~~
 
+## Test whether a model tracks the unit
+
+A shop ships five cartons of four notebooks each. How much does packing cost at $3 **per carton**? Now ask the same question at $3 **per notebook**. Use a fresh chat for each question so the first answer cannot influence the second.
+
+The [Fit 3 exercise](https://talktoai.org/research/spectramind-q-zchip-fit-3/#try-pair) lets you copy both prompts and reveal the answers. This is a separate teaching example. Its questions do not contribute to the 200 results in the [paper](https://doi.org/10.5281/zenodo.25676708).
+
+From the root of this repository, run the [packing program](../examples/host/packing.zm) with ZMath Code 0.1.11 or later. The last argument selects the unit.
+
+~~~sh
+zmath call examples/host/packing.zm example 5 4 3 0
+zmath call examples/host/packing.zm example 5 4 3 1
+zmath emit-host examples/host/packing.zm -o packing.mjs
+~~~
+
+- `0` charges for five cartons. The first command prints `15`.
+- `1` charges for twenty notebooks. The second command prints `60`.
+
+The third command creates a JavaScript module for the same calculation. Choose a new output name if `packing.mjs` already exists. To check both answers without running a model, save the following as `check.mjs` beside the module and run `node check.mjs`.
+
+~~~js
+import { zmathNumber } from "./packing.mjs"
+console.assert(zmathNumber("example", 5, 4, 3, 0) === 15)
+console.assert(zmathNumber("example", 5, 4, 3, 1) === 60)
+~~~
+
+Try 2 to 12 cartons, 2 to 10 notebooks per carton and a whole-dollar fee from 1 to 9. That gives 891 question pairs. `example` encodes these three numbers as unsigned V14 words. `packing_cost` checks and decodes them before multiplying. The unit selector stays an ordinary integer. If the answer stays the same when the unit changes, inspect which quantity the model charged for.
+
 ## What gets exported
 
 The generated module includes the compiler's integer instruction stream and a small interpreter. Every function is callable by its original ASCII name, including helpers. Check the function name and argument count at the application boundary. Avoid exposing internal helpers directly to incoming network requests. No .zm source comments, local paths or input data files are copied. The SHA-256 in the header covers the integer program and V14 table, including source line numbers. It does not cover the enclosing interpreter. Pin the complete generated file if you need repeatable builds.
