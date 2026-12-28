@@ -118,7 +118,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 
 **macOS or Linux**
 
-The shell installer below recognises existing ZMath links from 0.1.0 through 0.1.8. It preserves the previous version folder and leaves unrelated executables alone.
+The shell installer recognises the standard launcher links left by older 0.1.x installations in the same prefix. It preserves the previous version folder and leaves unrelated executables alone.
 
 ~~~sh
 curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.11/install.sh | sh
