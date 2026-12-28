@@ -637,11 +637,17 @@ func (p *parser) statement() *stmt {
 				} else {
 					s.op = "set"
 					if op.s != "=" {
-						if lhs.op != "name" {
-							fail(t.line, "compound assignment requires a name")
+						if lhs.op == "index" {
+							if p.lang != "zm" {
+								fail(t.line, "indexed compound assignment requires ZMath source")
+							}
+							// Preserve the operation. Desugaring here would evaluate
+							// a possibly stateful subscript twice.
+							s.name = op.s[:1]
+						} else {
+							op.s = op.s[:1]
+							rhs = node(op, "binary", lhs, rhs)
 						}
-						op.s = op.s[:1]
-						rhs = node(op, "binary", lhs, rhs)
 					}
 					s.args = []*expr{lhs, rhs}
 				}

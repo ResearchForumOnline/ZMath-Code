@@ -423,7 +423,15 @@ func (b *builder) statement(s *stmt) bool {
 		if lhs.op == "index" {
 			v := b.want(b.value(lhs.args[0]), "vec")
 			i := b.want(b.value(lhs.args[1]), "i64")
+			old := -1
+			if s.name != "" {
+				// Read the cell before the RHS can write to the same vector.
+				old = b.op("load", "i64", v, i)
+			}
 			a := b.want(b.value(rhs), "i64")
+			if old >= 0 {
+				a = b.op(s.name, "i64", old, a)
+			}
 			b.emit(instruction{Op: "store", D: v, A: i, B: a})
 			break
 		}

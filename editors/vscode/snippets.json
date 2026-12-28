@@ -25,7 +25,7 @@
   "Compare signed directions": {
     "prefix": "zmdirection",
     "body": [
-      "let cue = pair(\"\u22120\", \"0\")",
+      "let cue = pair(\"−0\", \"0\")",
       "let reflected = zreflect(cue, ${1:1})",
       "print(\"Direction score\", zinner(cue, reflected))",
       "$0"
@@ -60,6 +60,28 @@
       "showword(raw14(a))",
       "showword(raw14(~a))",
       "$0"
+    ]
+  },
+  "Embed a ZChip offset-16 weight in a host module": {
+    "prefix": "zmhost",
+    "body": [
+      "# zmath emit-host main.zm -o weights.py",
+      "fn weight(raw: i64) -> i64:",
+      "    assert(valid14(raw))",
+      "    return unv14(raw) - 16",
+      "",
+      "fn main() -> i64:",
+      "    return weight(v14(21))"
+    ]
+  },
+  "Count a V14 payload once": {
+    "prefix": "zmcount",
+    "body": [
+      "let bins = zeros(32)",
+      "for raw in range(16384):",
+      "    if valid14(raw):",
+      "        bins[unv14(raw)] += 1",
+      "print(bins[0])"
     ]
   }
 }

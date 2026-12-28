@@ -58,6 +58,8 @@ jobs:
           if-no-files-found: error
       - name: Test packages, CLI debugger and the language server
         run: python tests/tooling.py
+      - name: Check self-contained Python and JavaScript modules against the VM
+        run: python tests/host.py
       - name: Test the six-symbol mapping and all bounded V14 changes
         run: python tests/symbols.py
       - name: Exercise the signed V14 example in the offline WebAssembly playground
@@ -125,7 +127,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deploy
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.9'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.10'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -144,8 +146,8 @@ jobs:
           cd dist/release
           test "$(wc -l < SHA256SUMS.txt)" -eq 7
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.9" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz ./*.vsix SHA256SUMS.txt
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.9") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.10" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz ./*.vsix SHA256SUMS.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.10") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
           while read -r digest name; do
             grep -Fx "$(printf 'sha256:%s\t%s' "$digest" "$name")" uploaded.tsv
           done < <(cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt)

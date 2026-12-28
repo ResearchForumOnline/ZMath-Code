@@ -62,6 +62,8 @@ These built-ins, including `zalign`, reserve their function names. Rename any ol
 
 ## Vectors and inference
 
+In .zm files a vector cell supports +=, -=, *=, /= and %=. The vector expression and the index are each evaluated once. The old cell value is read before evaluating the right-hand side. The store uses the original index even if a function on the right changes that cell. Out-of-range reads and zero divisors stop execution. See [the counter example](../examples/host/counts.zm). Foreign import dialects still require explicit indexed assignments.
+
 zeros(n) returns a new vector. Assignment aliases the same storage. Use len, a[i], a[i]=n, dot(a,b) and assert(condition). A z5 value needs raw14 before ordinary vector storage.
 
 | Operation | Result |

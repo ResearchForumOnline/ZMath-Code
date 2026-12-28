@@ -1,8 +1,10 @@
 # ZMath Code for Visual Studio Code
 
+Type `zmhost` in an empty file for an exportable ZChip weight function or `zmcount` inside a function to count V14 payloads. See [Host modules](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.10/docs/HOST-MODULES.md).
+
 Type `zmsigned` inside a function to compare ZMath and ZChip encodings of a signed weight. Try `zmdirection` or `zmrecover` to compare directions or handle bounded recovery. Recovery assumes no more than two flipped bits per word.
 
-Install ZMath Code 0.1.9 on PATH, then install this VSIX using **Extensions > Install from VSIX**. If the compiler is in a different location, set **ZMath: Executable** to its absolute path in your user settings. Open a trusted local folder. Create a file named `main.zm` and type `zmstart` or paste this program.
+Install ZMath Code 0.1.10 on PATH, then install this VSIX using **Extensions > Install from VSIX**. If the compiler is in a different location, set **ZMath: Executable** to its absolute path in your user settings. Open a trusted local folder. Create a file named `main.zm` and type `zmstart` or paste this program.
 
 ~~~text
 fn twice(x: i64) -> i64:

@@ -48,6 +48,7 @@ Use the language
   zmath native FILE [-o OUT]           Make a standalone executable with Go 1.24+
   zmath fast FILE [-o OUT]             Compile an integer kernel via C17 and -O3
   zmath emit-c FILE [-o OUT.c]         Export standalone C17 for numeric kernels
+  zmath emit-host FILE -o MODULE       Embed i64 kernels in .py, .mjs or .kt
   zmath emit-cqasm FILE.zq [-o OUT.cq] Export cQASM 3.0 with terminal measurements
   zmath emit-bytes FILE [-o OUT.c]     Export a read-only C17 byte-buffer function
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset
@@ -139,6 +140,13 @@ func compileFile(cmd string, a []string) error {
 		return e
 	}
 	stem := strings.TrimSuffix(path, filepath.Ext(path))
+	if cmd == "emit-host" {
+		data, err := hostSource(p, out)
+		if err != nil {
+			return err
+		}
+		return writeNew(out, data, 0644)
+	}
 	if cmd == "emit-bytes" {
 		if out == "" {
 			out = stem + ".c"
@@ -403,7 +411,7 @@ func cli(a []string) error {
 			a = a[1:]
 		}
 		return printResult(invoke(p, entry, a, DefaultBudget))
-	case "build", "native", "web", "import", "fast", "emit-c", "emit-bytes", "emit-cqasm":
+	case "build", "native", "web", "import", "fast", "emit-c", "emit-host", "emit-bytes", "emit-cqasm":
 		return compileFile(cmd, a)
 	}
 	return fmt.Errorf("unknown command %q. Try zmath help", cmd)

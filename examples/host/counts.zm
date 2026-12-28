@@ -1,0 +1,11 @@
+# Update a particular bin once, even if the index expression calls a function.
+fn main() -> i64:
+    let bins = zeros(32)
+    for raw in range(16384):
+        if valid14(raw):
+            bins[unv14(raw)] += 1
+    let total = 0
+    for i in range(len(bins)):
+        assert(bins[i] == 1)
+        total += bins[i]
+    return total

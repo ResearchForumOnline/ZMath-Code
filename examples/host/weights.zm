@@ -1,0 +1,12 @@
+# Convert an explicitly identified ZChip offset-16 weight to its signed value.
+# Invalid patterns get rejected, including any off-by-one bit error.
+fn weight(raw: i64) -> i64:
+    assert(valid14(raw))
+    return unv14(raw) - 16
+
+fn contribution(signal: i64, raw: i64) -> i64:
+    assert(signal >= -16 and signal <= 15)
+    return signal * weight(raw)
+
+fn main() -> i64:
+    return contribution(3, v14(21))
