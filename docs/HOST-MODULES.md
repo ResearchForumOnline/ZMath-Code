@@ -1,6 +1,6 @@
 # One ZMath function in three applications
 
-Version 0.1.10 adds **emit-host** for small integer decisions that have to agree across applications. The compiler writes a self-contained Python module, an ECMAScript module or a Kotlin object. Keep the .zm file as the source of truth. No native extension, subprocess, package server or installed ZMath runtime is required in the app.
+Version 0.1.11 adds **emit-host** for small integer decisions that have to agree across applications. The compiler writes a self-contained Python module, an ECMAScript module or a Kotlin object. Keep the .zm file as the source of truth. No native extension, subprocess, package server or installed ZMath runtime is required in the app.
 
 ## A signed weight in three languages
 

@@ -4,8 +4,13 @@ import tempfile,sys,os,hashlib,subprocess as sp,tarfile,zipfile,platform
 base=Path(__file__).resolve().parents[1]
 system={'win32':'windows','linux':'linux','darwin':'darwin'}[sys.platform]
 cpu={'amd64':'amd64','x86_64':'amd64','arm64':'arm64','aarch64':'arm64'}[platform.machine().lower()]
-patch_version=9
-label=f'zmath-0.1.{patch_version}-{system}-{cpu}'
+version=sp.check_output([os.environ['ZMATH'],'version'],text=True).split()[2]
+major,minor,patch=version.split('.')
+assert (major,minor)==('0','1') and patch.isdigit()
+patch_version=int(patch)
+assert f'version={version}\n' in (base/'install.sh').read_text()
+assert "$version='"+version+"'" in (base/'install.ps1').read_text()
+label=f'zmath-{version}-{system}-{cpu}'
 windows=system=='windows'
 with_runner=not (windows and cpu=='amd64')
 with tempfile.TemporaryDirectory() as td:
@@ -74,6 +79,11 @@ with tempfile.TemporaryDirectory() as td:
         exe.unlink()
         exe.symlink_to(newer)
         assert sp.run(cmd,env=env,capture_output=True).returncode!=0 and exe.read_bytes()==b'newer'
+        for label in ('09', '1/extra', 'test', '1.0', '+1', '1/../0', '999999999999999999999999999999999999'):
+            old=str(target/'share/zmath-code')+'/0.1.'+label+'/zmath'
+            exe.unlink()
+            exe.symlink_to(old)
+            assert sp.run(cmd,env=env,capture_output=True).returncode!=0 and os.readlink(exe)==old
         exe.unlink()
         exe.write_bytes(b'unrelated')
         assert sp.run(cmd,env=env,capture_output=True).returncode!=0 and exe.read_bytes()==b'unrelated'
