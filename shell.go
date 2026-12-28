@@ -155,6 +155,8 @@ func helpTopic(topic string) string {
 		return debugGuide
 	case "pkg", "package", "packages":
 		return pkgGuide
+	case "v14":
+		return v14Guide
 	case "ssh":
 		return sshHelp
 	case "new", "studio", "projects", "website", "app", "chip":

@@ -22,9 +22,18 @@ with tempfile.TemporaryDirectory(prefix='ZMath project ') as td:
     run('emit-cqasm',task,fail=True)
     assert (root/'first.cq').read_text()==text
     assert '8192' in run('demo','geometry')
+    signed = run('demo','signed')
+    assert 'ZMath reads 0' in signed and 'ZChip reads -16' in signed and '3 x weight = 15' in signed
+    assert json.loads(run('v14','check','--json')) == dict(ok=True,action='check',valid=32,invalid=16352,products=1024)
+    assert json.loads(run('v14','inspect','3629','--json'))['zchip-offset16'] == -16
+    assert 'not a primary' in run('v14','inspect','3628',fail=True)
+    run('pkg','add','std:zchip_signed')
+    assert 'zchip_signed 1.1.0' in run('pkg','list')
+    run('pkg','verify')
+    run('pkg','remove','zchip_signed')
     snippets=json.loads((Path(__file__).resolve().parents[1]/'editors/vscode/snippets.json').read_text(encoding='utf8'))
     by_prefix={s['prefix']:s['body'] for s in snippets.values()}
-    for prefix,expected in [('zmdirection','Direction score 0'),('zmrecover','00111')]:
+    for prefix,expected in [('zmdirection','Direction score 0'),('zmrecover','00111'),('zmsigned','zchip-offset16 12382')]:
         lines=by_prefix[prefix]
         source='fn main():\n'+''.join('    '+re.sub(r'\$\{[0-9]+:([^}]+)\}',r'\1',s)+'\n' for s in lines if s!='$0')
         (root/'snippet.zm').write_bytes(source.encode())

@@ -28,6 +28,7 @@ Start a project
   zmath lab [FILE.html]                Make an interactive six-symbol diagram
   zmath demo symbols                   Test mirrors and V14 error detection
   zmath demo geometry                  Test directions, reflections and sequence scores
+  zmath demo signed                    Compare ZMath and ZChip readings of one V14 word
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
   zmath serve [folder]                 Preview a project locally
@@ -52,6 +53,7 @@ Use the language
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset
   zmath web FILE [-o OUT]              Export a standalone, local HTML page
   zmath word 0..31                     Display a word and its ZBA mirror
+  zmath v14                            Inspect, encode, convert or check signed V14 words
   zmath encode FILE OUT.z14            Store arbitrary bytes in packed V14 words
   zmath decode IN.z14 OUT              Verify the V14 stream and recover the bytes
   zmath inspect FILE                   Show actual instruction words and labels
@@ -255,6 +257,8 @@ func cli(a []string) error {
 		return debugCLI(cmd, a, os.Stdin, os.Stdout)
 	case "pkg":
 		return packageCLI(".", a, os.Stdout)
+	case "v14":
+		return v14CLI(a, os.Stdout)
 	case "funnel":
 		return funnelCLI(a, os.Stdout)
 	case "q":
@@ -305,7 +309,8 @@ func cli(a []string) error {
 			"version": version, "builtins": intrinsic, "signature": "result followed by parameters",
 			"types":    obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
 			"examples": []string{"website", "app", "chip"}, "instructions": resource("AGENTS.md"),
-			"v14": obj{"symbols": phaseNames, "directions": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}, "words": words},
+			"v14": obj{"symbols": phaseNames, "directions": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}, "words": words,
+				"signed": obj{"conventions": []string{twos5Tag, offset16Tag}, "min": -16, "max": 15, "package": "std:zchip_signed"}},
 		})
 	case "bridge", "mcp":
 		return bridge(os.Stdin, os.Stdout, cmd == "mcp")
@@ -326,9 +331,9 @@ func cli(a []string) error {
 			n = a[0]
 		}
 		switch n {
-		case "hello", "chip", "website", "bell", "app", "symbols", "geometry":
+		case "hello", "chip", "website", "bell", "app", "symbols", "geometry", "signed":
 		default:
-			return errors.New("choose hello, chip, bell, website, app, symbols or geometry")
+			return errors.New("choose hello, chip, bell, website, app, symbols, geometry or signed")
 		}
 		return printResult(process(request{Source: resource("examples/" + n + ".zm"), Args: defaults(n)}, DefaultBudget))
 	case "keys":

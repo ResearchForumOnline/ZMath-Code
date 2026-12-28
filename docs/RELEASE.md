@@ -1,42 +1,31 @@
-# ZMath Code 0.1.8
+# ZMath Code 0.1.9
 
-This release adds signed direction comparisons, reflections and optional two-bit recovery. The previous word encoding and strict file decoder are unchanged.
+A signed V14 weight now travels between ZMath and ZChip with an explicit convention. The two use the same 32 words in different orders. For example, `3629` means zero in ZMath and −16 in ZChip. This release leaves the original word table and file formats unchanged.
 
 ## Try it
 
-Extract the entire archive. Start a terminal inside it. On Windows, use `.\zmath.exe` in place of `./zmath`.
+Extract the complete archive and open a terminal inside it. On Windows, use `.\zmath.exe` in place of `./zmath`.
 
 ~~~sh
 ./zmath version
-./zmath demo geometry
-./zmath run examples/geometry.zm
-./zmath run circuits/directions.zq
-./zmath emit-cqasm circuits/directions.zq
+./zmath demo signed
+./zmath v14 check
+./zmath v14 inspect 3629 --json
+./zmath v14 encode 5
+./zmath v14 convert zmath-twos5 1465
+./zmath v14 convert zchip-offset16 12382
 ~~~
 
-The circuit commands use the local simulator and print cQASM 3.0 source. They never submit a job. The renderer and compiler run offline. An optional AI connection is described in PRIVACY.md.
-
-## Lossless file experiments
-
-~~~sh
-./zmath funnel split README.md -o example.zbp rapid
-./zmath funnel join example.zbp -o restored.md
-./zmath funnel split help
-~~~
-
-Use new output paths. Compare the restored bytes with your original. The desktop CLI accepts files up to 8 MiB and checks each split for an exact round trip before writing. With no method, it compares the existing ZMF1 archive with additional reversible layouts and keeps a smaller candidate when available. The faster `rapid` search uses a bounded sample, which can miss the smallest option. Small files can grow.
-
-Use `join` to read either ZMF1 or the experimental ZBP1 format. Older releases cannot open ZBP1. Preserve the source and a copy of this decoder. Checksums catch accidental damage. Anyone who can read the archive can recover the data.
+The last two commands exchange the same signed weight, 5, in opposite directions. Keep the source convention with your data. A raw word alone cannot identify it. The converter rejects invalid patterns and values outside the signed range of −16 to 15.
 
 ## Changes
 
-- `phasedot`, `zinner`, `zreflect` and `zalign` give the six named directions concrete vector operations. Read [the definitions](SYMBOLS.md).
-- `recover14` returns a five-bit payload or −1. Only use it when at most two bit flips are assumed. Input and bytecode checks remain strict.
-- The VM now uses direct pair lookup. For at least 262,144 samples the CPU simulator uses a 14-bit index and resolves ambiguous ranges against the cumulative probabilities. The C backend can reuse the checked inputs to a word comparison.
-- Use `orient`, `unorient` and `barrier` in .zq files. [Learn the circuit syntax](Q.md). The word table is also available under `v14` in `zmath spec`.
-- The optional VS Code extension provides `zmdirection` and `zmrecover` snippets. In a trusted workspace set the compiler path to this version if an older CLI is installed.
-- A standalone WebAssembly editor works without a server. It runs the example on opening. The desktop compiler also supports native builds and local files.
+- Choose **ZChip signed V14** in the Studio or browser gallery. Edit the example to compare readings, check a word and try a simulated multiply. This example works without a network connection once the playground is loaded.
+- Run `zmath v14 check` to test all 16,384 patterns and all 1,024 signed products. Run `zmath v14 source` to read the ZMath program. The desktop CLI supports JSON results and reports both conventions in `zmath spec`.
+- Run `zmath pkg add std:zchip_signed` inside a desktop project to pin the bundled library offline. The library adds strict offset conversion and a mixed dot product for ZMath inputs and ZChip weights. See the [signed V14 guide](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.9/docs/ZCHIP-SIGNED.md).
+- Try `zmsigned` in the optional VS Code extension to show both encodings inside a function.
+- The macOS and Linux installer recognizes links from 0.1.8 and earlier 0.1.x releases. The desktop archives include both sample package manifests.
 
-Keep this build separate from earlier versions. The Windows x64 package contains only the main executable. Do not copy an older runner into it. On other builds the optional runner is available. Use `zmath run` everywhere.
+Use `zmath run` on every platform. The Windows x64 archive contains only the main executable. Extract it to a fresh directory and leave older runners separate. Other builds include the optional runner. Studio and the local compiler work offline. See PRIVACY.md for optional AI features.
 
 Copyright 2026 Shafaet Brady Hussain. See NOTICE and LICENSE for attribution, third-party components and AI assistance.

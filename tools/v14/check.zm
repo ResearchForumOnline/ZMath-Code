@@ -1,0 +1,43 @@
+# Run with the zchip_signed functions. The command zmath v14 source
+# prints a complete, standalone program with the library included.
+fn v14_payload(word: i64) -> i64:
+    return unv14(word)
+
+fn v14_pack(x: i64) -> i64:
+    return pack5(x)
+
+fn v14_signed(word: i64) -> i64:
+    return signed5(word)
+
+fn main() -> i64:
+    let count = 0
+    for word in range(16384):
+        if valid14(word):
+            assert(v14(unv14(word)) == word)
+            assert(from_offset16(to_offset16(word)) == word)
+            assert(to_offset16(from_offset16(word)) == word)
+            count += 1
+        else:
+            assert(to_offset16(word) == -1)
+            assert(from_offset16(word) == -1)
+    assert(count == 32)
+    let inputs = zeros(32)
+    let weights = zeros(32)
+    let expected = 0
+    for i in range(32):
+        let x = i - 16
+        inputs[i] = pack5(x)
+        weights[i] = pack_offset16(x)
+        assert(signed_offset16(weights[i]) == x)
+        assert(from_offset16(weights[i]) == inputs[i])
+        assert(to_offset16(inputs[i]) == weights[i])
+        expected += x * x
+        for j in range(32):
+            let y = j - 16
+            clear()
+            mac(0, inputs[i], from_offset16(pack_offset16(y)))
+            sync()
+            assert(lane(0) == x * y)
+    assert(zchip_dot(inputs, weights) == expected)
+    assert(zchip_dot(inputs, weights) == expected)
+    return count

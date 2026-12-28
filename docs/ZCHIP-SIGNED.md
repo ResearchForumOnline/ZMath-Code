@@ -9,6 +9,41 @@ Use the [ZMath bridge](../examples/zchip_signed/lib.zm) when a signed value cros
 
 **Keep the convention tag with the data.** For example, raw word `3629` means zero under `zmath-twos5` and −16 under `zchip-offset16`. A valid word alone cannot tell you its convention. The caller supplies this information and chooses the direction.
 
+## Try the signed readings
+
+Open **ZChip signed V14** in the Studio or browser gallery. The [example](../examples/signed.zm) runs entirely on your device. Set `weight` to a signed value, then change `raw` to inspect a separate word. A valid word shows its two signed readings. An invalid word is reported without repair.
+
+On desktop, run the following from the folder containing the compiler. PowerShell users can prefix each command with `.\`.
+
+~~~sh
+zmath demo signed
+zmath v14 check
+zmath v14 encode 5
+zmath v14 inspect 0b00010110111001 --json
+zmath v14 convert zmath-twos5 1465
+zmath v14 convert zchip-offset16 12382
+zmath v14 source
+~~~
+
+`zmath v14 check` checks the embedded vocabulary, every possible 14-bit input, all 1,024 signed products on a simulated lane and two mixed dot products. The last command prints the standalone ZMath program. Encode, inspect, convert and check accept a trailing `--json`. A failed command returns a nonzero status and JSON mode reports `"ok": false`.
+
+To use the bundled library in a desktop project, run `zmath pkg add std:zchip_signed` and then `zmath pkg verify`. The same package can be restored offline with `zmath pkg install`. Place the following program in the directory with the project's lock file. The result is −23.
+
+~~~text
+use zchip_signed
+
+fn main() -> i64:
+    let inputs = zeros(2)
+    let weights = zeros(2)
+    inputs[0] = pack5(3)
+    inputs[1] = pack5(-4)
+    weights[0] = pack_offset16(-5)
+    weights[1] = pack_offset16(2)
+    return zchip_dot(inputs, weights)
+~~~
+
+`pack_offset16` rejects values outside −16 through 15. `signed_offset16` reads a primary ZChip word and fails on an invalid word. `zchip_dot` takes ZMath inputs and ZChip weights of equal length, allocates a temporary converted weight vector and leaves both originals intact. For repeated calls with the same weights, convert the weights once with `from_offset16`, validate the result and use `zdot` on the two ZMath vectors.
+
 ## Convert one word
 
 Run these commands from the ZMath Code source checkout. The first two convert the signed value 1 there and back. The third checks the invalid raw word zero.

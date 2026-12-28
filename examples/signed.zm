@@ -1,0 +1,30 @@
+# Try a weight from -16 through 15. Both words encode the same signed value.
+# Keep the convention with the word when exchanging weights between apps.
+fn main():
+    let weight = 5
+    assert(weight >= -16 and weight <= 15)
+    let local = pack5(weight)
+    let offset = v14(weight + 16)
+    print("Signed weight", weight)
+    print("zmath-twos5", local)
+    showword(local)
+    print("zchip-offset16", offset)
+    showword(offset)
+
+    # Change raw to inspect a word. 3629 has two different valid readings.
+    let raw = 3629
+    if valid14(raw):
+        print("Raw word", raw)
+        print("ZMath reads", signed5(raw))
+        print("ZChip reads", unv14(raw) - 16)
+    else:
+        print("Invalid V14 word", raw)
+
+    # Simulated MAC lanes expect the ZMath convention on both sides.
+    let converted = pack5(unv14(offset) - 16)
+    assert(converted == local)
+    clear()
+    mac(0, pack5(3), converted)
+    sync()
+    assert(lane(0) == 3 * weight)
+    print("3 x weight =", lane(0))

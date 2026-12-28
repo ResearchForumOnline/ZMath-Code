@@ -43,6 +43,16 @@
       "$0"
     ]
   },
+  "Compare signed ZMath and ZChip V14 encodings": {
+    "prefix": "zmsigned",
+    "body": [
+      "let weight = ${1:5}",
+      "assert(weight >= -16 and weight <= 15)",
+      "print(\"zmath-twos5\", pack5(weight))",
+      "print(\"zchip-offset16\", v14(weight + 16))",
+      "$0"
+    ]
+  },
   "Explore a ZBA word": {
     "prefix": "zmword",
     "body": [

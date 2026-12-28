@@ -12,3 +12,21 @@ fn from_offset16(word: i64) -> i64:
     if valid14(word) == 0:
         return -1
     return pack5(unv14(word) - 16)
+
+# Match pack5 and signed5 on the ZChip side. Invalid input stops the
+# program, since -1 is itself a legal signed number.
+fn pack_offset16(x: i64) -> i64:
+    assert(x >= -16 and x <= 15)
+    return v14(x + 16)
+
+fn signed_offset16(word: i64) -> i64:
+    return unv14(word) - 16
+
+# Inputs are packed with pack5. Weights are ZChip offset-16 words.
+# Decode strictly into a scratch vector so repeated use leaves both inputs intact.
+fn zchip_dot(inputs: vec, weights: vec) -> i64:
+    assert(len(inputs) == len(weights))
+    let converted = zeros(len(weights))
+    for i in range(len(weights)):
+        converted[i] = pack5(signed_offset16(weights[i]))
+    return zdot(inputs, converted)

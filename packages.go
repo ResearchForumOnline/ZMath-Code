@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 const pkgGuide = `ZMath packages | run commands in your project folder
 
   zmath pkg add std:stats          Install a bundled maths library offline
+  zmath pkg add std:zchip_signed   Pin signed V14 conversions and mixed dot products offline
   zmath pkg add ./my_library       Pin a local library using zmath.json and lib.zm
   zmath pkg add github:OWNER/REPO@COMMIT
                                   Read a public package at a full 40-digit commit
@@ -79,6 +81,9 @@ func packagePattern(pattern string) func() *regexp.Regexp {
 	return sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(pattern) })
 }
 
+//go:embed examples/zchip_signed/lib.zm examples/zchip_signed/zmath.json
+var signedFiles embed.FS
+
 var (
 	pkgName    = packagePattern("^[a-z][a-z0-9_]{0,47}$")
 	pkgVersion = packagePattern("^(0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})$")
@@ -136,7 +141,7 @@ func readLock(dir string) (pkgLock, error) {
 	seen := map[string]bool{}
 	for _, p := range l.Packages {
 		if !p.valid() || !pkgHash().MatchString(p.Hash) || seen[p.Name] ||
-			(p.Origin != "local" && p.Origin != "std:stats" && !pinnedRepo().MatchString(p.Origin)) {
+			(p.Origin != "local" && p.Origin != "std:stats" && p.Origin != "std:zchip_signed" && !pinnedRepo().MatchString(p.Origin)) {
 			return l, errors.New("invalid or duplicate package in zmath.lock")
 		}
 		seen[p.Name] = true
@@ -238,11 +243,13 @@ func getLibrary(origin string) (pkgRecord, []byte, error) {
 		src = []byte(statsLibrary)
 	} else {
 		read := func(file string) ([]byte, error) { return pkgRead(origin, file, maxSource) }
-		if m := pinnedRepo().FindStringSubmatch(origin); m != nil {
+		if origin == "std:zchip_signed" {
+			read = func(file string) ([]byte, error) { return signedFiles.ReadFile("examples/zchip_signed/" + file) }
+		} else if m := pinnedRepo().FindStringSubmatch(origin); m != nil {
 			url := "https://raw.githubusercontent.com/" + m[1] + "/" + m[2] + "/" + m[5] + m[3] + "/"
 			read = func(file string) ([]byte, error) { return fetchPackageFile(url + file) }
 		} else if strings.HasPrefix(origin, "github:") || strings.HasPrefix(origin, "std:") || strings.Contains(origin, "://") {
-			return p, nil, errors.New("use std:stats, a local directory or github:OWNER/REPO@40-lowercase-hex-commit")
+			return p, nil, errors.New("use std:stats, std:zchip_signed, a local directory or github:OWNER/REPO@40-lowercase-hex-commit")
 		} else {
 			p.Origin = "local"
 		}

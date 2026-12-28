@@ -9,7 +9,7 @@ Write ordinary UTF-8 text with spaces for indentation. No downloads are needed f
 - zmath new app folder creates a calculator with two integer inputs.
 - zmath new chip folder creates a working two-qubit and four-lane example.
 - zmath check main.zm reports compile errors. zmath run main.zm runs it.
-- Use zmath run main.zm on all platforms. The optional zmath-run executable is absent from Windows x64 packages in 0.1.8.
+- Use zmath run main.zm on all platforms. The optional zmath-run executable is absent from Windows x64 packages in 0.1.9.
 - zmath run main.zm 42 2 passes two parameters. zmath call file.zm name 2 calls a function.
 - zmath build main.zm -o main.zmb writes portable bytecode. Choose a new path each time.
 - Only use --seal with explicit user consent. Use .zms and keep both keys private.
@@ -41,6 +41,10 @@ Use signed inputs -16..15. No physical processor or quantum service is contacted
 In the VM and the Go native backend, dot and zdot schedule four lanes automatically.
 Use dot(x,w) for integer vectors. For signed V14, store pack5(value) in each vector cell and use zdot(x,w).
 Never pass raw five-bit payloads to zdot or pre-encode ordinary dot arguments.
+Use zmath demo signed to see both readings of one raw word. Try zmath v14 check and zmath v14 inspect RAW --json offline.
+For signed ZChip weights, use zmath pkg add std:zchip_signed and put use zchip_signed before code.
+zchip_dot takes pack5 inputs and pack_offset16 weights. Do not convert either a second time.
+The raw bits cannot identify their signed convention. Keep the convention with every source.
 Use zmath q shell to code circuits and zmath q digit for offline digit recognition.
 For a quantum circuit, create a .zq file with one instruction per line. Example lines are h 0, cx 0 1, shots 1024 and seed 42.
 Use zmath check file.zq then zmath run file.zq. Use zmath import file.zq to inspect the .zm translation.
