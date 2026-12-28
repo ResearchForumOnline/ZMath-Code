@@ -3,43 +3,54 @@
 // Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
-// A buffer binding borrows typed host storage for this invocation. Only the
-// named read or write operation is available. No pointer enters the program.
+// Host-owned typed memory. Only the bound scalar operation is exposed.
+// Every size and stride below counts elements, never bytes.
 type bufferPort struct {
-	ctype, zmtype, bounds string
-	write                 bool
+	storage, ctype, zmtype string
+	matrix, write          bool
 }
 
 func checkedBuffer(f function, mode string) (bufferPort, error) {
-	var b bufferPort
-	switch mode {
-	case "u8":
-		b = bufferPort{"uint8_t", "i64", "r1<0 || r1>255", false}
-	case "i8":
-		b = bufferPort{"int8_t", "i64", "r1<INT8_MIN || r1>INT8_MAX", false}
-	case "i16":
-		b = bufferPort{"int16_t", "i64", "r1<INT16_MIN || r1>INT16_MAX", false}
-	case "i32":
-		b = bufferPort{"int32_t", "i64", "r1<INT32_MIN || r1>INT32_MAX", false}
-	case "i64":
-		b = bufferPort{"int64_t", "i64", "", false}
+	storage, matrix := strings.CutSuffix(mode, ":2d")
+	b := bufferPort{storage: storage, matrix: matrix, zmtype: "i64"}
+	switch storage {
+	case "u8", "u16", "u32":
+		b.ctype = "uint" + storage[1:] + "_t"
+	case "i8", "i16", "i32", "i64":
+		b.ctype = "int" + storage[1:] + "_t"
+	case "v14":
+		b.ctype, b.zmtype = "uint16_t", "z5"
+	case "f16", "bf16":
+		b.ctype, b.zmtype = "uint16_t", "f64"
 	case "f32":
-		b = bufferPort{"float", "f64", "!isfinite(r1) || fabs(r1)>(double)FLT_MAX", false}
+		b.ctype, b.zmtype = "float", "f64"
 	case "f64":
-		b = bufferPort{"double", "f64", "!isfinite(r1)", false}
+		b.ctype, b.zmtype = "double", "f64"
 	default:
 		return b, fmt.Errorf("emit-host: unknown native buffer type %q for %s", mode, f.Name)
 	}
-	if f.Params == 1 && f.Types[0] == "i64" && f.Result == b.zmtype {
-		return b, nil
+	dims, indices := 1, "i64"
+	if matrix {
+		dims, indices = 2, "i64, i64"
 	}
-	if f.Params == 2 && f.Types[0] == "i64" && f.Types[1] == b.zmtype && f.Result == "void" {
-		b.write = true
-		return b, nil
+	if f.Params >= dims && f.Types[0] == "i64" && (!matrix || f.Types[1] == "i64") {
+		if f.Params == dims && f.Result == b.zmtype {
+			return b, nil
+		}
+		if f.Params == dims+1 && f.Types[dims] == b.zmtype && f.Result == "void" {
+			if storage == "f16" || storage == "bf16" {
+				return b, fmt.Errorf("emit-host: %s is read-only, use f32 or f64 for output", storage)
+			}
+			b.write = true
+			return b, nil
+		}
 	}
-	return b, fmt.Errorf("emit-host: bind %s:%s as (i64) -> %s for reading or (i64, %s) -> void for writing", f.Name, mode, b.zmtype, b.zmtype)
+	return b, fmt.Errorf("emit-host: invalid signature for %s:%s, use (%s) -> %s for reading or add a final %s parameter and return void for writable formats", f.Name, mode, indices, b.zmtype, b.zmtype)
 }
 
 func (w *headerWriter) bufferBody(f function, b bufferPort) {
@@ -47,18 +58,60 @@ func (w *headerWriter) bufferBody(f function, b bufferPort) {
 	buf := "ports->buf_" + f.Name
 	w.line("    if(s->fuel--<=0) return zmi_error(ZMH_BUDGET,%d);", line)
 	w.line("    if(!ports || !%s.data || %s.len>SIZE_MAX/sizeof(%s)) return zmi_error(ZMH_INPUT,%d);", buf, buf, b.ctype, line)
-	w.line("    if(r0<0 || (uint64_t)r0>=%s.len) return zmi_error(ZMH_INDEX,%d);", buf, line)
+	value := "r1"
+	if b.matrix {
+		value = "r2"
+		// Prove full extent without ever multiplying an unchecked row by stride.
+		// Padding after the very last row need not be mapped.
+		w.line("    const size_t rows=%s.rows, cols=%s.cols, stride=%s.stride, n=%s.len;", buf, buf, buf, buf)
+		w.line("    if(!rows || !cols || stride<cols || cols>n || rows-1>(n-cols)/stride) return zmi_error(ZMH_INPUT,%d);", line)
+		w.line("    if(r0<0 || (uint64_t)r0>=rows || r1<0 || (uint64_t)r1>=cols) return zmi_error(ZMH_INDEX,%d);", line)
+		w.line("    const size_t pos=(size_t)r0*stride+(size_t)r1;")
+	} else {
+		w.line("    if(r0<0 || (uint64_t)r0>=%s.len) return zmi_error(ZMH_INDEX,%d);", buf, line)
+		w.line("    const size_t pos=(size_t)r0;")
+	}
 	if b.write {
-		if b.bounds != "" {
-			w.line("    if(%s) return zmi_error(ZMH_ARITHMETIC,%d);", b.bounds, line)
+		switch b.storage {
+		case "u8", "u16", "u32":
+			w.line("    if((uint64_t)%s>UINT%s_MAX) return zmi_error(ZMH_ARITHMETIC,%d);", value, b.storage[1:], line)
+		case "i8", "i16", "i32":
+			bits := b.storage[1:]
+			w.line("    if(%s<INT%s_MIN || %s>INT%s_MAX) return zmi_error(ZMH_ARITHMETIC,%d);", value, bits, value, bits, line)
+		case "f32":
+			w.line("    if(!isfinite(%s) || fabs(%s)>(double)FLT_MAX) return zmi_error(ZMH_ARITHMETIC,%d);", value, value, line)
+		case "f64":
+			w.line("    if(!isfinite(%s)) return zmi_error(ZMH_ARITHMETIC,%d);", value, line)
+		case "v14":
+			w.line("    if(zmi_rank(%s)<0) return zmi_error(ZMH_V14,%d);", value, line)
 		}
-		w.line("    %s.data[(size_t)r0]=(%s)r1;", buf, b.ctype)
+		w.line("    %s.data[pos]=(%s)%s;", buf, b.ctype, value)
 		w.line("    return zmi_integer(0);")
-	} else if b.zmtype == "f64" {
-		w.line("    double v=(double)%s.data[(size_t)r0];", buf)
+		return
+	}
+	switch b.storage {
+	case "f16", "bf16":
+		// Decode exact finite values in binary64, including subnormals and
+		// signed zero. No dependency on half intrinsics or host float layout.
+		mant, bias, maxExp := 10, 15, 31
+		if b.storage == "bf16" {
+			mant, bias, maxExp = 7, 127, 255
+		}
+		w.line("    const unsigned bits=%s.data[pos];", buf)
+		w.line("    const int e=(int)((bits>>%d)&%du);", mant, maxExp)
+		w.line("    if(e==%d) return zmi_error(ZMH_INPUT,%d);", maxExp, line)
+		w.line("    const unsigned m=(bits&%du)+(e ? %du : 0u);", (1<<mant)-1, 1<<mant)
+		w.line("    const double v=ldexp((double)m,(e ? e : 1)-%d);", bias+mant)
+		w.line("    return zmi_float((bits&32768u) ? -v : v);")
+	case "f32", "f64":
+		w.line("    double v=(double)%s.data[pos];", buf)
 		w.line("    if(!isfinite(v)) return zmi_error(ZMH_INPUT,%d);", line)
 		w.line("    return zmi_float(v);")
-	} else {
-		w.line("    return zmi_integer((int64_t)%s.data[(size_t)r0]);", buf)
+	case "v14":
+		w.line("    int64_t v=%s.data[pos];", buf)
+		w.line("    if(zmi_rank(v)<0) return zmi_error(ZMH_V14,%d);", line)
+		w.line("    return zmi_integer(v);")
+	default:
+		w.line("    return zmi_integer((int64_t)%s.data[pos]);", buf)
 	}
 }

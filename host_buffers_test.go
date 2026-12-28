@@ -29,3 +29,17 @@ func TestBufferPorts(t *testing.T) {
 		}
 	}
 }
+
+func TestMatrixPorts(t *testing.T) {
+	p := mustProgram(t, "fn read2(i: i64, j: i64) -> f64:\n    return 0.0\nfn word(i: i64) -> z5:\n    return z5(0)\nfn put(i: i64, j: i64, x: f64):\n    assert(i >= 0)\nfn raw(i: i64) -> i64:\n    return i\n")
+	for _, good := range []string{"read2:f16:2d", "read2:bf16:2d", "read2:f32:2d", "read2:f64:2d", "put:f32:2d", "put:f64:2d", "word:v14", "raw:u16", "raw:u32"} {
+		if _, err := headerSource(p, "Check.h", []string{good}); err != nil {
+			t.Error(good, err)
+		}
+	}
+	for _, bad := range []string{"put:f16:2d", "put:bf16:2d", "word:v14:2d", "word:u16", "raw:v14", "read2:f16", "read2:f16:2d:2d", "put:f32", "read2:f32:3d", "put:u16:2d"} {
+		if _, err := headerSource(p, "Check.h", []string{bad}); err == nil {
+			t.Error("accepted", bad)
+		}
+	}
+}

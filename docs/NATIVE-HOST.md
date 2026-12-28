@@ -1,6 +1,6 @@
 # Native host modules
 
-The 0.1.13 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
+The 0.1.14 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
 
 ## Start with the Windows example
 
@@ -74,6 +74,9 @@ For a function with the signature `fn sample(i: i64) -> i64`, generate with `--b
 | Storage suffix | ZMath value | C element |
 |---|---|---|
 | u8, i8 | i64 | uint8_t, int8_t |
+| u16, u32 | i64 | uint16_t, uint32_t |
+| v14 | z5 | uint16_t, validated raw codeword |
+| f16, bf16 | f64 | uint16_t, read-only bit pattern |
 | i16, i32, i64 | i64 | int16_t, int32_t, int64_t |
 | f32, f64 | f64 | float, double |
 
@@ -88,6 +91,42 @@ zmh_result render(const int16_t *audio, size_t n, uint8_t *image, size_t bytes) 
 Pass valid, suitably aligned typed arrays with accurate counts. The host must keep them alive and synchronize access. A null buffer or a nonfinite sample reports ZMH_INPUT, an invalid index reports ZMH_INDEX and a write outside the storage range reports ZMH_ARITHMETIC. A valid float write can round to the destination precision. Writes are immediate. Use private scratch space and commit only after checking the result. Direct buffers give access to ordinary memory in the calling process. Keep device handles, kernel requests, volatile registers and GPU mapping on the platform side.
 
 [Try the PCM renderer and attention head](../examples/native/README.md) with real C and C++ test drivers.
+
+## Bind rows with padding
+
+An image can contain extra bytes at the end of each scanline. A model can place its rows on aligned boundaries. Add `:2d` to a storage type to describe the layout once on the host. The program supplies a row and a column for reads. For writes it also supplies a value.
+
+~~~text
+fn value(row: i64, col: i64) -> f64:
+    return f64(row + col)
+
+fn output(row: i64, col: i64, x: f64):
+    assert(row >= 0 and col >= 0)
+
+fn amplify(row: i64, col: i64):
+    output(row, col, 2.0 * value(row, col))
+~~~
+
+Save the source as `gain2.zm` and run `zmath emit-host gain2.zm -o gain2.h --bind "value:f16:2d,output:f32:2d"`. The port fields are `data, len, rows, cols, stride` in that order. All sizes are in **elements**. For this two-by-two matrix, only the first row has padding.
+
+~~~c
+#include "gain2.h"
+int main(void) {
+    uint16_t src[] = {0x3c00, 0x4000, 0x7e00, 0x4200, 0x4400};
+    float dst[4] = {0};
+    zmi_gain2_ports p = {NULL, {src,5,2,2,3}, {dst,4,2,2,2}};
+    zmh_result r = zmh_gain2_amplify(&p, 1, 1);
+    return r.error || dst[3] != 8.0f;
+}
+~~~
+
+Each accessed port needs positive row and column counts, a stride at least as large as the visible column count and enough storage for the last visible element. Invalid layouts return `ZMH_INPUT` before indexing. Indexing outside the logical shape, including padding, returns `ZMH_INDEX`. One-dimensional bindings retain their original pointer and count layout. As with a linear buffer, an error does not roll back earlier writes.
+
+For `f16` and `bf16` use native-order 16-bit words containing IEEE binary16 or bfloat16 bit patterns. Finite samples widen exactly to binary64. Subnormals and signed zeros are preserved. Infinities and NaNs return `ZMH_INPUT`. Write floating-point results with `f32` or `f64`. For `v14` use one raw codeword per 16-bit element. The compiler checks the entire word, including both high bits. Invalid encodings return `ZMH_V14`. The host still chooses the signed convention. See [the projection example](../examples/views/README.md).
+
+## Native starter projects
+
+Run `zmath new device`, `zmath new raster`, `zmath new inference` or `zmath new views` to create a self-contained project. The compiler generates the header in memory and creates a new directory. It never invokes a system compiler or opens an audio stream. The host program handles device access, storage and presentation. The inference example uses synthetic tensors and includes a separate dense calculation for comparison.
 
 ## Limits
 

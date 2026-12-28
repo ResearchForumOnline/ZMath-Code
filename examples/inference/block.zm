@@ -1,0 +1,100 @@
+# One pre-normalized residual feed-forward block for a single token.
+# See README.md for the binding order, contiguous layouts and row scales.
+# Unbound functions below give the VM small inputs for main() only.
+fn activation(i: i64) -> f64:
+    return 1.0
+
+fn gain(i: i64) -> f64:
+    return 1.0
+
+fn weight(i: i64) -> i64:
+    return v14(17)
+
+fn row_scale(i: i64) -> f64:
+    return 0.5
+
+fn work(i: i64) -> f64:
+    return 1.0
+
+fn put_work(i: i64, x: f64):
+    assert(i >= 0)
+
+fn store(i: i64, x: f64):
+    assert(i >= 0)
+
+# These are ZChip offset-16 words. pack5 uses another signed convention.
+fn unpack(word: i64) -> i64:
+    assert(valid14(word))
+    return unv14(word) - 16
+
+# Branch on the sign so the exponential never has a positive argument.
+fn silu(x: f64) -> f64:
+    if x >= 0.0:
+        return x / (1.0 + exp(-x))
+    let e = exp(x)
+    return x * e / (1.0 + e)
+
+fn inverse_rms(width: i64, epsilon: f64) -> f64:
+    assert(width >= 1 and width <= 8192)
+    assert(epsilon > 0.0)
+    let squares = 0.0
+    for i in range(width):
+        let x = activation(i)
+        squares += x * x
+    return 1.0 / sqrt(squares / f64(width) + epsilon)
+
+# The normalized vector occupies the beginning of the shared f64 workspace.
+fn rms_norm(width: i64, epsilon: f64) -> i64:
+    let inv = inverse_rms(width, epsilon)
+    for i in range(width):
+        put_work(i, activation(i) * inv * gain(i))
+    return width
+
+# Compute one scaled dot product without materializing dense weights.
+fn row_dot(first: i64, row: i64, offset: i64, count: i64) -> f64:
+    let s = row_scale(row)
+    assert(s > 0.0)
+    let total = 0.0
+    for j in range(count):
+        total += f64(unpack(weight(first + j))) * work(offset + j)
+    return s * total
+
+fn shape(width: i64, rows: i64):
+    assert(width >= 1 and width <= 512)
+    assert(rows >= 1 and rows <= 2048)
+    assert(width * rows <= 4096)
+
+# Standalone row-major matrix-vector projection, without RMS or residual.
+fn gemv(width: i64, rows: i64) -> i64:
+    # Split large matrices by rows. Never split a dot product across calls.
+    assert(width >= 1 and width <= 8192)
+    assert(rows >= 1 and rows <= 2048)
+    assert(width * rows <= 8192)
+    for i in range(width):
+        put_work(i, activation(i))
+    for r in range(rows):
+        store(r, row_dot(r * width, r, 0, width))
+    return rows
+
+# Gate and up are hidden x width. Down is width x hidden.
+# Normalize once and keep a single gated vector beside the normalized input.
+fn feed_forward(width: i64, hidden: i64, epsilon: f64) -> i64:
+    shape(width, hidden)
+    let start = rms_norm(width, epsilon)
+    let cells = width * hidden
+    for r in range(hidden):
+        let gate = row_dot(r * width, r, 0, width)
+        let up = row_dot(cells + r * width, hidden + r, 0, width)
+        put_work(start + r, silu(gate) * up)
+    for i in range(width):
+        let down = row_dot(2 * cells + i * hidden, 2 * hidden + i, start, hidden)
+        store(i, activation(i) + down)
+    return width
+
+fn main() -> i64:
+    for i in range(32):
+        assert(unpack(v14(i)) == i - 16)
+    assert(silu(0.0) == 0.0)
+    assert(inverse_rms(4, 3.0) == 0.5)
+    assert(row_dot(0, 0, 0, 4) == 2.0)
+    return 1

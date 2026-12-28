@@ -1,0 +1,103 @@
+# Rasterize a projected triangle into a host-owned private RGB and depth target.
+# These three portable test stubs are replaced by typed ports in the C header.
+fn depth(i: i64) -> i64:
+    return 65535
+
+fn store_depth(i: i64, z: i64):
+    assert(i >= 0 and z >= 0 and z < 65535)
+
+fn store_rgb(i: i64, channel: i64):
+    assert(i >= 0 and channel >= 0 and channel <= 255)
+
+# Screen coordinates increase right and down. For positive signed area a top
+# or left edge is closed. Each other edge requires a strictly positive weight.
+fn threshold(dx: i64, dy: i64) -> i64:
+    if dy < 0 or (dy == 0 and dx > 0):
+        return 0
+    return 1
+
+# The vertices in v each contain [x16, y16, z, red, green, blue].
+fn validate(width: i64, height: i64, stride: i64, first_row: i64, rows: i64, v: vec):
+    assert(width >= 1 and width <= 4096 and height >= 1 and height <= 4096)
+    assert(stride >= width and stride <= 8192)
+    assert(first_row >= 0 and first_row < height and rows >= 1)
+    assert(rows <= height - first_row and rows <= 4096 / width)
+    assert(len(v) == 18)
+    for k in range(3):
+        let base = 6 * k
+        for j in range(2):
+            let pos = v[base + j]
+            assert(pos >= -524288 and pos <= 524288)
+        assert(v[base + 2] >= 0 and v[base + 2] < 65535)
+        for c in range(3):
+            let shade = v[base + 3 + c]
+            assert(shade >= 0 and shade <= 255)
+
+# The strip covers [first_row, first_row + rows). Stride counts pixels.
+fn strip(width: i64, height: i64, stride: i64, first_row: i64, rows: i64, v: vec) -> i64:
+    validate(width, height, stride, first_row, rows, v)
+    let ax = v[0]
+    let ay = v[1]
+    let b = 6
+    let d = 12
+    let area = (v[6] - ax) * (v[13] - ay) - (v[7] - ay) * (v[12] - ax)
+    if area == 0:
+        return 0
+    if area < 0:
+        b = 12
+        d = 6
+        area = -area
+    let bx = v[b]
+    let by = v[b + 1]
+    let cx0 = v[d]
+    let cy0 = v[d + 1]
+    let x0 = max(0, min(ax, min(bx, cx0)) / 16)
+    let x1 = min(width - 1, max(ax, max(bx, cx0)) / 16)
+    let y0 = max(first_row, min(ay, min(by, cy0)) / 16)
+    let y1 = min(first_row + rows - 1, max(ay, max(by, cy0)) / 16)
+    if x0 > x1 or y0 > y1:
+        return 0
+
+    # Three oriented edge functions sampled at the first pixel center.
+    # Keep unbiased weights for the interpolants, even on shared edges.
+    let px = x0 * 16 + 8
+    let py = y0 * 16 + 8
+    let u0 = (cx0 - bx) * (py - by) - (cy0 - by) * (px - bx)
+    let v0 = (ax - cx0) * (py - cy0) - (ay - cy0) * (px - cx0)
+    let tu = threshold(cx0 - bx, cy0 - by)
+    let tv = threshold(ax - cx0, ay - cy0)
+    let tw = threshold(bx - ax, by - ay)
+    let du = 16 * (by - cy0)
+    let dv = 16 * (cy0 - ay)
+    let half = area / 2
+    let count = 0
+    for y in range(y0, y1 + 1):
+        let u = u0
+        let t = v0
+        let row = y * stride
+        for x in range(x0, x1 + 1):
+            let w = area - u - t
+            if u >= tu and t >= tv and w >= tw:
+                let i = row + x
+                let z = (u * v[2] + t * v[b + 2] + w * v[d + 2] + half) / area
+                if z < depth(i):
+                    for n in range(3):
+                        let a = 3 + n
+                        let color = (u * v[a] + t * v[b + a] + w * v[d + a] + half) / area
+                        store_rgb(3 * i + n, color)
+                    store_depth(i, z)
+                    count += 1
+            u += du
+            t += dv
+        u0 += 16 * (cx0 - bx)
+        v0 += 16 * (ax - cx0)
+    return count
+
+fn main() -> i64:
+    let tri = zeros(18)
+    tri[6] = 64
+    tri[13] = 64
+    tri[3] = 255
+    tri[10] = 255
+    tri[17] = 255
+    return strip(4, 4, 4, 0, 4, tri)

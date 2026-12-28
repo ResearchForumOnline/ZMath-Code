@@ -100,7 +100,11 @@ func headerSource(p *program, out string, bindings []string) (data []byte, err e
 				if port.write {
 					qual = ""
 				}
-				w.line("    struct { %s%s *data; size_t len; } buf_%s;", qual, port.ctype, f.Name)
+				shape := "len"
+				if port.matrix {
+					shape = "len, rows, cols, stride"
+				}
+				w.line("    struct { %s%s *data; size_t %s; } buf_%s;", qual, port.ctype, shape, f.Name)
 			} else if w.bound[k] {
 				w.line("    int (*on_%s)(void *%s%s);", f.Name, paramsC(f, true, false), outParamC(f.Result))
 			}

@@ -1,0 +1,75 @@
+# PCM16 output adapter. The VM uses a deterministic device and samples.
+# In the generated header the host binds formats, left, right and write_pcm.
+fn formats(device: i64) -> i64:
+    assert(device == 0)
+    return 32768 + 2048
+
+fn left(frame: i64) -> f64:
+    return 0.5
+
+fn right(frame: i64) -> f64:
+    return -0.25
+
+fn write_pcm(index: i64, value: i64):
+    assert(index >= 0 and value >= -32768 and value <= 32767)
+
+# WinMM WAVEOUTCAPS.dwFormats. Prefer stereo, then 48 kHz within each layout.
+# Select a single flag. A zero result means no supported format was advertised.
+fn choose(device: i64) -> i64:
+    assert(device >= 0)
+    let flags = formats(device)
+    assert(flags >= 0 and flags <= 4294967295)
+    if flags & 32768:
+        return 32768
+    if flags & 2048:
+        return 2048
+    if flags & 16384:
+        return 16384
+    if flags & 1024:
+        return 1024
+    return 0
+
+fn channels(mode: i64) -> i64:
+    if mode == 32768 or mode == 2048:
+        return 2
+    if mode == 16384 or mode == 1024:
+        return 1
+    return 0
+
+fn sample_rate(mode: i64) -> i64:
+    assert(channels(mode) != 0)
+    if mode == 32768 or mode == 16384:
+        return 48000
+    return 44100
+
+# Saturate before converting to an integer, even for very large finite samples.
+fn quantize(x: f64) -> i64:
+    if x >= 1.0:
+        return 32767
+    if x <= -1.0:
+        return -32768
+    return min(32767, i64(round(x * 32768.0)))
+
+# One frame holds a sample from each input plane. Gain is in thousandths.
+# The starting gain belongs to the preceding frame. End exactly at target.
+fn render(mode: i64, frames: i64, start: i64, target: i64) -> i64:
+    let count = channels(mode)
+    assert(count > 0 and frames >= 1 and frames <= 2048)
+    assert(start >= 0 and start <= 4000 and target >= 0 and target <= 4000)
+    for i in range(frames):
+        let gain = f64(start * frames + (target - start) * (i + 1)) / f64(frames * 1000)
+        let a = left(i)
+        let b = right(i)
+        if count == 1:
+            write_pcm(i, quantize((a + b) * 0.5 * gain))
+        else:
+            write_pcm(i * 2, quantize(a * gain))
+            write_pcm(i * 2 + 1, quantize(b * gain))
+    return frames * count
+
+fn main() -> i64:
+    let mode = choose(0)
+    assert(sample_rate(mode) == 48000 and channels(mode) == 2)
+    assert(quantize(0.5) == 16384 and quantize(-0.5) == -16384)
+    assert(quantize(-2.0) == -32768 and quantize(2.0) == 32767)
+    return render(mode, 480, 0, 1000)

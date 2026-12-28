@@ -70,3 +70,8 @@ The VM and in-browser playground cannot import local packages. Call from a host 
 Keep data validation at the boundary. Test normal inputs and at least one invalid input.
 Never claim a run passed unless the compiler and tests returned the expected results.
 For direct host memory use emit-host with a final --bind sample:i16,pixel:u8. A read function takes i64 and returns a scalar. A write takes i64 plus a scalar and returns void. Bind callbacks for device operations. See examples/native for a waveform and one attention head.
+- zmath new device folder creates an audio adapter with PCM16 conversion and a read-only Windows capability probe.
+- zmath new raster folder creates a CPU triangle renderer. The sample uses clipped strips and a depth buffer.
+- zmath new inference folder creates a V14 feed-forward block and output projection with a dense reference check.
+- zmath new views folder creates a padded matrix example using packed V14, binary16 and bfloat16 inputs.
+- Each of those four native starters includes a generated C17/C++11 kernel header. Read the project README for the native test build. After editing a .zm file, regenerate the header in a fresh directory using the documented binding list. For strided storage use name:TYPE:2d and pass row, then column. Strides and lengths count elements. f16 and bf16 ports are read-only.

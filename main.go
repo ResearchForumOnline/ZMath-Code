@@ -32,6 +32,7 @@ Start a project
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
   zmath new desktop [folder]           Native Windows UI and offline V14 model
+  zmath new device|raster|inference|views [folder]  Native ZMath source, header and tests
   zmath serve [folder]                 Preview a project locally
   zmath preview FILE [--no-open]       View .zm, .html or a site folder on loopback
 
@@ -52,6 +53,7 @@ Use the language
   zmath emit-host FILE -o MODULE       Embed .py, .mjs, .js, .cjs, .kt, .go or .h modules
   zmath emit-host FILE -o meter.h --bind read,draw   Bind explicit callbacks in C17 or C++11
   zmath emit-host FILE -o audio.h --bind pcm:i16    Map a bounded typed buffer to a function
+  zmath emit-host FILE -o image.h --bind pixel:u32:2d  Bind rows with a stride in elements
   zmath emit-cqasm FILE.zq [-o OUT.cq] Export cQASM 3.0 with terminal measurements
   zmath emit-bytes FILE [-o OUT.c]     Export a read-only C17 byte-buffer function
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset
@@ -332,7 +334,7 @@ func cli(a []string) error {
 		return json.NewEncoder(os.Stdout).Encode(obj{
 			"version": version, "builtins": intrinsic, "signature": "result followed by parameters",
 			"types":    obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
-			"examples": []string{"website", "app", "chip"}, "instructions": resource("AGENTS.md"),
+			"examples": []string{"website", "app", "chip", "desktop", "device", "raster", "inference", "views"}, "instructions": resource("AGENTS.md"),
 			"v14": obj{"symbols": phaseNames, "directions": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}, "words": words,
 				"signed": obj{"conventions": []string{twos5Tag, offset16Tag}, "min": -16, "max": 15, "package": "std:zchip_signed"}},
 		})

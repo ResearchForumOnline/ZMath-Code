@@ -1,0 +1,36 @@
+# Padded matrix rows. The VM supplies a small deterministic fixture.
+fn activation(row: i64, col: i64) -> f64:
+    return f64(col + 1)
+
+fn scale(row: i64) -> f64:
+    return 0.5
+
+fn weight(row: i64, col: i64) -> z5:
+    return z5(1)
+
+fn save(row: i64, col: i64, word: z5):
+    assert(valid14(raw14(word)))
+
+fn pixel(row: i64, col: i64, color: i64):
+    assert(color >= 0 and color <= 4294967295)
+
+fn code(row: i64, col: i64) -> i64:
+    return 0
+
+fn put_code(row: i64, col: i64, value: i64):
+    assert(value >= 0 and value <= 65535)
+
+# The weights use pack5 (signed two's complement). Keep each row bounded.
+fn project(sample: i64, output: i64, cols: i64) -> f64:
+    assert(cols > 0 and cols <= 8192)
+    let total = 0.0
+    for col in range(cols):
+        let term = signed5(raw14(weight(output, col)))
+        total += activation(sample, col) * f64(term)
+    return total * scale(output)
+
+fn encode(payload: i64) -> z5:
+    return z5(payload)
+
+fn main() -> f64:
+    return project(0, 0, 4)

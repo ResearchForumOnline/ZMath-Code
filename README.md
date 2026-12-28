@@ -1,6 +1,17 @@
 # ZMath Code
 
-**[New in 0.1.13](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.13)** · [Build a Windows app in ZMath](docs/NATIVE-HOST.md), use typed C and C++ callbacks for audio and inference, or export [browser scripts and CommonJS modules](docs/HOST-MODULES.md). Start with `zmath new desktop DigitLab`.
+**[Download ZMath Code 0.1.14](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.14)** for Windows, Linux or macOS. Write a CPU renderer, convert stereo samples or run a V14 neural network layer. Each project below ships with editable ZMath source, a generated native header and a test program.
+
+[![A sunset scene drawn with 288 triangles using the ZMath CPU rasterizer](docs/raster.png)](examples/raster/README.md)
+
+| Start a project | What to try |
+|---|---|
+| `zmath new raster Sunset` | [Draw the sailboat](examples/raster/README.md) with interpolated colour and a depth buffer. |
+| `zmath new device Audio` | [Convert audio to PCM16](examples/device/README.md) and query supported output formats on Windows. |
+| `zmath new inference Token` | [Run one token through a feed-forward block](examples/inference/README.md) with V14 weights. |
+| `zmath new views Matrix` | [Read binary16 and bfloat16 inputs](examples/views/README.md) without copying padded rows. |
+
+Open the created folder and follow its README. Use a C17 compiler for the native checks. The ZMath CLI can run the smaller built-in examples without a C compiler. See the [native host guide](docs/NATIVE-HOST.md) for buffer layouts and callbacks.
 
 **Ask your AI to code with ZMath Code.** Build a website, make a calculator or experiment with a simulated chip. Start with a working example, change the code and see the result.
 
@@ -47,7 +58,7 @@ On desktop, run `zmath v14 check` for an offline check. Use `zmath v14 inspect 3
 
 ## Try direction arithmetic
 
-Install 0.1.13 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
+Install 0.1.14 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
 
 ~~~text
 fn main():
@@ -78,11 +89,11 @@ Omit `rapid` to search more layouts. The encoder can group bits by position, try
 
 Run a local program with **`zmath run main.zm`** on every platform. The source reader handles one line at a time. The [moving funnel](docs/FLOW.md) can skip work on frames that cannot shrink. [See the file tests and the backend decision](docs/FILE-IO.md).
 
-**Upgrading on Windows x64?** The 0.1.13 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
+**Upgrading on Windows x64?** The 0.1.14 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
 
 **[Explore the six symbols](https://researchforumonline.github.io/ZMath-Code/mirrors.html)** or run `zmath lab` for an offline copy. Select a pair, reverse both directions and see which errors the 14-bit table can detect. [What the symbols do](docs/SYMBOLS.md).
 
-Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.13/zmath-code-0.1.13.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
+Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.14/zmath-code-0.1.14.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
 
 The [five-workload benchmark](docs/STARTUP.md) covers matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Against the tested C, C++ and Rust implementations, the retained Round 43 backend recorded **40/45 lower batch medians and 33/45 lower single-launch medians**. A separate in-memory test reached 45/45 with process and file costs excluded. The earlier file study below used different tasks and references.
 
@@ -119,7 +130,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.13/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.14/install.ps1')))
 ~~~
 
 **macOS or Linux**
@@ -127,7 +138,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 The shell installer recognises the standard launcher links left by older 0.1.x installations in the same prefix. It preserves the previous version folder and leaves unrelated executables alone.
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.13/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.14/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**

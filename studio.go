@@ -24,8 +24,8 @@ import (
 var studioHTML string
 
 func newProject(a []string) error {
-	if len(a) == 0 || len(a) > 2 || (!starter(a[0]) && a[0] != "desktop") {
-		return errors.New("usage: zmath new website|app|chip|desktop [new-folder]")
+	if len(a) == 0 || len(a) > 2 || (!starter(a[0]) && a[0] != "desktop" && !nativeStarter(a[0])) {
+		return errors.New("usage: zmath new website|app|chip|desktop|device|raster|inference|views [new-folder]")
 	}
 	name := a[0]
 	path := "my-" + name
@@ -36,6 +36,8 @@ func newProject(a []string) error {
 	var e error
 	if name == "desktop" {
 		files, e = desktopProject()
+	} else if nativeStarter(name) {
+		files, e = nativeProject(name)
 	} else {
 		files, e = project(name, resource("examples/"+name+".zm"))
 	}
@@ -56,6 +58,8 @@ func newProject(a []string) error {
 	}
 	if name == "desktop" {
 		fmt.Printf("Created %s\nRun zmath run %q or see README.md for the Win32 build.\n", path, filepath.Join(path, "main.zm"))
+	} else if nativeStarter(name) {
+		fmt.Printf("Created %s with a generated header. See %s for build and test instructions.\n", path, filepath.Join(path, "README.md"))
 	} else {
 		fmt.Printf("Created %s\nPreview with zmath serve %q\n", path, path)
 	}

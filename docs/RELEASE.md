@@ -1,17 +1,14 @@
-# ZMath Code 0.1.13
+# ZMath Code 0.1.14
 
-Use a ZMath function from an existing C17 or C++11 application. Bind a microphone buffer, a drawing surface or a model tensor by name. The compiler checks each function signature and emits a header with explicit errors and per-call state.
+Create an offline native project with one command. Each project includes ZMath source, a generated header, a C test program and instructions. Start with `zmath new raster Sunset` to draw the scene below.
 
-## Try it
+![Sunset rendered by ZMath Code](https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.14/docs/raster.png)
 
-Run `zmath new desktop DigitLab` in a fresh folder on Windows. The example uses 5,120 V14 words to classify a drawing. It includes a Win32 adapter and build instructions. A separate C compiler is needed to build the executable.
+- `zmath new raster` draws opaque triangles with clipping, depth tests and interpolated colour.
+- `zmath new device` converts planar floating-point audio into interleaved PCM16. A separate read-only Windows probe queries supported output formats.
+- `zmath new inference` runs RMS normalization, a gated feed-forward block and output projection on synthetic V14 tensors.
+- `zmath new views` reads padded matrix rows, binary16 and bfloat16 input and validated V14 words.
 
-For a real-time example, follow the [native buffer guide](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.13/examples/native/README.md). The included programs draw an audio waveform and compute a single attention head. The [API reference](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.13/docs/NATIVE-HOST.md) describes typed callbacks, numeric ranges, resource limits and failure handling.
+The [native interface](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.14/docs/NATIVE-HOST.md) adds two-dimensional bindings, unsigned 16- and 32-bit storage, half-precision input and direct `z5` access. Existing one-dimensional layouts stay compatible. The operating system still owns device drivers. These CPU examples do not load or run an entire chat model.
 
-## Other changes
-
-- Export classic browser scripts and CommonJS modules alongside ES modules, Python, Go and Kotlin.
-- Borrow read-only integer vectors and pass direct buffers using seven storage types. Validate array bounds, nonfinite input and narrowing writes before access.
-- Run native functions with checked arithmetic, private scratch space and a shared instruction limit. Platform drivers and model runtimes remain separate dependencies of their respective applications.
-
-The download includes six portable archives and a VS Code extension. Use SHA256SUMS.txt to check files. The Windows x64 archive contains the main CLI and Studio. Use `zmath run` to execute a program. Other archives include the separate runner. The portable programs are unsigned.
+Choose your operating system and CPU architecture. The archives contain the compiler, Studio and examples. Windows x64 uses `zmath run` and omits the separate runner. The VS Code extension is a separate download. Compare your file with SHA256SUMS.txt. Portable binaries are unsigned.
