@@ -25,12 +25,22 @@ var kotlinName = regexp.MustCompile("^[A-Z][a-zA-Z_0-9]*$")
 // string literals, comments or absolute paths into another language.
 func hostSource(p *program, out string) ([]byte, error) {
 	ext := filepath.Ext(out)
+	if ext == ".h" {
+		return headerSource(p, out, nil)
+	}
+	name := strings.TrimSuffix(filepath.Base(out), ext)
+	js := ext == ".js" || ext == ".cjs"
+	if js {
+		if !hostName.MatchString(name) || len(name) > 96 {
+			return nil, fmt.Errorf("use an ASCII identifier for a script file name, e.g. score.js")
+		}
+		ext = ".mjs"
+	}
 	switch ext {
 	case ".py", ".mjs", ".kt", ".go":
 	default:
-		return nil, fmt.Errorf("emit-host requires -o MODULE.py, MODULE.mjs, Module.kt or MODULE.go")
+		return nil, fmt.Errorf("emit-host requires -o MODULE.py, MODULE.mjs, MODULE.js, MODULE.cjs, Module.kt, MODULE.go or MODULE.h")
 	}
-	name := strings.TrimSuffix(filepath.Base(out), ext)
 	if ext == ".kt" && !kotlinName.MatchString(name) {
 		return nil, fmt.Errorf("use a Kotlin object name such as ZMathKernel.kt")
 	}
@@ -151,6 +161,15 @@ func hostSource(p *program, out string) ([]byte, error) {
 	module := []byte(replace.Replace(string(tmpl)))
 	if ext == ".go" {
 		return format.Source(module)
+	}
+	if js {
+		// Reuse the exact ES module implementation without leaking declarations.
+		script := strings.ReplaceAll(string(module), "\nexport function ", "\nfunction ")
+		shell, err := hostFiles.ReadFile("runtime/host/script.js.tmpl")
+		if err != nil {
+			return nil, err
+		}
+		return []byte(strings.NewReplacer("@NAME@", name, "@MODULE@", script).Replace(string(shell))), nil
 	}
 	return module, nil
 }

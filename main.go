@@ -31,6 +31,7 @@ Start a project
   zmath demo signed                    Compare ZMath and ZChip readings of one V14 word
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
+  zmath new desktop [folder]           Native Windows UI and offline V14 model
   zmath serve [folder]                 Preview a project locally
   zmath preview FILE [--no-open]       View .zm, .html or a site folder on loopback
 
@@ -48,7 +49,9 @@ Use the language
   zmath native FILE [-o OUT]           Make a standalone executable with Go 1.24+
   zmath fast FILE [-o OUT]             Compile an integer kernel via C17 and -O3
   zmath emit-c FILE [-o OUT.c]         Export standalone C17 for numeric kernels
-  zmath emit-host FILE -o MODULE       Embed i64 and read-only vec kernels in .py, .mjs, .kt or .go
+  zmath emit-host FILE -o MODULE       Embed .py, .mjs, .js, .cjs, .kt, .go or .h modules
+  zmath emit-host FILE -o meter.h --bind read,draw   Bind explicit callbacks in C17 or C++11
+  zmath emit-host FILE -o audio.h --bind pcm:i16    Map a bounded typed buffer to a function
   zmath emit-cqasm FILE.zq [-o OUT.cq] Export cQASM 3.0 with terminal measurements
   zmath emit-bytes FILE [-o OUT.c]     Export a read-only C17 byte-buffer function
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset
@@ -92,6 +95,11 @@ func exportArgs(a []string) (string, bool, error) {
 }
 func compileFile(cmd string, a []string) error {
 	path := a[0]
+	var bindings []string
+	if cmd == "emit-host" && len(a) >= 3 && a[len(a)-2] == "--bind" {
+		bindings = strings.Split(a[len(a)-1], ",")
+		a = a[:len(a)-2]
+	}
 	out, seal, err := exportArgs(a[1:])
 	if err != nil {
 		return err
@@ -141,7 +149,15 @@ func compileFile(cmd string, a []string) error {
 	}
 	stem := strings.TrimSuffix(path, filepath.Ext(path))
 	if cmd == "emit-host" {
-		data, err := hostSource(p, out)
+		var data []byte
+		if bindings != nil {
+			if filepath.Ext(out) != ".h" {
+				return errors.New("--bind requires a native .h output")
+			}
+			data, err = headerSource(p, out, bindings)
+		} else {
+			data, err = hostSource(p, out)
+		}
 		if err != nil {
 			return err
 		}

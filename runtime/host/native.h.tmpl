@@ -1,0 +1,119 @@
+/* ZMath native host ABI 1. CPU kernels have per-call state and no OS access.
+ * Copyright 2026 Shafaet Brady Hussain. Apache-2.0.
+ * V14 mapping from Quantum Seal V (CC BY 4.0). See NOTICE.
+ * Use two's-complement i64 and precise double arithmetic, without fast-math. */
+#ifndef ZMATH_HOST_ABI_1
+#define ZMATH_HOST_ABI_1
+#include <stdint.h>
+#include <stddef.h>
+#include <math.h>
+#include <string.h>
+#if defined(__FAST_MATH__) || defined(_M_FP_FAST)
+#error "ZMath native modules require precise floating-point arithmetic"
+#endif
+
+typedef struct { const int64_t *data; size_t len; } zmh_span;
+typedef struct { int error, line; int64_t value; double real; } zmh_result;
+enum {
+    ZMH_OK=0, ZMH_INPUT=1, ZMH_BUDGET=2, ZMH_DEPTH=3, ZMH_ASSERT=4,
+    ZMH_INDEX=5, ZMH_ARITHMETIC=6, ZMH_V14=7, ZMH_CALLBACK=8,
+    ZMH_READ_ONLY=9, ZMH_STORAGE=10
+};
+static inline zmh_result zmi_error(int error, int line) {
+    zmh_result r={error,line,0,0.0}; return r;
+}
+static inline zmh_result zmi_integer(int64_t x) {
+    zmh_result r={0,0,x,0.0}; return r;
+}
+static inline zmh_result zmi_float(double x) {
+    zmh_result r={0,0,0,x}; return r;
+}
+typedef struct { const int64_t *data; size_t len; int64_t *write; } zmi_vec;
+typedef struct { int64_t fuel; int64_t *pool; size_t used; } zmi_state;
+static inline zmi_vec zmi_view(zmh_span s) {
+    zmi_vec v={s.data,s.len,NULL}; return v;
+}
+static inline zmh_span zmi_span(zmi_vec v) {
+    zmh_span s={v.data,v.len}; return s;
+}
+static inline zmi_vec zmi_alloc(zmi_state *s, size_t count) {
+    int64_t *p=s->pool+s->used;
+    zmi_vec v={p,count,p}; s->used+=count;
+    memset(p,0,sizeof(int64_t)*count);
+    return v;
+}
+static inline int64_t zmi_i(uint64_t u) {
+    int64_t x; memcpy(&x,&u,sizeof(x)); return x;
+}
+static inline double zmi_f(uint64_t u) {
+    double x; memcpy(&x,&u,sizeof(x)); return x;
+}
+static inline int64_t zmi_shr(int64_t x, int64_t n) {
+    return x<0 ? zmi_i(~((~(uint64_t)x)>>n)) : x>>n;
+}
+static inline int64_t zmi_div(int64_t x, int64_t y, int floor_mode, int remainder) {
+    if(x==INT64_MIN && y==-1) return remainder ? 0 : INT64_MIN;
+    int64_t q=x/y, r=x%y;
+    if(floor_mode && r && ((x<0)!=(y<0))) { --q; r+=y; }
+    return remainder ? r : q;
+}
+static inline int64_t zmi_pop(uint64_t x) {
+    int64_t n=0; while(x) { x&=x-1; ++n; } return n;
+}
+static inline int64_t zmi_ctz(uint64_t x) {
+    int64_t n=0; if(!x) return 64;
+    while(!(x&1)) { x>>=1; ++n; } return n;
+}
+static inline int64_t zmi_parity(uint64_t x) {
+    for(unsigned n=1;n<64;n*=2) x^=x<<n;
+    return zmi_i(x);
+}
+static const int64_t zmi_words[32]={@WORDS@};
+static const unsigned char zmi_phases[32][2]={@PHASES@};
+static inline int64_t zmi_rank(int64_t x) {
+    /* Exact membership, including marker bits. */
+    static const uint8_t index[64]={@RANKS@};
+    int n=(int)index[((uint64_t)x>>2)&63]-1;
+    return n>=0 && zmi_words[n]==x ? n : -1;
+}
+static inline int64_t zmi_recover(int64_t x) {
+    if((uint64_t)x<16384) {
+        for(int n=0;n<32;n++) if(zmi_pop((uint64_t)(x^zmi_words[n]))<=2) return n;
+    }
+    return -1;
+}
+static inline int64_t zmi_pair(int64_t a,int64_t b) {
+    for(int n=0;n<32;++n) {
+        if(zmi_phases[n][0]==a && zmi_phases[n][1]==b) return zmi_words[n];
+    }
+    return -1;
+}
+static inline int64_t zmi_axis(int64_t a,int64_t b) {
+    return (a==b)-(a==(b^1));
+}
+static inline int64_t zmi_inner(int64_t a,int64_t b) {
+    return zmi_axis(zmi_phases[a][0],zmi_phases[b][0])+
+           zmi_axis(zmi_phases[a][1],zmi_phases[b][1]);
+}
+static inline int64_t zmi_reflect(int64_t n,int64_t mask) {
+    int a=zmi_phases[n][0], b=zmi_phases[n][1];
+    return zmi_pair(a^((mask>>(a>>1))&1),b^((mask>>(b>>1))&1));
+}
+static inline zmh_result zmi_dot(zmi_state *s,zmi_vec a,zmi_vec b,int kind,int line) {
+    if(a.len!=b.len) return zmi_error(ZMH_INPUT,line);
+    if(s->fuel<(int64_t)a.len) return zmi_error(ZMH_BUDGET,line);
+    s->fuel-=(int64_t)a.len;
+    uint64_t total=0;
+    for(size_t i=0;i<a.len;++i) {
+        int64_t x=a.data[i],y=b.data[i];
+        if(kind) {
+            x=zmi_rank(x); y=zmi_rank(y);
+            if(x<0 || y<0) return zmi_error(ZMH_V14,line);
+            if(kind==2) { total+=(uint64_t)zmi_inner(x,y); continue; }
+            x=(x^16)-16; y=(y^16)-16;
+        }
+        total+=(uint64_t)x*(uint64_t)y;
+    }
+    return zmi_integer(zmi_i(total));
+}
+#endif /* ZMATH_HOST_ABI_1 */

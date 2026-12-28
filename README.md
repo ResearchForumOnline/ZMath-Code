@@ -1,8 +1,10 @@
 # ZMath Code
 
+**[New in 0.1.13](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.13)** · [Build a Windows app in ZMath](docs/NATIVE-HOST.md), use typed C and C++ callbacks for audio and inference, or export [browser scripts and CommonJS modules](docs/HOST-MODULES.md). Start with `zmath new desktop DigitLab`.
+
 **Ask your AI to code with ZMath Code.** Build a website, make a calculator or experiment with a simulated chip. Start with a working example, change the code and see the result.
 
-**New in [0.1.12](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.12)** · Write one calculation in ZMath and use it offline in Python, JavaScript, Kotlin and Go. [Check a window of CPU readings](docs/HOST-MODULES.md#pass-a-read-only-vector) or [score two vectors](docs/HOST-MODULES.md#score-two-vectors) using ordinary integers or packed V14 words.
+**Earlier in [0.1.12](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.12)** · Write one calculation in ZMath and use it offline in Python, JavaScript, Kotlin and Go. [Check a window of CPU readings](docs/HOST-MODULES.md#pass-a-read-only-vector) or [score two vectors](docs/HOST-MODULES.md#score-two-vectors) using ordinary integers or packed V14 words.
 
 Start with [one ZChip weight](examples/host/weights.zm). Generate a module in a new file and run it with Python. The generated module requires no installed ZMath compiler.
 
@@ -45,7 +47,7 @@ On desktop, run `zmath v14 check` for an offline check. Use `zmath v14 inspect 3
 
 ## Try direction arithmetic
 
-Install 0.1.12 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
+Install 0.1.13 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
 
 ~~~text
 fn main():
@@ -76,11 +78,11 @@ Omit `rapid` to search more layouts. The encoder can group bits by position, try
 
 Run a local program with **`zmath run main.zm`** on every platform. The source reader handles one line at a time. The [moving funnel](docs/FLOW.md) can skip work on frames that cannot shrink. [See the file tests and the backend decision](docs/FILE-IO.md).
 
-**Upgrading on Windows x64?** The 0.1.12 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
+**Upgrading on Windows x64?** The 0.1.13 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
 
 **[Explore the six symbols](https://researchforumonline.github.io/ZMath-Code/mirrors.html)** or run `zmath lab` for an offline copy. Select a pair, reverse both directions and see which errors the 14-bit table can detect. [What the symbols do](docs/SYMBOLS.md).
 
-Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.12/zmath-code-0.1.12.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
+Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.13/zmath-code-0.1.13.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
 
 The [five-workload benchmark](docs/STARTUP.md) covers matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Against the tested C, C++ and Rust implementations, the retained Round 43 backend recorded **40/45 lower batch medians and 33/45 lower single-launch medians**. A separate in-memory test reached 45/45 with process and file costs excluded. The earlier file study below used different tasks and references.
 
@@ -117,7 +119,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.12/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.13/install.ps1')))
 ~~~
 
 **macOS or Linux**
@@ -125,7 +127,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 The shell installer recognises the standard launcher links left by older 0.1.x installations in the same prefix. It preserves the previous version folder and leaves unrelated executables alone.
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.12/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.13/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**

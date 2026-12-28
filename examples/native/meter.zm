@@ -1,0 +1,34 @@
+# Read a signed 16-bit device block and paint an 8-bit waveform.
+# Keep the platform audio handle and the front buffer in the host.
+fn sample(i: i64) -> i64:
+    if i % 2 == 0:
+        return -32768
+    return 32767
+
+fn pixel(i: i64, shade: i64):
+    assert(i >= 0 and shade >= 0 and shade <= 255)
+
+fn paint(width: i64, height: i64, stride: i64) -> f64:
+    assert(width >= 1 and width <= 2048)
+    assert(height >= 2 and height <= 256 and width <= 20000 / height)
+    assert(stride >= width and stride <= 65536)
+    let power = 0.0
+    let previous = 0
+    for x in range(width):
+        let raw = sample(x)
+        let level = f64(raw) / 32768.0
+        power += level * level
+        let row = (32767 - raw) * (height - 1) / 65535
+        if x == 0:
+            previous = row
+        let top = min(previous, row)
+        let bottom = max(previous, row)
+        for y in range(height):
+            let color = 0
+            if y == height / 2:
+                color = 48
+            if y >= top and y <= bottom:
+                color = 255
+            pixel(y * stride + x, color)
+        previous = row
+    return sqrt(power / f64(width))

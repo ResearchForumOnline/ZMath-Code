@@ -8,12 +8,14 @@ Write ordinary UTF-8 text with spaces for indentation. No downloads are needed f
 - zmath new website folder creates a static website.
 - zmath new app folder creates a calculator with two integer inputs.
 - zmath new chip folder creates a working two-qubit and four-lane example.
+- zmath new desktop folder creates a Win32 drawing app with a local V14 classifier. Edit main.zm. See the project README for native builds.
 - zmath check main.zm reports compile errors. zmath run main.zm runs it.
 - Use zmath run main.zm on all platforms. Windows x64 packages omit the optional zmath-run executable.
 - zmath run main.zm 42 2 passes two parameters. zmath call file.zm name 2 calls a function.
 - zmath build main.zm -o main.zmb writes portable bytecode. Choose a new path each time.
 - Only use --seal with explicit user consent. Use .zms and keep both keys private.
 - zmath emit-host file.zm -o module.py embeds pure integer functions. Use .mjs for JavaScript, Kernel.kt for Kotlin or .go for Go. Host functions can read vec arguments with len, indexing, dot and zdot. Pass ordinary integers to dot. For zdot, use pack5 words on both sides. The inputs share a 65,536 element limit. See docs/HOST-MODULES.md.
+- Use emit-host -o meter.js for a classic browser script named ZMath_meter, or meter.cjs for CommonJS. Use meter.h for C17 and C++11. The native backend supports f64, z5, private working vectors and explicit --bind callbacks. Check result.error before consuming .value or .real. Never bind untrusted operations or give callbacks access to arbitrary files or commands. See docs/NATIVE-HOST.md.
 - Indexed updates like bins[i] += 1 read the original cell once before evaluating the right-hand side. Host export rejects allocation, mutation and vector returns. Use the VM for those features.
 - zmath web main.zm -o index.html exports a zero-argument page from printed HTML.
 - zmath import file.py -o converted.zm imports the documented numeric subset. Verify against the original.
@@ -67,3 +69,4 @@ Use zmath lab FILE.html to generate the offline mirror diagram or zmath demo sym
 The VM and in-browser playground cannot import local packages. Call from a host language for external APIs.
 Keep data validation at the boundary. Test normal inputs and at least one invalid input.
 Never claim a run passed unless the compiler and tests returned the expected results.
+For direct host memory use emit-host with a final --bind sample:i16,pixel:u8. A read function takes i64 and returns a scalar. A write takes i64 plus a scalar and returns void. Bind callbacks for device operations. See examples/native for a waveform and one attention head.

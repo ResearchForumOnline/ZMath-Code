@@ -53,7 +53,7 @@ fn main() -> i64:
 func TestHostOutput(t *testing.T) {
 	const src = "# private comment stays in source\nfn main(a: i64) -> i64:\n    return unv14(v14(a))\n"
 	p := mustProgram(t, src)
-	for _, name := range []string{"score.py", "score.mjs", "Score.kt", "score.go"} {
+	for _, name := range []string{"score.py", "score.mjs", "Score.kt", "score.go", "score.h", "score.js", "score.cjs"} {
 		data, err := hostSource(p, name)
 		if err != nil || bytes.Contains(data, []byte("private comment")) || bytes.Contains(data, []byte("@CODE@")) || !bytes.Contains(data, []byte("ZMath Code "+version)) {
 			t.Fatal(name, err)
@@ -75,7 +75,7 @@ func TestHostOutput(t *testing.T) {
 			t.Fatal("changed generated output", err)
 		}
 	}
-	for _, bad := range []string{"", "mod.js", "not-valid.kt", "small.kt", "A B.kt", "Kernel.java", "A.kt.kt"} {
+	for _, bad := range []string{"", "mod.jsx", "not-valid.kt", "small.kt", "A B.kt", "Kernel.java", "A.kt.kt"} {
 		if _, err := hostSource(p, bad); err == nil {
 			t.Error("accepted", bad)
 		}

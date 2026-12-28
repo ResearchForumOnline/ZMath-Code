@@ -41,7 +41,7 @@ fun score(): Long = ZMathWeights.call("contribution", 3L, 12382L)
 
 ## Pass a read-only vector
 
-Use the 0.1.12 CLI from the extracted archive or build it from source. The example takes a series of CPU readings and a ceiling. It returns one only when the last two samples are both within the limit. Generate each module into a new file.
+Use the 0.1.13 CLI from the extracted archive or build it from source. The example takes a series of CPU readings and a ceiling. It returns one only when the last two samples are both within the limit. Generate each module into a new file.
 
 ~~~sh
 zmath emit-host examples/host/input.zm -o load.py
@@ -129,7 +129,13 @@ console.assert(zmathNumber("example", 5, 4, 3, 1) === 60)
 
 Try 2 to 12 cartons, 2 to 10 notebooks per carton and a whole-dollar fee from 1 to 9. That gives 891 question pairs. `example` encodes these three numbers as unsigned V14 words. `packing_cost` checks and decodes them before multiplying. The unit selector stays an ordinary integer. If the answer stays the same when the unit changes, inspect which quantity the model charged for.
 
-## What gets exported
+## Native, classic script and CommonJS targets in the development compiler
+
+Version 0.1.13 can also emit **.h** for C17 and C++11. See [native host modules](NATIVE-HOST.md) for callbacks, floating point, read-only buffers, application errors and an offline Windows app. The four original targets remain compatible with 0.1.12.
+
+For a classic browser script, emit input.zm to **load.js** and include the script before using **ZMath_load.zmathNumber("can_resume", [90,60,55], 70)**. The object is frozen and the script refuses to replace an existing global. Use an ASCII identifier for the file stem. To load the same code in Node.js or Electron, emit **load.cjs** and use **const {zmathCall, zmathNumber} = require("./load.cjs")**. In a CommonJS environment the API is assigned to module.exports. Both formats support the same arguments and checks as the ES module.
+
+## What the interpreter targets export
 
 The generated module includes the compiler's integer instruction stream and a small interpreter. Every function is callable by its original ASCII name, including helpers. Check the function name and argument count at the application boundary. Avoid exposing internal helpers directly to incoming network requests. No .zm source comments, local paths or input data files are copied. The SHA-256 in the header covers the integer program and V14 table, including source line numbers. It does not cover the enclosing interpreter. Pin the complete generated file if you need repeatable builds.
 
@@ -139,7 +145,7 @@ Supported code includes i64 and vec parameters and locals, functions returning i
 - Shifts require counts from 0 through 63. Division by zero, an invalid strict word conversion, failed assertions, zero range steps and range overflow raise errors.
 - Each invocation has a shared budget of 1,000,000 steps and permits 64 active call frames. Each `dot` or `zdot` instruction also costs one step per pair of elements. Instruction text is limited to 1 MiB. These are resource limits for trusted build inputs. Use ordinary application isolation for untrusted projects.
 - Catch ValueError in Python, RangeError in JavaScript or IllegalArgumentException in Kotlin. Go returns an error alongside the integer. Keep the user's draft intact on an error.
-- For high-throughput vector kernels, see [C17 buffers](BYTE-KERNELS.md) or use the regular VM. Indexed updates such as `bins[i] += 1` work there. Host modules accept read-only vectors and return a scalar.
+- For byte streams see [C17 buffers](BYTE-KERNELS.md). To process numeric vectors in a native library see [native host modules](NATIVE-HOST.md). Indexed updates such as `bins[i] += 1` work there. Host modules accept read-only vectors and return a scalar.
 
 ## Check an update
 

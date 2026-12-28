@@ -1,0 +1,45 @@
+# Single attention head, row-major key and value cache. Inputs use f32.
+# Host binds acc and put to the same private f64 scratch slice per call.
+# Use only the prefix through the current token. No future rows are read.
+fn query(i: i64) -> f64:
+    return 1.0
+
+fn key(i: i64) -> f64:
+    return 0.0
+
+fn value(i: i64) -> f64:
+    return 1.0
+
+fn acc(i: i64) -> f64:
+    return 0.0
+
+fn put(i: i64, x: f64):
+    assert(i >= 0)
+
+fn attention(rows: i64, width: i64) -> i64:
+    assert(width >= 1 and width <= 256 and rows >= 1)
+    assert(rows <= 12000 / width)
+    let scale = 1.0 / sqrt(f64(width))
+    let peak = 0.0
+    let norm = 0.0
+    for j in range(width):
+        put(j, 0.0)
+    for t in range(rows):
+        let offset = t * width
+        let score = 0.0
+        for i in range(width):
+            score += query(i) * key(offset + i)
+        score *= scale
+        let keep = 1.0
+        if t == 0 or score > peak:
+            if t > 0:
+                keep = exp(peak - score)
+            peak = score
+        let weight = exp(score - peak)
+        norm = norm * keep + weight
+        for j in range(width):
+            put(j, acc(j) * keep + value(offset + j) * weight)
+    assert(norm >= 1.0)
+    for j in range(width):
+        put(j, acc(j) / norm)
+    return width

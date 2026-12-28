@@ -1,0 +1,96 @@
+# ZMath Code desktop starter. The four explicit ports belong to this window.
+# The ordinary VM reads a fixed ink sample and no device counters.
+fn ink(index: i64) -> i64:
+    return sample(index)
+
+fn put_ink(index: i64, value: i64) -> i64:
+    assert(index >= 0 and index < 64 and value >= 0 and value <= 16)
+    return 1
+
+fn device(field: i64) -> i64:
+    return 0
+
+fn draw(kind: i64, left: i64, top: i64, width: i64, height: i64, value: i64) -> i64:
+    return 1
+
+fn sample(index: i64) -> i64:
+    # A handwritten zero from the command-line digit demo.
+    let x = index % 8
+    let y = index / 8
+    if y == 0 or y == 7:
+        return 16 * (x >= 2 and x <= 5)
+    if y == 1 or y == 6:
+        return 16 * ((x == 1 or x == 2) or (x == 5 or x == 6))
+    return 16 * (x == 1 or x == 6)
+
+fn reset(example: i64) -> i64:
+    for i in range(64):
+        assert(put_ink(i, example*sample(i)) == 1)
+    return 1
+
+fn cell(x: i64, y: i64) -> i64:
+    if x < 40 or x >= 392 or y < 136 or y >= 488:
+        return -1
+    return (y-136)/44*8 + (x-40)/44
+
+# Event 1 is left button, 2 erases, 3 is a dragged stroke, 4 is light ink.
+fn pointer(x: i64, y: i64, event: i64) -> i64:
+    if event < 1 or event > 4:
+        return 0
+    let index = cell(x,y)
+    if index >= 0:
+        let value = 16
+        if event == 2:
+            value = 0
+        if event == 4:
+            value = 8
+        if ink(index) == value:
+            return 0
+        return put_ink(index,value)
+    if event == 1 and y >= 506 and y < 546:
+        if x >= 40 and x < 208:
+            return reset(0)
+        if x >= 224 and x < 392:
+            return reset(1)
+    return 0
+
+fn prediction(centers: vec) -> i64:
+    let pixels = zeros(64)
+    let filled = 0
+    for i in range(64):
+        let level = ink(i)
+        assert(level >= 0 and level <= 16)
+        pixels[i] = pack5(level-8)
+        filled += level
+    if filled == 0:
+        return -1
+    return classify(pixels, centers)
+
+# The adapter implements a small drawing vocabulary. Layout and values live here.
+fn paint(answer: i64) -> i64:
+    assert(answer >= -1 and answer <= 9)
+    assert(draw(0,0,0,856,586,0))
+    assert(draw(1,40,25,776,28,0))
+    assert(draw(2,40,73,776,38,0))
+    assert(draw(3,440,136,376,207,0))
+    assert(draw(4,462,154,305,22,0))
+    assert(draw(5,459,180,330,122,answer))
+    assert(draw(6,462,302,330,26,answer))
+    assert(draw(7,440,368,376,64,device(0)))
+    assert(draw(8,440,433,376,55,device(1)))
+    assert(draw(9,440,509,376,36,0))
+    assert(draw(10,40,506,168,40,0))
+    assert(draw(11,224,506,168,40,0))
+    for i in range(64):
+        let x = 40 + (i % 8)*44
+        let y = 136 + (i / 8)*44
+        assert(draw(12,x,y,42,42,ink(i)))
+    return 1
+
+fn main() -> i64:
+    assert(cell(40,136) == 0 and cell(391,487) == 63)
+    assert(cell(392,487) == -1 and cell(39,136) == -1)
+    assert(pointer(41,137,1) == 1)
+    assert(pointer(43,138,2) == 0)
+    assert(paint(0) == 1)
+    return 1

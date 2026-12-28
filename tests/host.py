@@ -213,7 +213,7 @@ def token(arg):
 def run(d):
     check_packing(d)
     (d/"kernel.zm").write_text(source,encoding="utf8")
-    for name in ["kernel.py","kernel.mjs","ZMathKernel.kt","kernel.go"]:
+    for name in ["kernel.py","kernel.mjs","kernel.cjs","kernel.js","ZMathKernel.kt","kernel.go"]:
         sp.run([exe,"emit-host","kernel.zm","-o",name],cwd=d,check=True,timeout=30)
     data=[" ".join([op,str(want),*map(token,args)]) for op,args,want in cases(d)]
     (d/"cases.txt").write_text("\n".join(data)+"\n",encoding="ascii")
@@ -374,8 +374,22 @@ func main() {
 ''',encoding="utf8")
     sp.run([sys.executable,"-B","check.py"],cwd=d,check=True,timeout=60)
     sp.run(["node","check.mjs"],cwd=d,check=True,timeout=60)
+    check=(d/"check.mjs").read_text(encoding="utf8")
+    direct='import { zmathCall, zmathNumber } from "./kernel.mjs"'
+    assert check.count(direct)==1
+    scripts={
+        "cjs": 'import api from "./kernel.cjs"; const {zmathCall,zmathNumber}=api',
+        "classic": 'import {runInThisContext} from "node:vm"; '
+                   'const src=readFileSync("kernel.js","utf8"); runInThisContext(src); '
+                   'const api=globalThis.ZMath_kernel; assert.throws(()=>runInThisContext(src)); '
+                   'const {zmathCall,zmathNumber}=api',
+    }
+    for mode,loader in scripts.items():
+        path="check-"+mode+".mjs"
+        (d/path).write_text(check.replace(direct,loader+"; assert.ok(Object.isFrozen(api))"),encoding="utf8")
+        sp.run(["node",path],cwd=d,check=True,timeout=90)
     sp.run(["go","run","check.go","kernel.go"],cwd=d,check=True,timeout=120)
-    print("Python, JavaScript and Go each checked",len(data),"cases")
+    print("Python, ES modules, classic browser scripts, CommonJS and Go each checked",len(data),"cases")
 
 if __name__=="__main__":
     if "ZMATH_HOST_TEST_DIR" in os.environ:

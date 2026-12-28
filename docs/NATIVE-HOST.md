@@ -1,0 +1,101 @@
+# Native host modules
+
+The 0.1.13 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
+
+## Start with the Windows example
+
+Run `zmath new desktop DigitLab` in a new location. It creates [a native drawing window](../examples/desktop/README.md), the same [digit classifier](../models/digit.zm) as `zmath q digit`, its 5,120 V14 weights, a generated header, licences and build instructions. The ZMath program chooses ink levels, checks hit targets, drives the layout, reads CPU and available memory counters and classifies nonempty drawings. The C adapter implements four typed callbacks and owns the Windows handles. Unusual drawings can be misclassified. The ordinary interpreter uses deterministic substitutes for the host callbacks.
+
+## Use a pure kernel
+
+~~~sh
+zmath emit-host examples/host/score.zm -o score.h
+~~~
+
+~~~c
+#include "score.h"
+
+int main(void) {
+    int64_t input[] = {3, -4}, weights[] = {-5, 2};
+    zmh_span a = {input, 2}, b = {weights, 2};
+    zmh_result result = zmh_score_raw_score(a, 0, b);
+    if (result.error) return 1;
+    return result.value == -23 ? 0 : 2;
+}
+~~~
+
+Save the example as check.c beside score.h. On a system with a C compiler, use `cc -std=c17 -O2 -ffp-contract=off check.c -o check -lm`. Use `-std=c++11` with a C++ compiler. The output stem prefixes all entry points. Choose distinct, simple ASCII module and function names beginning with a letter and containing only letters, digits and single internal underscores. Keep names under 97 characters. Do not reuse a public symbol in the same translation unit.
+
+Parameters follow ZMath declaration order. **i64** maps to int64_t, **f64** to finite double, **z5** to int64_t holding a validated raw codeword, and **vec** to `zmh_span {const int64_t *data; size_t len;}`. Each invocation borrows its input, so keep the data valid and unchanged through the call. Use NULL only with zero length. The sum of all input lengths may be at most 65,536 cells. For zdot both sides must use pack5. Convert ZChip offset-16 values before supplying them.
+
+A function returns `zmh_result {int error, line; int64_t value; double real;}`. Check error first. A zero error makes value available for an integer, typed word or void (zero), and real for an f64. Line zero means validation at the host boundary. Other lines refer to the compiled ZMath source. The engine returns an error if an input, callback, assertion, index, budget or calculation fails. The generated code never calls exit. A callback can have side effects before an error. Stage writes in the application and commit them after a successful call.
+
+## Bind a device reading
+
+Save this portable file as gain.zm. The ordinary VM can exercise the computation without a device.
+
+~~~text
+fn sample(channel: i64) -> f64:
+    return 0.25
+
+fn level(channel: i64) -> f64:
+    assert(channel >= 0 and channel < 2)
+    return sqrt(sample(channel))
+~~~
+
+~~~sh
+zmath call gain.zm level 0
+zmath emit-host gain.zm -o gain.h --bind sample
+~~~
+
+The first command prints 0.5. The second replaces only the named function body in that header. The generated port type contains a user context followed by the bound callbacks in **source declaration order**. Pass a pointer to that type as the first parameter of each public entry. Use comma-separated names without spaces as the final CLI option. A callback receives its user context, typed parameters, then one output pointer unless the return type is void. Return 1 after writing the result. Missing callbacks and any other return code yield ZMH_CALLBACK when the program reaches that operation.
+
+~~~c
+#include "gain.h"
+static int read_level(void *ctx, int64_t channel, double *out) {
+    if (!ctx || (uint64_t)channel >= 2) return 0;
+    *out = ((const double *)ctx)[channel];
+    return 1;
+}
+int main(void) {
+    double values[] = {0.0625, 0.25};
+    zmi_gain_ports port = {values, read_level};
+    zmh_result reading = zmh_gain_level(&port, 0);
+    return reading.error || reading.real != 0.25;
+}
+~~~
+
+A bound function uses the application's callback, even if called from another ZMath function. The application supplies and limits the resources. Bind only narrow operations, such as reading a sample from a particular buffer. Check the buffer bounds and ownership on the host side. Keep callbacks nonblocking in time-sensitive code. The step ceiling cannot interrupt an arbitrary callback. Do not store temporary spans or call back recursively into the same entry.
+
+## Bind audio, pixels or tensors
+
+For a function with the signature `fn sample(i: i64) -> i64`, generate with `--bind sample:i16`. In place of the callback the port struct now contains `buf_sample`, a pointer to const int16_t and an element count. Use the same syntax with a void function taking an index and a value for an output. The compiler derives direction from the function signature. Mix direct buffers and ordinary callbacks in a single comma-separated argument.
+
+| Storage suffix | ZMath value | C element |
+|---|---|---|
+| u8, i8 | i64 | uint8_t, int8_t |
+| i16, i32, i64 | i64 | int16_t, int32_t, int64_t |
+| f32, f64 | f64 | float, double |
+
+~~~c
+#include "meter.h"
+zmh_result render(const int16_t *audio, size_t n, uint8_t *image, size_t bytes) {
+    zmi_meter_ports p = {NULL, {audio, n}, {image, bytes}};
+    return zmh_meter_paint(&p, 512, 32, 520);
+}
+~~~
+
+Pass valid, suitably aligned typed arrays with accurate counts. The host must keep them alive and synchronize access. A null buffer or a nonfinite sample reports ZMH_INPUT, an invalid index reports ZMH_INDEX and a write outside the storage range reports ZMH_ARITHMETIC. A valid float write can round to the destination precision. Writes are immediate. Use private scratch space and commit only after checking the result. Direct buffers give access to ordinary memory in the calling process. Keep device handles, kernel requests, volatile registers and GPU mapping on the platform side.
+
+[Try the PCM renderer and attention head](../examples/native/README.md) with real C and C++ test drivers.
+
+## Limits
+
+- The native header supports integer arithmetic, finite floating-point math, z5 operators, V14 encoding and validation, phase operations, loops, local functions, indexing, dot, zdot and zalign. It supports private vectors created with zeros. It rejects vector returns, printing, the quantum simulator and unsupported built-ins during export.
+- A module may contain 32,768 instructions, with at most 256 registers per function. Calls share a one-million-step budget, 64 active frames and up to 8,192 private vector cells. Zeros and reductions charge per cell. A store through an input alias returns ZMH_READ_ONLY. Private vectors are local to the invocation. A module using zeros reserves 64 KiB of scratch stack space in its public entry. Allow room for call frames too.
+- Build with two's-complement signed integers and binary64 doubles. Avoid fast-math and contraction when comparing sensitive thresholds. Libm results may differ across architectures. The unit checks include signed wraparound, division overflow, out-of-bounds shifts, invalid words, callback failure, non-finite values, read-only input and concurrent calls.
+- For trusted application builds use a clean new output location. The command refuses to overwrite an existing file. The first line identifies the compiler and the hash of the generated body, including the ABI helpers. Treat native code and callbacks as trusted code. Run untrusted projects only in an appropriate isolation environment.
+
+## Verify
+
+Set ZMATH to the built development executable. Run `go test ./...`, `python tests/host.py` and `python tests/native_host.py`. The latter uses CC (for example `zig cc`) and generates C17 and C++11 test libraries in a temporary directory. It checks the same typed cases as other host targets and separately exercises local mutation and error paths. A mismatched signature is a compiler error at the native call site.

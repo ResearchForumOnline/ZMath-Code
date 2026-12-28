@@ -24,15 +24,21 @@ import (
 var studioHTML string
 
 func newProject(a []string) error {
-	if len(a) > 2 || !starter(a[0]) {
-		return errors.New("usage: zmath new website|app|chip [new-folder]")
+	if len(a) == 0 || len(a) > 2 || (!starter(a[0]) && a[0] != "desktop") {
+		return errors.New("usage: zmath new website|app|chip|desktop [new-folder]")
 	}
 	name := a[0]
 	path := "my-" + name
 	if len(a) == 2 {
 		path = a[1]
 	}
-	files, e := project(name, resource("examples/"+name+".zm"))
+	var files map[string]string
+	var e error
+	if name == "desktop" {
+		files, e = desktopProject()
+	} else {
+		files, e = project(name, resource("examples/"+name+".zm"))
+	}
 	if e != nil {
 		return e
 	}
@@ -48,7 +54,11 @@ func newProject(a []string) error {
 			return e
 		}
 	}
-	fmt.Printf("Created %s\nPreview with zmath serve %q\n", path, path)
+	if name == "desktop" {
+		fmt.Printf("Created %s\nRun zmath run %q or see README.md for the Win32 build.\n", path, filepath.Join(path, "main.zm"))
+	} else {
+		fmt.Printf("Created %s\nPreview with zmath serve %q\n", path, path)
+	}
 	return nil
 }
 func exportSite(p *program, out string) error {
