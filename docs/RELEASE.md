@@ -1,28 +1,23 @@
-# ZMath Code 0.1.11
+# ZMath Code 0.1.12
 
-Use a single ZMath function in Python, JavaScript and Kotlin. Compile the .zm source during development and distribute the resulting module with your app. The generated code needs no external ZMath process, network access or native extension.
+Write a calculation once in ZMath and use it from **Python, JavaScript, Kotlin or Go**. The generated module runs inside the app without an installed compiler. Go is new in this release. All four targets now accept read-only integer vectors, including through helper functions.
 
-## Try it
+## Try a signed score
 
-Extract the archive, open a terminal there and run the commands below. On Windows use .\zmath.exe in place of ./zmath.
+Extract the archive and open a terminal in its top folder. On Windows use `.\zmath.exe` in place of `./zmath`. Generate into a fresh file.
 
 ~~~sh
-./zmath run examples/host/weights.zm
-./zmath emit-host examples/host/weights.zm -o weights.py
-./zmath emit-host examples/host/weights.zm -o weights.mjs
-./zmath emit-host examples/host/weights.zm -o ZMathWeights.kt
-./zmath run examples/host/counts.zm
+./zmath emit-host examples/host/score.zm -o score.py
+python -c "from score import zmath_call; print(zmath_call('raw_score', [3, -4], 0, [-5, 2]))"
 ~~~
 
-The first example multiplies 3 by a ZChip weight of 5 and returns 15. The last counts 32 valid words across the 16,384 possible patterns. Both use the original V14 vocabulary.
+Expect **−23**. The same file exports `packed_score` for V14 words made with `pack5` on both sides. Keep the encoding explicit when using ZChip offset-16 weights. See the [four-language guide](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.12/docs/HOST-MODULES.md) for the conversion and a CPU load example.
 
-## Changes
+## What changed
 
-- The installer now recognises older 0.1.x installations across the change from single to double digit patch numbers. It keeps unrelated files and newer installations intact. The 0.1.10 source tag was tested during development and received no release downloads. Use this version for installation.
+- Use `len`, checked indexing, `dot` and `zdot` on integer vector inputs. Both dot products require equal lengths. An invalid V14 word stops `zdot`.
+- Host functions share a limit of 65,536 input elements per call. The compiler rejects vector writes and allocation during export. Ordinary ZMath programs still support those operations.
+- In VS Code, try `zmwindow` to check recent CPU readings or `zmscore` for the two scoring functions. The extension needs the separate compiler.
+- Updated packaging preserves archive order across Windows, Linux and macOS. Existing V14 word values and bytecode formats are unchanged.
 
-- The new emit-host command exports pure signed 64-bit functions, V14 operations and bounded control flow. The modules share instruction and call-depth limits. See [the guide](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.11/docs/HOST-MODULES.md) for interfaces and limits.
-- Update vector cells with +=, -=, *=, /= and %=. Even a stateful index expression runs only once. These operations work in ordinary ZMath programs. Vector code remains outside the scalar host exporter.
-- The compatibility tests cover every raw 14-bit input, invalid words, integer limits, signed remainders, loops and invalid arguments.
-- Windows x64 continues to ship the main CLI without the optional separate runner. Use zmath run on every platform. Existing V14 vocabulary and bytecode formats remain unchanged.
-
-Download the archive for your operating system and CPU or install the VS Code extension. Verify downloads against SHA256SUMS.txt. The extension uses the separate compiler.
+Choose the archive matching your operating system and CPU and verify its SHA-256 against `SHA256SUMS.txt`. Windows x64 includes the CLI and Studio without the optional separate runner. Use `zmath run main.zm` on every platform.

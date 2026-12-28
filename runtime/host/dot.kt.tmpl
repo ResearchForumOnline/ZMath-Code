@@ -1,0 +1,21 @@
+                    "dot", "zdot" -> {
+                        val left = vectors[x.toInt()]
+                        val right = vectors[y.toInt()]
+                        require(left.size == right.size) { "ZMath "+i.op+" requires equal lengths at line "+i.line }
+                        budget -= left.size
+                        require(budget >= 0) { "ZMath step limit" }
+                        var sum = 0L
+                        for (k in left.indices) {
+                            var aWord = left[k]
+                            var bWord = right[k]
+                            if (i.op == "zdot") {
+                                val pa = words.indexOf(aWord)
+                                val pb = words.indexOf(bWord)
+                                require(pa >= 0 && pb >= 0) { "Invalid V14 word at line "+i.line }
+                                aWord = (if (pa >= 16) pa-32 else pa).toLong()
+                                bWord = (if (pb >= 16) pb-32 else pb).toLong()
+                            }
+                            sum += aWord * bWord
+                        }
+                        sum
+                    }

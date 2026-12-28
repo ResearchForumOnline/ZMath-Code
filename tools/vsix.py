@@ -42,7 +42,9 @@ types="""<?xml version="1.0" encoding="utf-8"?>
 ET.fromstring(types)
 ET.fromstring(manifest)
 def add(z,name,data):
-    z.writestr(zipfile.ZipInfo(name),data,compress_type=zipfile.ZIP_DEFLATED)
+    info=zipfile.ZipInfo(name)
+    info.create_system=3  # Match the Unix release builder even on Windows.
+    z.writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
 with zipfile.ZipFile(dest,'w') as z:
     add(z,'[Content_Types].xml',types)
     add(z,'extension.vsixmanifest',manifest)

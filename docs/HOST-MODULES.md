@@ -1,6 +1,6 @@
-# One ZMath function in three applications
+# One ZMath function in four applications
 
-Version 0.1.11 adds **emit-host** for small integer decisions that have to agree across applications. The compiler writes a self-contained Python module, an ECMAScript module or a Kotlin object. Keep the .zm file as the source of truth. No native extension, subprocess, package server or installed ZMath runtime is required in the app.
+Write your calculation once in a .zm file. **emit-host** generates a module for Python, JavaScript, Kotlin or Go. Version 0.1.12 adds Go and read-only integer vectors, including **dot** and **zdot**, on all four targets. The app needs no native extension, subprocess, package server or installed ZMath runtime.
 
 ## A signed weight in three languages
 
@@ -39,6 +39,69 @@ import ZMathWeights
 fun score(): Long = ZMathWeights.call("contribution", 3L, 12382L)
 ~~~
 
+## Pass a read-only vector
+
+Use the 0.1.12 CLI from the extracted archive or build it from source. The example takes a series of CPU readings and a ceiling. It returns one only when the last two samples are both within the limit. Generate each module into a new file.
+
+~~~sh
+zmath emit-host examples/host/input.zm -o load.py
+zmath emit-host examples/host/input.zm -o load.mjs
+zmath emit-host examples/host/input.zm -o Load.kt
+zmath emit-host examples/host/input.zm -o load.go
+~~~
+
+Python takes lists or tuples of exact integers. JavaScript accepts dense arrays of safe integer Numbers or signed 64-bit BigInts, and BigInt64Array. Both take arguments in declaration order.
+
+~~~python
+from load import zmath_call
+assert zmath_call("can_resume", [90, 60, 55], 70) == 1
+assert zmath_call("can_resume", [60, 90, 55], 70) == 0
+~~~
+
+~~~js
+import { zmathNumber } from "./load.mjs"
+console.assert(zmathNumber("can_resume", [90, 60, 55], 70) === 1)
+~~~
+
+Kotlin and Go accept scalar values first, then the vectors. Within each group, keep the order of declaration. Pass an empty scalar array when the function takes only vectors. Kotlin's scalar-only call interface stays unchanged.
+
+~~~kotlin
+check(Load.callWithVectors("can_resume", longArrayOf(70), longArrayOf(90, 60, 55)) == 1L)
+~~~
+
+The Go output uses package main and Go 1.21 or newer. Generate one module per package. Combine related functions into the same .zm file. Save the following as check.go beside load.go and run go run check.go load.go.
+
+~~~go
+package main
+
+func main() {
+    got, err := ZMathCall("can_resume", []int64{70}, []int64{90, 60, 55})
+    if err != nil || got != 1 {
+        panic("unexpected load decision")
+    }
+}
+~~~
+
+The host copies up to 65,536 input elements **in total** per call. A helper reuses those copies. A vector may be empty. Use len before indexing. Every platform rejects negative indices and indices at or beyond the length. A vector may be passed to another function, including through a local alias. Generated modules reject element writes, allocation, returning a vector and unsupported built-ins, even in a helper.
+
+## Score two vectors
+
+The [scoring example](../examples/host/score.zm) adds a bias to a dot product. Use `dot` for ordinary signed integers. For `zdot`, encode **both** vectors with `pack5`. Each pair represents signed values from −16 through 15.
+
+~~~sh
+zmath emit-host examples/host/score.zm -o score.py
+~~~
+
+~~~python
+from score import zmath_call
+assert zmath_call("raw_score", [3, -4], 0, [-5, 2]) == -23
+assert zmath_call("packed_score", [4461, 11921], 0, [15649, 6325]) == -23
+~~~
+
+Both calculations return 3 × (−5) + (−4) × 2 = −23. The second takes the V14 words for those same values. A ZChip offset-16 weight needs a [conversion](ZCHIP-SIGNED.md) first. A valid word can have different meanings in those two encodings.
+
+Both vectors must have the same length. Empty vectors produce a dot product of zero. The sum wraps to a signed 64-bit result. A malformed word anywhere in `zdot` stops the call. The operation never guesses a replacement.
+
 ## Test whether a model tracks the unit
 
 A shop ships five cartons of four notebooks each. How much does packing cost at $3 **per carton**? Now ask the same question at $3 **per notebook**. Use a fresh chat for each question so the first answer cannot influence the second.
@@ -70,13 +133,13 @@ Try 2 to 12 cartons, 2 to 10 notebooks per carton and a whole-dollar fee from 1 
 
 The generated module includes the compiler's integer instruction stream and a small interpreter. Every function is callable by its original ASCII name, including helpers. Check the function name and argument count at the application boundary. Avoid exposing internal helpers directly to incoming network requests. No .zm source comments, local paths or input data files are copied. The SHA-256 in the header covers the integer program and V14 table, including source line numbers. It does not cover the enclosing interpreter. Pin the complete generated file if you need repeatable builds.
 
-Supported code includes i64 parameters and locals, functions returning i64 or void, assignments, branches, loops, calls, comparisons and signed arithmetic. A void call returns zero through this interface. The supported built-ins are `min`, `max`, `assert`, `v14`, `unv14`, `valid14`, `recover14`, `pack5`, `signed5`, `popcount`, `ctz`, `parity64` and `pymod`. Apply the same limits to any helpers in the file. Unsupported instructions stop export. Put printing, files, vectors, floating-point work, device control and UI code outside the exported module.
+Supported code includes i64 and vec parameters and locals, functions returning i64 or void, assignments, branches, loops, calls, comparisons and signed arithmetic. A void call returns zero through this interface. The supported built-ins are `len`, `dot`, `zdot`, `min`, `max`, `assert`, `v14`, `unv14`, `valid14`, `recover14`, `pack5`, `signed5`, `popcount`, `ctz`, `parity64` and `pymod`. Apply the same limits to any helpers in the file. Unsupported instructions stop export. Put printing, files, floating-point work, device control and UI code outside the exported module.
 
 - Addition, subtraction and multiplication wrap to signed 64 bits. The quotient from / truncates toward zero. // rounds down. % follows the truncated quotient and pymod uses the floor quotient.
 - Shifts require counts from 0 through 63. Division by zero, an invalid strict word conversion, failed assertions, zero range steps and range overflow raise errors.
-- Each invocation has a shared budget of 1,000,000 instructions and permits 64 active call frames. Instruction text is limited to 1 MiB. These are resource limits for trusted build inputs. Use ordinary application isolation for untrusted projects.
-- Catch ValueError in Python, RangeError in JavaScript or IllegalArgumentException in Kotlin. Keep the user's draft intact on an error.
-- For high-throughput vector kernels, see [C17 buffers](BYTE-KERNELS.md) or use the regular VM. Indexed updates such as `bins[i] += 1` work there. The integer module format only handles scalars.
+- Each invocation has a shared budget of 1,000,000 steps and permits 64 active call frames. Each `dot` or `zdot` instruction also costs one step per pair of elements. Instruction text is limited to 1 MiB. These are resource limits for trusted build inputs. Use ordinary application isolation for untrusted projects.
+- Catch ValueError in Python, RangeError in JavaScript or IllegalArgumentException in Kotlin. Go returns an error alongside the integer. Keep the user's draft intact on an error.
+- For high-throughput vector kernels, see [C17 buffers](BYTE-KERNELS.md) or use the regular VM. Indexed updates such as `bins[i] += 1` work there. Host modules accept read-only vectors and return a scalar.
 
 ## Check an update
 

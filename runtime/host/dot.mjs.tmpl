@@ -1,0 +1,19 @@
+                case 'dot': case 'zdot': {
+                    const left=vectors[x], right=vectors[y]
+                    if (left.length!==right.length) throw new RangeError('ZMath '+op+' requires equal lengths at line '+line)
+                    budget-=left.length
+                    if (budget<0) throw new RangeError('ZMath step limit')
+                    v=0n
+                    for (let k=0; k<left.length; k++) {
+                        let aWord=left[k], bWord=right[k]
+                        if (op==='zdot') {
+                            aWord=table.get(aWord)
+                            bWord=table.get(bWord)
+                            if (aWord===undefined || bWord===undefined) throw new RangeError('Invalid V14 word at line '+line)
+                            if (aWord>=16n) aWord-=32n
+                            if (bWord>=16n) bWord-=32n
+                        }
+                        v+=aWord*bWord
+                    }
+                    break
+                }

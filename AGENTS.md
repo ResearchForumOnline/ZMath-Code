@@ -9,12 +9,12 @@ Write ordinary UTF-8 text with spaces for indentation. No downloads are needed f
 - zmath new app folder creates a calculator with two integer inputs.
 - zmath new chip folder creates a working two-qubit and four-lane example.
 - zmath check main.zm reports compile errors. zmath run main.zm runs it.
-- Use zmath run main.zm on all platforms. The optional zmath-run executable is absent from Windows x64 packages in 0.1.11.
+- Use zmath run main.zm on all platforms. Windows x64 packages omit the optional zmath-run executable.
 - zmath run main.zm 42 2 passes two parameters. zmath call file.zm name 2 calls a function.
 - zmath build main.zm -o main.zmb writes portable bytecode. Choose a new path each time.
 - Only use --seal with explicit user consent. Use .zms and keep both keys private.
-- zmath emit-host file.zm -o module.py embeds pure i64 functions. Use .mjs for JavaScript or Kernel.kt for Kotlin. See docs/HOST-MODULES.md.
-- Indexed updates like bins[i] += 1 read the original cell once before evaluating the right-hand side. This is a .zm vector feature, separate from scalar host modules.
+- zmath emit-host file.zm -o module.py embeds pure integer functions. Use .mjs for JavaScript, Kernel.kt for Kotlin or .go for Go. Host functions can read vec arguments with len, indexing, dot and zdot. Pass ordinary integers to dot. For zdot, use pack5 words on both sides. The inputs share a 65,536 element limit. See docs/HOST-MODULES.md.
+- Indexed updates like bins[i] += 1 read the original cell once before evaluating the right-hand side. Host export rejects allocation, mutation and vector returns. Use the VM for those features.
 - zmath web main.zm -o index.html exports a zero-argument page from printed HTML.
 - zmath import file.py -o converted.zm imports the documented numeric subset. Verify against the original.
 - zmath bridge reads newline-delimited JSON. Example

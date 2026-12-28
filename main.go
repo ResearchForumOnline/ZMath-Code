@@ -48,7 +48,7 @@ Use the language
   zmath native FILE [-o OUT]           Make a standalone executable with Go 1.24+
   zmath fast FILE [-o OUT]             Compile an integer kernel via C17 and -O3
   zmath emit-c FILE [-o OUT.c]         Export standalone C17 for numeric kernels
-  zmath emit-host FILE -o MODULE       Embed i64 kernels in .py, .mjs or .kt
+  zmath emit-host FILE -o MODULE       Embed i64 and read-only vec kernels in .py, .mjs, .kt or .go
   zmath emit-cqasm FILE.zq [-o OUT.cq] Export cQASM 3.0 with terminal measurements
   zmath emit-bytes FILE [-o OUT.c]     Export a read-only C17 byte-buffer function
   zmath import FILE [-o OUT]           Import a supported Python, JS, TS, C or C++ subset

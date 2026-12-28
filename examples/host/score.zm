@@ -1,0 +1,9 @@
+# Score a set of signed measurements with a bias.
+# raw_score accepts ordinary signed 64-bit integers.
+fn raw_score(signals: vec, bias: i64, weights: vec) -> i64:
+    return bias + dot(signals, weights)
+
+# packed_score expects v14 words produced by pack5 on BOTH sides.
+# A ZChip offset-16 word must be converted before calling this function.
+fn packed_score(signals: vec, bias: i64, weights: vec) -> i64:
+    return bias + zdot(signals, weights)

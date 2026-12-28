@@ -1,0 +1,9 @@
+# Resume only after two recent CPU readings at or below the ceiling.
+# Invalid readings and incomplete windows keep background work paused.
+fn can_resume(load: vec, ceiling: i64) -> i64:
+    if len(load) < 2 or ceiling < 0 or ceiling > 100:
+        return 0
+    for i in range(len(load) - 2, len(load)):
+        if load[i] < 0 or load[i] > ceiling:
+            return 0
+    return 1

@@ -3,7 +3,7 @@
 object @OBJECT@ {
     private val words = longArrayOf(@WORDS@)
     private data class Ins(val op:String, val d:Int, val a:Int, val b:Int, val imm:Long, val line:Int, val args:IntArray)
-    private class Fn(val count:Int, val size:Int) { val code = ArrayList<Ins>() }
+    private class Fn(val count:Int, val size:Int, val positions:Set<Int>) { val code = ArrayList<Ins>() }
     private val program = ArrayList<Fn>()
     private val names = HashMap<String,Int>()
     init {
@@ -12,7 +12,7 @@ object @OBJECT@ {
             val e = line.split(' ')
             if (e[0] == "fn") {
                 names[e[1]] = program.size
-                program.add(Fn(e[2].toInt(), e[3].toInt()))
+                program.add(Fn(e[2].toInt(), e[3].toInt(), e.drop(4).map { it.toInt() }.toSet()))
             } else {
                 program.last().code.add(Ins(e[0], e[1].toInt(), e[2].toInt(), e[3].toInt(),
                     e[4].toLong(), e[5].toInt(), IntArray(e.size-6) { e[it+6].toInt() }))
@@ -21,8 +21,24 @@ object @OBJECT@ {
     }
     private fun truth(x:Boolean) = if (x) 1L else 0L
 
-    @JvmStatic fun call(name:String, vararg values:Long):Long {
+    @JvmStatic fun call(name:String, vararg values:Long):Long = callWithVectors(name, values)
+
+    @JvmStatic fun callWithVectors(name:String, values:LongArray, vararg input:LongArray):Long {
         val entry = names[name] ?: throw IllegalArgumentException("Unknown ZMath function")
+        val target = program[entry]
+        require(input.size == target.positions.size && values.size == target.count - input.size) { "ZMath argument count" }
+        var remaining = 65536
+        val vectors = Array(input.size) { j ->
+            val v = input[j]
+            require(v.size <= remaining) { "ZMath vector size limit" }
+            remaining -= v.size
+            v.copyOf()
+        }
+        var scalar = 0
+        var vector = 0
+        val initial = LongArray(target.count) { k ->
+            if (k in target.positions) (vector++).toLong() else values[scalar++]
+        }
         var budget = 1000000
         fun run(index:Int, args:LongArray, depth:Int):Long {
             val fn = program[index]
@@ -51,6 +67,12 @@ object @OBJECT@ {
                 val x=r[i.a]
                 val y=r[i.b]
                 r[i.d] = when(i.op) {
+                    "load" -> {
+                        val v=vectors[x.toInt()]
+                        require(y >= 0L && y < v.size.toLong()) { "ZMath vector index out of range at line "+i.line }
+                        v[y.toInt()]
+                    }
+@DOT@                    "len" -> vectors[x.toInt()].size.toLong()
                     "move" -> x
                     "neg" -> -x
                     "inv" -> x.inv()
@@ -111,6 +133,6 @@ object @OBJECT@ {
                 }
             }
         }
-        return run(entry,values,0)
+        return run(entry,initial,0)
     }
 }

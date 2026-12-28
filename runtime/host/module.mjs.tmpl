@@ -13,7 +13,7 @@ for (const line of `@CODE@`.split('\n')) {
     const [op,...fields] = line.split(' ')
     if (op === 'fn') {
         names.set(fields[0],program.length)
-        program.push({ count:Number(fields[1]), size:Number(fields[2]), code:[] })
+        program.push({ count:Number(fields[1]), size:Number(fields[2]), positions:new Set(fields.slice(3).map(Number)), code:[] })
     } else {
         const [d,a,b,imm,src,...extra] = fields
         program[program.length-1].code.push([op,+d,+a,+b,BigInt(imm),+src,extra.map(Number)])
@@ -28,6 +28,21 @@ function input(x) {
 // The exact interface always returns BigInt, even for small results.
 export function zmathCall(name,...args) {
     if (!names.has(name)) throw new RangeError('Unknown ZMath function')
+    const entry = names.get(name)
+    const {count, positions} = program[entry]
+    if (args.length !== count) throw new RangeError('ZMath argument count')
+    const vectors = []
+    let remaining = 65536
+    const values = args.map((arg,pos) => {
+        if (!positions.has(pos)) return input(arg)
+        if (!Array.isArray(arg) && !(arg instanceof BigInt64Array)) throw new RangeError('Expected integer vector')
+        const n = arg.length
+        if (!Number.isSafeInteger(n) || n < 0 || n > remaining) throw new RangeError('ZMath vector size limit')
+        remaining -= n
+        const copy = []
+        for (let i=0; i<n; i++) copy.push(input(arg[i]))
+        return BigInt(vectors.push(copy)-1)
+    })
     let budget = 1000000
     function run(index,values,depth) {
         const {count,size,code}=program[index]
@@ -52,6 +67,10 @@ export function zmathCall(name,...args) {
                     if (!x) throw new RangeError('ZMath '+op+' failed at line '+line)
                     continue
                 case 'const': v=imm; break
+                case 'load':
+                    if (y < 0n || y >= vectors[x].length) throw new RangeError('ZMath vector index out of range at line '+line)
+                    v=vectors[x][y]; break
+@DOT@                case 'len': v=BigInt(vectors[x].length); break
                 case 'move': v=x; break
                 case 'neg': v=-x; break
                 case 'inv': v=~x; break
@@ -113,7 +132,7 @@ export function zmathCall(name,...args) {
             r[d]=i64(v)
         }
     }
-    return run(names.get(name),args.map(input),0)
+    return run(entry,values,0)
 }
 
 // Use this only for small integer results. A wide value never silently rounds.

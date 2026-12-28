@@ -1,0 +1,17 @@
+            elif op in ("dot", "zdot"):
+                left, right = vectors[x], vectors[y]
+                if len(left) != len(right):
+                    raise ValueError(f"ZMath {op} requires equal lengths at line {line}")
+                budget -= len(left)
+                if budget < 0:
+                    raise ValueError("ZMath step limit")
+                v = 0
+                for a_word, b_word in zip(left, right):
+                    if op == "zdot":
+                        if a_word not in _TABLE or b_word not in _TABLE:
+                            raise ValueError(f"Invalid V14 word at line {line}")
+                        a_word = _TABLE[a_word]
+                        b_word = _TABLE[b_word]
+                        if a_word >= 16: a_word -= 32
+                        if b_word >= 16: b_word -= 32
+                    v += a_word * b_word

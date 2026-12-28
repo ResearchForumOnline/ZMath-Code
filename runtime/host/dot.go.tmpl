@@ -1,0 +1,20 @@
+            case "dot", "zdot":
+                left,right:=vectors[x],vectors[y]
+                if len(left)!=len(right) {return 0,fmt.Errorf("ZMath %s requires equal lengths at line %d",i.op,i.line)}
+                budget-=len(left)
+                if budget<0 {return 0,errors.New("ZMath step limit")}
+                for k,aWord:=range left {
+                    bWord:=right[k]
+                    if i.op=="zdot" {
+                        pa,pb:=-1,-1
+                        for payload,word:=range zmathWords {
+                            if word==aWord {pa=payload}
+                            if word==bWord {pb=payload}
+                        }
+                        if pa<0 || pb<0 {return 0,fmt.Errorf("invalid V14 word at line %d",i.line)}
+                        if pa>=16 {pa-=32}
+                        if pb>=16 {pb-=32}
+                        aWord,bWord=int64(pa),int64(pb)
+                    }
+                    v+=aWord*bWord
+                }

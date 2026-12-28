@@ -53,7 +53,7 @@ fn main() -> i64:
 func TestHostOutput(t *testing.T) {
 	const src = "# private comment stays in source\nfn main(a: i64) -> i64:\n    return unv14(v14(a))\n"
 	p := mustProgram(t, src)
-	for _, name := range []string{"score.py", "score.mjs", "Score.kt"} {
+	for _, name := range []string{"score.py", "score.mjs", "Score.kt", "score.go"} {
 		data, err := hostSource(p, name)
 		if err != nil || bytes.Contains(data, []byte("private comment")) || bytes.Contains(data, []byte("@CODE@")) || !bytes.Contains(data, []byte("ZMath Code "+version)) {
 			t.Fatal(name, err)
@@ -83,7 +83,9 @@ func TestHostOutput(t *testing.T) {
 	for _, bad := range []string{
 		"fn main():\n    print(42)\n",
 		"fn main(a: f64) -> f64:\n    return a\n",
-		"fn main(a: vec) -> i64:\n    return len(a)\n",
+		"fn main(a: vec) -> i64:\n    a[0] = 4\n    return len(a)\n",
+		"fn main() -> i64:\n    let a = zeros(2)\n    return len(a)\n",
+		"fn bad(a: vec):\n    a[0] += 1\nfn main(v: vec):\n    bad(v)\n",
 		"fn main(a: i64) -> i64:\n    return mirror(a)\n",
 		"fn main():\n    clear()\n",
 	} {
@@ -97,5 +99,19 @@ func TestHostOutput(t *testing.T) {
 	}
 	if _, err := hostSource(&program{}, "m.mjs"); err == nil {
 		t.Fatal("empty program")
+	}
+}
+
+func TestHostVectorReductions(t *testing.T) {
+	plain := mustProgram(t, "fn main(a: vec) -> i64:\n    return len(a)\n")
+	dot := mustProgram(t, "fn main(a: vec, b: vec) -> i64:\n    return dot(a, b) + zdot(a, b)\n")
+	for _, name := range []string{"score.py", "score.mjs", "Score.kt", "score.go"} {
+		for p, want := range map[*program]bool{plain: false, dot: true} {
+			data, err := hostSource(p, name)
+			if err != nil || bytes.Contains(data, []byte("@DOT@")) ||
+				bytes.Contains(data, []byte("requires equal lengths")) != want {
+				t.Fatalf("unexpected reduction handler in %s (want %t): %v", name, want, err)
+			}
+		}
 	}
 }

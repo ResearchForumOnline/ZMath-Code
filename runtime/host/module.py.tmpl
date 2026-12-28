@@ -11,7 +11,7 @@ def _parse(data):
     for line in data.splitlines():
         op, *parts = line.split()
         if op == "fn":
-            program.append((parts[0], int(parts[1]), int(parts[2]), []))
+            program.append((parts[0], int(parts[1]), int(parts[2]), [], frozenset(map(int, parts[3:]))))
         else:
             d, a, b, imm, src, *args = map(int, parts)
             program[-1][3].append((op, d, a, b, imm, src, args))
@@ -30,13 +30,31 @@ def zmath_call(name, *args):
     """Run an embedded ZMath integer function. No external runtime or files."""
     if type(name) is not str or name not in _INDEX:
         raise ValueError("Unknown ZMath function")
-    if any(type(x) is not int or x < -_SIGN or x >= _SIGN for x in args):
-        raise ValueError("Expected signed 64-bit integers")
+    def integer(x):
+        if type(x) is not int or x < -_SIGN or x >= _SIGN:
+            raise ValueError("Expected signed 64-bit integers")
+        return x
+
+    entry = _INDEX[name]
+    _, arity, _, _, positions = _PROGRAM[entry]
+    if len(args) != arity:
+        raise ValueError("ZMath argument count")
+    values, vectors = [], []
+    remaining = 65536
+    for pos, arg in enumerate(args):
+        if pos not in positions:
+            values.append(integer(arg))
+            continue
+        if type(arg) not in (list, tuple) or len(arg) > remaining:
+            raise ValueError("Expected integer vectors with at most 65536 elements total")
+        remaining -= len(arg)
+        values.append(len(vectors))
+        vectors.append(tuple(map(integer, arg)))
     budget = 1000000
 
     def run(index, values, depth):
         nonlocal budget
-        _, count, size, code = _PROGRAM[index]
+        _, count, size, code, _ = _PROGRAM[index]
         if len(values) != count or depth >= 64:
             raise ValueError("ZMath argument count or call-depth limit")
         r = list(values) + [0]*(size-count)
@@ -61,7 +79,12 @@ def zmath_call(name, *args):
             if op in ("step", "assert"):
                 if not x: raise ValueError(f"ZMath {op} failed at line {line}")
                 continue
-            if op == "move": v = x
+            if op == "load":
+                if not 0 <= y < len(vectors[x]):
+                    raise ValueError(f"ZMath vector index out of range at line {line}")
+                v = vectors[x][y]
+@DOT@            elif op == "len": v = len(vectors[x])
+            elif op == "move": v = x
             elif op == "neg": v = -x
             elif op == "inv": v = ~x
             elif op == "not": v = int(x == 0)
@@ -109,4 +132,4 @@ def zmath_call(name, *args):
                 v = next((i for i,w in enumerate(_WORDS) if (w^x).bit_count() <= 2), -1) if 0 <= x < 16384 else -1
             else: raise ValueError("Invalid ZMath operation")
             r[d] = _i64(v)
-    return run(_INDEX[name], args, 0)
+    return run(entry, values, 0)

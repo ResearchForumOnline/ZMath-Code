@@ -5,11 +5,16 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.11'
+version='0.1.12'
 subprocess.run([sys.executable,'tools/vsix.py'],check=True)
 extension=out/f'zmath-code-{version}.vsix'
 shutil.copyfile(base/'dist'/extension.name,extension)
 artifacts=[extension]
+def portable_order(paths):
+    # Path comparisons are case-insensitive on Windows. Sort the original
+    # components as strings so every host writes the same archive order.
+    return sorted(paths, key=lambda p: p.relative_to(base).parts)
+
 for system in ['windows','linux','darwin']:
     for arch in ['amd64','arm64']:
         label=f'zmath-{version}-{system}-{arch}'
@@ -30,11 +35,11 @@ for system in ['windows','linux','darwin']:
         for name in ['NOTICE','LICENSE','LICENSE-GO','LICENSE-SYS','LICENSE-TERM','README.md','PRIVACY.md','AGENTS.md']:
             files.append(base/name)
         for folder in ['examples','bindings','docs','data']:
-            files.extend(sorted(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts','.c')))
+            files.extend(portable_order(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts','.c')))
         # Include the local package descriptors alongside their ZMath sources.
-        files.extend(sorted((base/'examples').glob('*/zmath.json')))
+        files.extend(portable_order((base/'examples').glob('*/zmath.json')))
         files.extend([base/'docs/mirrors.html',base/'models/digit.zm',base/'models/optdigits.v14'])
-        files.extend(sorted((base/'circuits').glob('*.zq')))
+        files.extend(portable_order((base/'circuits').glob('*.zq')))
         items=[(p,str(Path(label)/(p.name if p in (exe,runner) else p.relative_to(base))).replace('\\','/')) for p in files]
         if system=='windows':
             result=out/(label+'.zip')
