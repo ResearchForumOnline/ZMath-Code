@@ -1,0 +1,123 @@
+# Orbit Spritz / deterministic 60 Hz game kernel.
+# A turn has 3600 units. Each lap has six gates, with an open launch arc.
+# The player changes between radial tracks 0 and 1000 in seven ticks.
+# The output is a single immutable 60-bit word. Browser hosts pass BigInt.
+#
+# bit     field                      bit      field
+#  0..14  accumulated angle           31..35  stars
+# 15..24  radius along lane change    36..40  streak
+# 25..30  next gate, zero based       41..42  hearts
+# 43..55  score                       56..57  last event
+# 58..59  result
+
+fn boot() -> i64:
+    return (1000 << 15) | (3 << 41)
+
+fn gate_angle(index: i64) -> i64:
+    assert(index >= 0 and index < 36)
+    return 450 + 600 * index
+
+# Valid V14 code words determine the course. The two gates in each pair
+# have opposite lanes, avoiding long unplayable runs or a motionless win.
+# Low bit = star lane, second bit = a thorn on the opposite track.
+fn gate(index: i64, seed: i64) -> i64:
+    assert(seed >= 0 and seed < 32 and index >= 0 and index < 36)
+    if index == 0:
+        return 1
+    if index == 1:
+        return 0
+    let pair = index // 2
+    let word = v14((pair * 11 + seed * 7 + 3) % 32)
+    let outer = ((word >> 3) ^ (word >> 8) ^ index) & 1
+    let thorn = 0
+    if index % 3 == 2 or index >= 6 and (word + index) % 3 != 0:
+        thorn = 2
+    return outer | thorn
+
+fn approach(radius: i64, target: i64) -> i64:
+    assert(radius >= 0 and radius <= 1000)
+    assert(target == 0 or target == 1)
+    if target == 1:
+        if radius > 850:
+            return 1000
+        return radius + 150
+    if radius < 150:
+        return 0
+    return radius - 150
+
+# Star, thorn and clear-miss windows are evaluated at every fixed tick.
+# Each gate resolves only once even if the player reverses on contact.
+fn contact(delta: i64, radius: i64, layout: i64) -> i64:
+    assert(radius >= 0 and radius <= 1000 and layout >= 0 and layout <= 3)
+    if delta > 68:
+        return 3
+    if delta < -68:
+        return 0
+    let gap = radius
+    if (layout & 1) == 1:
+        gap = 1000 - radius
+    if gap <= 340:
+        return 1
+    if (layout & 2) != 0 and gap >= 720 and delta >= -54 and delta <= 54:
+        return 2
+    return 0
+
+fn award(streak: i64) -> i64:
+    assert(streak >= 1 and streak <= 24)
+    if streak >= 6:
+        return 200
+    return 80 + 20 * streak
+
+# action = 0 on the inner orbit, 1 on the outer orbit.
+# event 0 = none, 1 = star, 2 = thorn, 3 = miss.
+# result 0 = live, 1 = win, 2 = hull lost, 3 = laps exhausted.
+fn tick(state: i64, action: i64, seed: i64) -> i64:
+    assert(state >= 0 and state < (1 << 60))
+    assert(action >= 0 and action <= 1 and seed >= 0 and seed < 32)
+    if (state >> 58) != 0:
+        return state
+    let angle = state & 32767
+    let radius = (state >> 15) & 1023
+    let next = (state >> 25) & 63
+    let stars = (state >> 31) & 31
+    let streak = (state >> 36) & 31
+    let hearts = (state >> 41) & 3
+    let score = (state >> 43) & 8191
+    assert(next < 36 and stars < 24 and streak <= stars and hearts > 0)
+    let speed = 8 + next // 6
+    angle += speed
+    radius = approach(radius, action)
+    let event = contact(angle - gate_angle(next), radius, gate(next, seed))
+    if event != 0:
+        next += 1
+        if event == 1:
+            stars += 1
+            streak += 1
+            score += award(streak)
+            assert(score >= 0 and score <= 8191)
+        else:
+            streak = 0
+            if event == 2:
+                hearts -= 1
+    let result = 0
+    if stars == 24:
+        result = 1
+    if hearts == 0:
+        result = 2
+    if next == 36 and result == 0:
+        result = 3
+    let word = angle | (radius << 15) | (next << 25) | (stars << 31)
+    word = word | (streak << 36) | (hearts << 41) | (score << 43)
+    return word | (event << 56) | (result << 58)
+
+fn main() -> i64:
+    assert(approach(920, 1) == 1000 and approach(40, 0) == 0)
+    assert(gate(0, 7) == 1 and gate(1, 7) == 0)
+    assert(contact(-69, 1000, 1) == 0 and contact(-68, 1000, 1) == 1)
+    assert(contact(0, 1000, 2) == 2 and contact(69, 0, 3) == 3)
+    assert(award(1) == 100 and award(24) == 200)
+    let s = boot()
+    for i in range(48):
+        s = tick(s, 1, 7)
+    assert(((s >> 31) & 31) == 1 and ((s >> 43) & 8191) == 100)
+    return 1

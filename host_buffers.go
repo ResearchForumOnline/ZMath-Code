@@ -9,7 +9,8 @@ import (
 )
 
 // Host-owned typed memory. Only the bound scalar operation is exposed.
-// Every size and stride below counts elements, never bytes.
+// Sizes and strides count storage elements. The v14le carrier is a
+// byte span with a logical word index, four words per seven bytes.
 type bufferPort struct {
 	storage, ctype, zmtype string
 	matrix, write          bool
@@ -25,6 +26,12 @@ func checkedBuffer(f function, mode string) (bufferPort, error) {
 		b.ctype = "int" + storage[1:] + "_t"
 	case "v14":
 		b.ctype, b.zmtype = "uint16_t", "z5"
+	case "v14le":
+		if matrix || f.Params != 1 || f.Types[0] != "i64" || f.Result != "z5" {
+			return b, fmt.Errorf("emit-host: %s:v14le is read-only, use (i64) -> z5 on a linear byte span", f.Name)
+		}
+		b.ctype, b.zmtype = "uint8_t", "z5"
+		return b, nil
 	case "f16", "bf16":
 		b.ctype, b.zmtype = "uint16_t", "f64"
 	case "f32":
@@ -58,6 +65,23 @@ func (w *headerWriter) bufferBody(f function, b bufferPort) {
 	buf := "ports->buf_" + f.Name
 	w.line("    if(s->fuel--<=0) return zmi_error(ZMH_BUDGET,%d);", line)
 	w.line("    if(!ports || !%s.data || %s.len>SIZE_MAX/sizeof(%s)) return zmi_error(ZMH_INPUT,%d);", buf, buf, b.ctype, line)
+	if b.storage == "v14le" {
+		// Check the representable group count before multiplying by 7. A
+		// final partial group needs only 2, 4 or 6 bytes. Adjacent bits can
+		// belong to another word and must never influence validation.
+		w.line("    const size_t n=%s.len;", buf)
+		w.line("    if(r0<0 || (uint64_t)r0/4>n/7) return zmi_error(ZMH_INDEX,%d);", line)
+		w.line("    const size_t group=(size_t)((uint64_t)r0/4)*7;")
+		w.line("    const unsigned bit=((unsigned)r0&3u)*14u, off=bit/8u, shift=bit&7u;")
+		w.line("    if(n-group<off+2u+(shift>2u)) return zmi_error(ZMH_INDEX,%d);", line)
+		w.line("    const uint8_t *p=%s.data+group+off;", buf)
+		w.line("    uint32_t bits=(uint32_t)p[0]|((uint32_t)p[1]<<8);")
+		w.line("    if(shift>2u) bits|=(uint32_t)p[2]<<16;")
+		w.line("    const int64_t word=(bits>>shift)&16383u;")
+		w.line("    if(zmi_rank(word)<0) return zmi_error(ZMH_V14,%d);", line)
+		w.line("    return zmi_integer(word);")
+		return
+	}
 	value := "r1"
 	if b.matrix {
 		value = "r2"

@@ -115,7 +115,7 @@ func headerSource(p *program, out string, bindings []string) (data []byte, err e
 		w.line("%s;", w.signature(k, f))
 	}
 	for k, f := range p.Funcs {
-		w.body(k, f)
+		w.body(p, k, f)
 		w.public(k, f)
 		if w.Len() > 8<<20 {
 			return nil, fmt.Errorf("emit-host: generated module exceeds 8 MiB")
@@ -209,7 +209,7 @@ func (w *headerWriter) public(k int, f function) {
 	w.line("}")
 }
 
-func (w *headerWriter) body(k int, f function) {
+func (w *headerWriter) body(p *program, k int, f function) {
 	w.line("%s {", w.signature(k, f))
 	w.line("    if(depth>=64) return zmi_error(ZMH_DEPTH,%d);", f.Code[0].Line)
 	if len(w.bound) > 0 {
@@ -272,6 +272,9 @@ func (w *headerWriter) body(k int, f function) {
 	for pc, i := range f.Code {
 		if targets[pc] {
 			w.line("L%d:", pc)
+			if loop, ok := w.dotLoop(f, pc); ok {
+				w.dotPrefix(p, loop)
+			}
 		}
 		w.line("    if(s->fuel--<=0) return zmi_error(ZMH_BUDGET,%d);", i.Line)
 		w.instruction(f, i)

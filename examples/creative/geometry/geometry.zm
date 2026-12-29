@@ -1,0 +1,228 @@
+# ZMath Code 0.1.15 | Signed Q8 geometry. Integer units only.
+# World coordinates in ticks, 256 ticks per unit. Axis indices 0, 1, 2.
+# Camera looks along +Z, +Y upwards. Pixel Y increases downwards.
+# Prefix g_ denotes internal helpers. No mutable global state.
+
+fn geo_scale() -> i64:
+    return 256
+
+fn g_check3(x: i64, y: i64, z: i64, bound: i64):
+    assert(bound>=0 and bound<=4194304)
+    assert(x>=-bound and x<=bound)
+    assert(y>=-bound and y<=bound)
+    assert(z>=-bound and z<=bound)
+
+fn g_abs(x: i64) -> i64:
+    assert(x>=-35184372088832 and x<=35184372088832)
+    return max(x,-x)
+
+# Positive denominator. Round once, nearest with half ties away from zero.
+fn g_round(n: i64, d: i64) -> i64:
+    assert(n>=-17592186044416 and n<=17592186044416)
+    assert(d>=1 and d<=4194304)
+    if n<0:
+        return -((-n+d//2)//d)
+    return (n+d//2)//d
+
+fn g_axis(axis: i64, x: i64, y: i64, z: i64) -> i64:
+    assert(axis>=0 and axis<=2)
+    if axis==0:
+        return x
+    if axis==1:
+        return y
+    return z
+
+# Blend coordinates directly. Rounding the delta would break signed ties.
+fn geo_lerp(a: i64, b: i64, t: i64) -> i64:
+    g_check3(a,b,0,2097152)
+    assert(t>=0 and t<=256)
+    return g_round(a*(256-t)+b*t,256)
+
+fn geo_smooth(t: i64) -> i64:
+    assert(t>=0 and t<=256)
+    return g_round(t*t*(768-2*t),65536)
+
+fn geo_dot(ax: i64, ay: i64, az: i64, bx: i64, by: i64, bz: i64) -> i64:
+    g_check3(ax,ay,az,2097152)
+    g_check3(bx,by,bz,2097152)
+    return g_round(ax*bx+ay*by+az*bz,256)
+
+fn geo_cross(axis: i64, ax: i64, ay: i64, az: i64, bx: i64, by: i64, bz: i64) -> i64:
+    g_check3(ax,ay,az,2097152)
+    g_check3(bx,by,bz,2097152)
+    return g_round(g_axis(axis,ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx),256)
+
+fn geo_length(x: i64, y: i64, z: i64) -> i64:
+    g_check3(x,y,z,2097152)
+    let n=x*x+y*y+z*z
+    let lo=0
+    let hi=4194303
+    for step in range(22):
+        let mid=(lo+hi+1)//2
+        if mid*mid<=n:
+            lo=mid
+        else:
+            hi=mid-1
+    if n-lo*lo>lo:
+        return lo+1
+    return lo
+
+# Compare half-tick boundaries squared so even (1,1,1) normalizes correctly.
+# 511^2 * 3 * 2097152^2 < 2^62. No rounded length or float is used.
+fn geo_unit(axis: i64, x: i64, y: i64, z: i64) -> i64:
+    g_check3(x,y,z,2097152)
+    let n=x*x+y*y+z*z
+    assert(n>0)
+    let u=g_axis(axis,x,y,z)
+    let numerator=u*u*262144
+    let lo=0
+    let hi=256
+    for step in range(9):
+        if lo<hi:
+            let mid=(lo+hi+1)//2
+            let threshold=2*mid-1
+            if threshold*threshold*n<=numerator:
+                lo=mid
+            else:
+                hi=mid-1
+    if u<0:
+        return -lo
+    return lo
+
+# For each camera coordinate supply one normalized basis row.
+fn geo_view(x: i64, y: i64, z: i64, ex: i64, ey: i64, ez: i64, rx: i64, ry: i64, rz: i64) -> i64:
+    g_check3(x,y,z,1048576)
+    g_check3(ex,ey,ez,1048576)
+    g_check3(rx,ry,rz,256)
+    let norm=rx*rx+ry*ry+rz*rz
+    assert(norm>=65025 and norm<=66049)
+    return geo_dot(x-ex,y-ey,z-ez,rx,ry,rz)
+
+fn g_screen(extent: i64, focal: i64):
+    assert(extent>=1 and extent<=65536)
+    assert(focal>=1 and focal<=65536)
+
+fn geo_px(x: i64, depth: i64, width: i64, focal: i64) -> i64:
+    g_check3(x,depth,0,4194304)
+    g_screen(width,focal)
+    assert(depth>0)
+    return width//2+g_round(x*focal,depth)
+
+fn geo_py(y: i64, depth: i64, height: i64, focal: i64) -> i64:
+    g_check3(y,depth,0,4194304)
+    g_screen(height,focal)
+    assert(depth>0)
+    return height//2-g_round(y*focal,depth)
+
+# Reconstruct a point on the pixel centre ray at the requested depth.
+fn geo_from_px(pixel: i64, depth: i64, width: i64, focal: i64) -> i64:
+    g_screen(width,focal)
+    assert(pixel>=0 and pixel<width and depth>=1 and depth<=4194304)
+    return g_round((pixel-width//2)*depth,focal)
+
+fn geo_from_py(pixel: i64, depth: i64, height: i64, focal: i64) -> i64:
+    g_screen(height,focal)
+    assert(pixel>=0 and pixel<height and depth>=1 and depth<=4194304)
+    return g_round((height//2-pixel)*depth,focal)
+
+# Round to the same pixels as geo_px and geo_py. Reject depth first.
+# 0 visible, side mask left 1 right 2 top 4 bottom 8, near 16, far 17.
+fn geo_clip(x: i64, y: i64, z: i64, width: i64, height: i64, focal: i64, near: i64, far: i64) -> i64:
+    g_check3(x,y,z,4194304)
+    g_screen(width,focal)
+    g_screen(height,focal)
+    assert(near>=1 and far>=near and far<=4194304)
+    if z<near:
+        return 16
+    if z>far:
+        return 17
+    let col=geo_px(x,z,width,focal)
+    let row=geo_py(y,z,height,focal)
+    let mask=0
+    if col<0:
+        mask=mask+1
+    if col>=width:
+        mask=mask+2
+    if row<0:
+        mask=mask+4
+    if row>=height:
+        mask=mask+8
+    return mask
+
+# Optional V14 interchange. An impossible side pair is not a clip result.
+fn g_clip_valid(code: i64):
+    assert(code>=0 and code<=17)
+    assert((code&3)!=3 and (code&12)!=12)
+
+fn geo_clip_word(code: i64) -> i64:
+    g_clip_valid(code)
+    return v14(code)
+
+fn geo_read_clip(word: i64) -> i64:
+    assert(valid14(word))
+    let code=unv14(word)
+    g_clip_valid(code)
+    return code
+
+fn g_box(x0: i64, y0: i64, z0: i64, x1: i64, y1: i64, z1: i64):
+    g_check3(x0,y0,z0,1048576)
+    g_check3(x1,y1,z1,1048576)
+    assert(x0<=x1 and y0<=y1 and z0<=z1)
+
+# Closed bounds. Zero size and face, edge or corner contact count as hits.
+fn geo_sphere_box(x: i64, y: i64, z: i64, radius: i64, x0: i64, y0: i64, z0: i64, x1: i64, y1: i64, z1: i64) -> i64:
+    g_box(x0,y0,z0,x1,y1,z1)
+    g_check3(x,y,z,1048576)
+    assert(radius>=0 and radius<=2097152)
+    let dx=x-min(x1,max(x0,x))
+    let dy=y-min(y1,max(y0,y))
+    let dz=z-min(z1,max(z0,z))
+    if dx*dx+dy*dy+dz*dz<=radius*radius:
+        return 1
+    return 0
+
+# Exact separating-axis test. Doubled midpoint, direction and box half-extent
+# avoid division. Handles a stationary point or a zero-thickness wall.
+fn geo_segment_box(ax: i64, ay: i64, az: i64, bx: i64, by: i64, bz: i64, x0: i64, y0: i64, z0: i64, x1: i64, y1: i64, z1: i64) -> i64:
+    g_box(x0,y0,z0,x1,y1,z1)
+    g_check3(ax,ay,az,1048576)
+    g_check3(bx,by,bz,1048576)
+    let dx=bx-ax
+    let dy=by-ay
+    let dz=bz-az
+    let mx=ax+bx-x0-x1
+    let my=ay+by-y0-y1
+    let mz=az+bz-z0-z1
+    let sx=x1-x0
+    let sy=y1-y0
+    let sz=z1-z0
+    if g_abs(mx)>sx+g_abs(dx) or g_abs(my)>sy+g_abs(dy) or g_abs(mz)>sz+g_abs(dz):
+        return 0
+    if g_abs(my*dz-mz*dy)>sy*g_abs(dz)+sz*g_abs(dy):
+        return 0
+    if g_abs(mz*dx-mx*dz)>sz*g_abs(dx)+sx*g_abs(dz):
+        return 0
+    if g_abs(mx*dy-my*dx)>sx*g_abs(dy)+sy*g_abs(dx):
+        return 0
+    return 1
+
+# Selected coordinate of the first contact along a segment, in Q8 ticks.
+# The reversed segment gives the exit. Pass only intersecting segments.
+# Compare fractions exactly, rounding only the final signed coordinate.
+fn geo_entry(axis: i64, ax: i64, ay: i64, az: i64, bx: i64, by: i64, bz: i64, x0: i64, y0: i64, z0: i64, x1: i64, y1: i64, z1: i64) -> i64:
+    assert(geo_segment_box(ax,ay,az,bx,by,bz,x0,y0,z0,x1,y1,z1))
+    let numerator = 0
+    let denominator = 1
+    for i in range(3):
+        let start = g_axis(i,ax,ay,az)
+        let velocity = g_axis(i,bx,by,bz)-start
+        let distance = g_axis(i,x0,y0,z0)-start
+        if velocity<0:
+            velocity = -velocity
+            distance = start-g_axis(i,x1,y1,z1)
+        if velocity>0 and distance*denominator>velocity*numerator:
+            numerator = distance
+            denominator = velocity
+    let a = g_axis(axis,ax,ay,az)
+    let b = g_axis(axis,bx,by,bz)
+    return g_round(a*(denominator-numerator)+b*numerator,denominator)

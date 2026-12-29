@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111238">
+<title>Orbit Spritz · ZMath Arcade</title>
+<link rel="stylesheet" href="orbit.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-22 24 24)">
+        <circle cx="24" cy="24" r="14.8" fill="#a49aff"/><path fill="#ddd6ff" d="M12 24c0-10 12-17 21-9-9-4-18 1-21 9Z"/>
+        <path d="M10 19C-9 23 3 32 23 32S56 23 38 19" fill="none" stroke="#1a1645" stroke-width="6"/>
+        <path d="M10 19C-9 23 3 30 23 30S56 23 38 19" fill="none" stroke="#fbf3ff" stroke-width="3.7" stroke-linecap="round"/>
+        <path fill="#ffe782" d="m39 5 1.6 3.7 3.7 1.6-3.7 1.4-1.6 3.8-1.4-3.8-3.8-1.4 3.8-1.6Z"/></g>
+      </svg>
+      <span class="largeBrand">ZMath <b>Arcade</b></span><span class="smallBrand">Orbit <b>Spritz</b></span>
+    </div>
+    <nav aria-label="Game controls">
+      <button class="tool" type="button" id="sound" aria-pressed="false" aria-label="Turn sound on" title="Sound (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4Z"/><path class="off" d="m16 10 4 4m0-4-4 4"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+      </button>
+      <button class="tool" type="button" id="pause" aria-label="Pause" title="Pause (P)" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M8.5 6v12m7-12v12" stroke-width="3.6"/><path class="on" d="M8 5v14l11-7Z" fill="currentColor"/></svg>
+      </button>
+      <button class="tool" type="button" id="retry" aria-label="Restart run" title="Restart (R)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.1 9.2a7.5 7.5 0 1 1 .5 6.5M5 4.6v5.1h5.1"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro" aria-label="Flight controls">
+      <h1 aria-label="Orbit Spritz">
+        <svg class="title" viewBox="0 0 398 202" role="img" aria-hidden="true">
+          <defs>
+            <g id="topLetters">
+              <path d="M38 14C6 14 4 76 35 76S70 14 38 14Z"/>
+              <path d="M86 75V15h17c31 0 29 33 3 33H90m14 2 21 25"/>
+              <path d="M153 15h19c26 0 25 29 2 29h-21m0-29v60h23c28 0 25-31-2-31"/>
+              <path d="M222 15v60M250 15h47m-23 2v58"/>
+            </g>
+            <g id="btmLetters">
+              <path d="M54 15C35 5 16 12 16 26c0 19 41 11 40 31-1 16-25 20-42 9"/>
+              <path d="M84 73V12h18c30 0 29 35 1 35H85"/>
+              <path d="M149 73V12h17c32 0 30 34 5 34h-21m16 1 22 26"/>
+              <path d="M216 12v61M244 12h43m-21 0v61"/>
+              <path d="M312 12h42l-43 61h45"/>
+            </g>
+            <linearGradient id="citrus" gradientUnits="userSpaceOnUse" x1="0" x2="10" y1="0" y2="78">
+              <stop stop-color="#fff69a"/><stop offset=".52" stop-color="#ffdd60"/><stop offset="1" stop-color="#ffb744"/>
+            </linearGradient>
+          </defs>
+          <g transform="translate(9 14) rotate(-5 189 92) skewX(-6)" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="19">
+            <g transform="translate(3 1) scale(1.08 1)">
+              <use href="#topLetters" transform="translate(0 6)" stroke="#9075ee"/>
+              <use href="#topLetters" stroke="#fffaf4"/>
+            </g>
+            <g transform="translate(6 93)">
+              <use href="#btmLetters" transform="translate(0 7)" stroke="#ff7138"/>
+              <use href="#btmLetters" stroke="url(#citrus)"/>
+            </g>
+          </g>
+          <path fill="#62f8d8" d="m359 9 5.4 16 15.6 6-15.6 5.3L359 53l-5.4-16.7L338 31l15.6-6Z"/>
+          <path fill="#fff9ef" d="m383 4 2.3 7.4 7.2 2.5-7.2 2.6L383 24l-2.7-7.5-7.2-2.6 7.2-2.5Z"/>
+          <path fill="#ffcc68" d="m369 58 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+        </svg>
+      </h1>
+      <div id="brief">
+        <p id="message">Catch <strong>24 stars</strong> in six laps.<br>Switch rings to dodge the <em>spikes.</em></p>
+      </div>
+      <button class="primary" id="action" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 4c0-1.4 1.5-2.1 2.6-1.4l13 8a1.7 1.7 0 0 1 0 2.8l-13 8C7.5 22.1 6 21.4 6 20Z"/><path class="change" d="M3 7h16l-4-4m6 14H5l4 4"/></svg>
+        <span id="actionText">Launch</span><kbd>Space</kbd>
+      </button>
+      <div class="hint" id="hint">Tap the orbit or press Space to switch.</div>
+    </section>
+
+    <section class="arena" aria-label="Orbit Spritz game">
+      <div class="display">
+        <div class="scoreboard" aria-label="Score"><small>Score</small><b id="score">0000</b></div>
+        <div class="progress" aria-label="Stars caught">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M17.6 4.9q2.4-5.4 4.8 0l4.6 8.6 9.2 1.5q5.2.8 1.3 4.9L31 26l1.6 9.5q.8 4.8-3.8 2.3L20 33.1l-8.8 4.7q-4.6 2.5-3.8-2.3L9 26l-6.5-6.1Q-1.4 15.8 3.8 15l9.2-1.5Z" fill="#ffdc55"/><path d="m9 18 7-1 3-7" stroke="#fff8c3" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
+          <b id="stars">0</b><span>/ 24</span>
+        </div>
+        <div id="lives" aria-label="3 hearts remaining">
+          <svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 28C8 22 1 16 1 9 1 1 11-2 16 5 21-2 31 1 31 9c0 7-7 13-15 19Z"/><path d="M6 10c0-2 1-4 3-4" stroke="#fff1f7" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+        </div>
+      </div>
+      <div class="field">
+        <canvas id="game" aria-label="Fly clockwise. Catch yellow stars, avoid pink spikes. Press Space or tap to change rings."></canvas>
+        <div class="notice" id="notice" hidden><div><b id="outcome"></b><span id="outcomeDetail"></span></div></div>
+      </div>
+      <div class="lap">
+        <span id="lap">Lap 1 / 6</span>
+        <div class="dots" aria-hidden="true"><i class="lit"></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="best">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0Zm0 2H3q0 6 5 6m9-6h4q0 6-5 6m-4 3v4m-4 1h8"/></svg>
+      Best <b id="best">0000</b>
+    </div>
+    <div class="guide"><span><kbd>↑</kbd> Out</span><span><kbd>↓</kbd> In</span><span><kbd>P</kbd> Pause</span><span><kbd>R</kbd> Restart</span></div>
+    <span class="mobileFoot">ZMath Arcade</span>
+  </footer>
+</div>
+<div id="announce" role="status" class="sr"></div>
+<noscript>Open this page with JavaScript enabled to play Orbit Spritz.</noscript>
+<script src="orbit.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>

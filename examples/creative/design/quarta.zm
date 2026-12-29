@@ -1,0 +1,71 @@
+# Quarta. A solid vessel with fourfold symmetry and a hollow interior.
+# Fractions 0..10000, distances in micrometres, angles in millidegrees.
+# The integer sampler works in ZMath Code and its classic JavaScript host.
+
+fn ease(t: i64) -> i64:
+    assert(t >= 0 and t <= 10000)
+    return (t * t * (30000 - 2 * t) + 50000000) / 100000000
+
+fn transition(a: i64, b: i64, t: i64, begin: i64, end: i64) -> i64:
+    let u = (t - begin) * 10000 / (end - begin)
+    return a + (b - a) * ease(u) / 10000
+
+# Three axial silhouettes. Each joins at a point of zero slope.
+fn profile(t: i64, style: i64) -> i64:
+    assert(t >= 0 and t <= 10000 and style >= 0 and style <= 2)
+    if style == 0:
+        if t <= 4100:
+            return transition(6650, 10000, t, 0, 4100)
+        if t <= 8400:
+            return transition(10000, 6150, t, 4100, 8400)
+        return transition(6150, 7280, t, 8400, 10000)
+    if style == 1:
+        if t <= 2300:
+            return transition(6900, 5760, t, 0, 2300)
+        if t <= 9100:
+            return transition(5760, 10000, t, 2300, 9100)
+        return transition(10000, 9580, t, 9100, 10000)
+    if t <= 5600:
+        return transition(8380, 10000, t, 0, 5600)
+    return transition(10000, 8610, t, 5600, 10000)
+
+# The four arms share one periodic quadrant. Shoulder and ridge have
+# matching endpoint slopes, so the seam does not interrupt a flute.
+fn valley(step: i64, count: i64) -> i64:
+    let folded = step % count
+    if 2 * folded > count:
+        folded = count - folded
+    return ease((folded * 20000 + count / 2) / count)
+
+fn section(step: i64, count: i64, depth: i64, ribs: i64) -> i64:
+    assert(count > 0 and count <= 1024 and step >= 0 and step <= count)
+    assert(depth >= 0 and depth <= 27 and ribs >= 0 and ribs <= 32 and ribs % 4 == 0)
+    let arm = valley(step, count)
+    let fine = valley(step * (ribs / 4), count)
+    return 1000000 - depth * arm - 2 * fine
+
+# Leave a flat floor beneath the inner cavity and reserve half the
+# radial wall inset for the rounded lip at the requested height.
+fn floor_z(wall10: i64) -> i64:
+    assert(wall10 >= 20 and wall10 <= 60)
+    return 1000 + wall10 * 100
+
+fn ring_z(index: i64, count: i64, height: i64, wall10: i64) -> i64:
+    assert(height >= 90 and height <= 240 and count >= 4 and count <= 1024)
+    assert(index >= 0 and index <= count)
+    let start = floor_z(wall10)
+    let stop = height * 1000 - wall10 * 50
+    return start + (stop - start) * index / count
+
+fn radius(t: i64, diameter: i64, style: i64) -> i64:
+    assert(diameter >= 80 and diameter <= 170)
+    return diameter * 500 * profile(t, style) / 10000
+
+# Mix a linear turn and an eased turn. Both end at exactly the same phase.
+fn spin(t: i64, degrees: i64) -> i64:
+    assert(degrees >= -160 and degrees <= 160)
+    return degrees * (2 * t + ease(t)) / 30
+
+# Useful also as a standalone command-line check. Default mid-body radius.
+fn main() -> i64:
+    return radius(4100, 126, 0)

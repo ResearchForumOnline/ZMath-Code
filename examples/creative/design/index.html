@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quarta · ZMath Code</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<svg class="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+ <symbol id="v-reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+ <symbol id="v-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="v-play" viewBox="0 0 24 24"><path fill="currentColor" d="m7 4 13 8-13 8z"/></symbol>
+ <symbol id="v-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 4v16M17 4v16"/></symbol>
+ <symbol id="v-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="v-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+ <symbol id="v-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+ <symbol id="v-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="4.7" transform="rotate(-24 12 12)"/><circle cx="12" cy="12" r="6.5"/></symbol>
+ <symbol id="v-check" viewBox="0 0 24 24"><path d="m5 12 4 5L20 6"/></symbol>
+</defs></svg>
+<header>
+ <div class="brand">
+  <svg class="mark" viewBox="0 0 44 44" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.2"><path id="arm" d="M22 22C3 20 4 4 18 4c10 0 14 9 9 17"/><use href="#arm" transform="rotate(90 22 22)"/><use href="#arm" transform="rotate(180 22 22)"/><use href="#arm" transform="rotate(270 22 22)"/></g></svg>
+  <strong>Quarta</strong><span>ZMath Code</span>
+ </div>
+ <div class="actions">
+  <button id="reset" title="Restore Arc and the starting view" aria-label="Reset design"><svg><use href="#v-reset"/></svg><span>Reset</span></button>
+  <button id="export" aria-expanded="false" aria-controls="formats"><svg><use href="#v-down"/></svg>Export model</button>
+  <div id="formats" hidden>
+   <button id="stl"><b>Binary STL</b><small>Triangle mesh · mm</small></button>
+   <button id="obj"><b>Wavefront OBJ</b><small>Mesh + smooth normals</small></button>
+  </div>
+ </div>
+</header>
+<main>
+ <div class="workspace">
+  <section class="stage" id="stage" aria-label="Interactive 3D viewport">
+   <div id="shadow"></div>
+   <canvas id="model" tabindex="0" aria-label="3D preview. Use arrows to rotate, plus and minus to zoom, 0 to fit."></canvas>
+   <div class="title"><small id="number">Vessel 01</small><h1 id="name">Arc</h1></div>
+   <div class="modes group"><button id="solid" aria-pressed="true">Solid</button><button id="mesh" aria-pressed="false">Mesh</button></div>
+   <div class="tools">
+    <button id="spin" class="group" aria-pressed="false"><svg><use id="playicon" href="#v-play"/></svg><span id="playtext">Spin</span></button>
+    <div class="hint"><svg><use href="#v-orbit"/></svg>Drag to orbit <i></i> Scroll to zoom</div>
+    <div class="group zoom">
+      <button id="out" aria-label="Zoom out" title="Zoom out"><svg><use href="#v-minus"/></svg></button>
+      <button id="in" aria-label="Zoom in" title="Zoom in"><svg><use href="#v-plus"/></svg></button>
+      <button id="fit" aria-label="Fit model and restore view" title="Fit model and restore view"><svg><use href="#v-fit"/></svg></button>
+    </div>
+   </div>
+  </section>
+  <footer>
+    <div><small>Envelope</small><b id="dimensions"></b></div>
+    <div><small>Shell volume</small><b id="volume"></b></div>
+    <div><small>Triangles</small><b id="faces"></b></div>
+    <div class="seal"><svg><use href="#v-check"/></svg>Closed mesh</div>
+  </footer>
+ </div>
+ <aside aria-label="Vessel parameters">
+  <section>
+   <h2>Profile</h2>
+   <div id="profiles">
+    <button data-style="0" aria-pressed="true">
+     <svg viewBox="0 0 50 50"><path d="M13 7Q25 3 37 7C31 17 45 19 43 31Q42 38 37 44H13Q8 38 7 31C5 19 19 17 13 7Z"/><path d="M13 7Q25 11 37 7M20 44Q13 30 23 21T21 9M31 44Q26 37 31 28T29 9"/></svg>Arc
+    </button>
+    <button data-style="1" aria-pressed="false">
+     <svg viewBox="0 0 50 50"><path d="M4 9Q25 3 46 9C46 24 32 29 39 44H11C18 29 4 24 4 9Z"/><path d="M4 9Q25 15 46 9M19 44Q20 36 17 25T20 12M30 44Q29 36 34 24T30 12"/></svg>Bloom
+    </button>
+    <button data-style="2" aria-pressed="false">
+     <svg viewBox="0 0 50 50"><path d="M12 6Q25 2 38 6Q42 25 38 45H12Q8 25 12 6Z"/><path d="M12 6Q25 10 38 6M20 45Q11 34 22 21T20 8M30 45Q21 32 32 20T30 8"/></svg>Column
+    </button>
+   </div>
+  </section>
+  <section>
+   <h2>Dimensions <span>mm</span></h2>
+   <div class="row"><label for="height">Height</label><input type="range" id="height" min="90" max="240" step="1" value="168"><input type="number" id="n-height" aria-label="Height in millimetres"></div>
+   <div class="row"><label for="diameter">Diameter</label><input type="range" id="diameter" min="80" max="170" value="126"><input type="number" id="n-diameter" aria-label="Maximum diameter in millimetres"></div>
+   <div class="row"><label for="wall" title="Radial distance from exterior to inner wall">Wall inset</label><input type="range" id="wall" min="2" max="6" value="3.2" step="0.1"><input type="number" id="n-wall" aria-label="Radial wall inset in millimetres"></div>
+  </section>
+  <section>
+   <h2>Four-arm spiral</h2>
+   <div class="row"><label for="twist">Twist °</label><input type="range" id="twist" min="-160" max="160" value="108"><input type="number" id="n-twist" aria-label="Twist in degrees"></div>
+   <div class="row"><label for="depth">Depth %</label><input type="range" id="depth" min="0" max="27" value="24"><input type="number" id="n-depth" aria-label="Flute depth in percent"></div>
+   <div class="row"><label for="ribs">Fine ribs</label><input type="range" id="ribs" min="0" max="32" step="4" value="24"><input type="number" id="n-ribs" aria-label="Fine rib count"></div>
+  </section>
+  <section>
+   <h2>Glaze <span id="glaze">Lagoon</span></h2>
+   <div id="colors">
+    <button title="Lagoon" style="--clay:#18766d" aria-label="Lagoon" aria-pressed="true"></button>
+    <button title="Linen" style="--clay:#e2d4b9" aria-label="Linen" aria-pressed="false"></button>
+    <button title="Sienna" style="--clay:#bd5935" aria-label="Sienna" aria-pressed="false"></button>
+    <button title="Cobalt" style="--clay:#345199" aria-label="Cobalt" aria-pressed="false"></button>
+    <button title="Graphite" style="--clay:#444645" aria-label="Graphite" aria-pressed="false"></button>
+   </div>
+  </section>
+ </aside>
+</main>
+<div role="status" id="notice" hidden></div>
+<noscript>Enable JavaScript to generate the vessel locally.</noscript>
+<script src="quarta.js"></script>
+<script src="mesh.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

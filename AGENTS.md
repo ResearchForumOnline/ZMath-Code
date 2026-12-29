@@ -5,6 +5,10 @@ Read the user's main.zm before editing it. Keep their project intact.
 Write ordinary UTF-8 text with spaces for indentation. No downloads are needed for run or build.
 
 - zmath learn opens five beginner lessons. zmath shell keeps a practice draft. Use save NAME.zm to keep it.
+- zmath new game folder creates a game. Edit orbit.zm for game rules or arcade.js for presentation.
+- zmath new design folder creates a 3D editor. Edit quarta.zm for its geometry rules.
+- zmath new geometry folder supplies fixed-point math, projection and collision helpers.
+- Use zmath play folder on your own game or design and reload after edits. This runs the local HTML and JavaScript. Use zmath bundle folder -o NEW.html for an offline build. The main .zm source is listed in play.json. Keep generated JavaScript out of that file.
 - zmath new website folder creates a static website.
 - zmath new app folder creates a calculator with two integer inputs.
 - zmath new chip folder creates a working two-qubit and four-lane example.

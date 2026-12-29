@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crossing · ZMath Geometry</title>
+<link rel="stylesheet" href="crossing.css">
+</head>
+<body><main>
+<header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 11 20 2 36 11 36 29 20 38 4 29Z M4 11 20 20 36 11 M20 38V20" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M13 16L29 7M13 16V33" fill="none" stroke="#ffa466" stroke-width="3"/></svg>ZMath <span>Code</span></div><small>03 &nbsp; / &nbsp; GEOMETRY</small></header>
+<div class="intro"><div><p class="eyebrow">INTERACTIVE 3D</p><h1>Crossing</h1></div><p>A point can cross a wall in a single frame. Move its endpoint to see when a position check misses the collision.</p></div>
+<div class="frame"><section class="scene">
+<div class="caption"><strong>Perspective</strong><span>1 square = 1 unit</span></div>
+<canvas width="1520" height="920" id="view" aria-label="3D projection of the path from A to B through or around a translucent box"></canvas>
+<div class="legend"><span><i></i> Start A</span><span><i></i> End B</span><span><i></i> Contact</span></div>
+</section>
+<section class="panel">
+<div class="title"><h2>End position</h2><button id="reset">Reset</button></div>
+<div class="sliders">
+<label>X &nbsp; Travel <output for="x" id="vx"></output><input aria-label="X travel" type="range" id="x" min="-768" max="768" step="16" value="768"></label>
+<label>Y &nbsp; Height <output for="y" id="vy"></output><input aria-label="Y height" type="range" id="y" min="-256" max="576" step="16" value="0"></label>
+<label>Z &nbsp; Depth <output for="z" id="vz"></output><input aria-label="Z depth" type="range" id="z" min="-640" max="640" step="16" value="0"></label>
+</div>
+<h3>Try a trajectory</h3>
+<div class="buttons"><button data-xyz="768,0,0">Pass through</button><button data-xyz="64,64,0">Land inside</button><button data-xyz="704,512,640">Go around</button><button data-xyz="672,576,0">Graze</button></div>
+</section></div>
+<section class="report" aria-live="polite">
+<div>End position <b id="point">…</b></div><div>Entire path <b id="line">…</b></div><p id="why">Calculating geometry…</p>
+</section>
+<footer><span>EDITABLE SOURCE &nbsp; / &nbsp; geometry.zm</span><span>Q8 &nbsp; · &nbsp; 256 ticks per unit</span></footer>
+</main>
+<script src="geometry.js"></script>
+<script src="crossing.js"></script>
+</body></html>

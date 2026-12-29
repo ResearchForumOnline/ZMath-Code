@@ -4,7 +4,7 @@ Run a small transformer feed-forward block and a two-logit projection on your CP
 
 ## Run the example
 
-Work in a copy of this folder. If the starter already includes `block.h`, skip generation and compile directly. Otherwise use ZMath Code 0.1.13 or 0.1.14 with this exact binding list. The emitter expects a new output path.
+Work in a copy of this folder. If the starter already includes `block.h`, skip generation and compile directly. Otherwise use ZMath Code 0.1.13 or 0.1.15 with this exact binding list. The emitter expects a new output path.
 
 ~~~sh
 zmath emit-host block.zm -o block.h --bind "activation:f32,gain:f32,weight:i16,row_scale:f32,work:f64,put_work:f64,store:f32"

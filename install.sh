@@ -1,7 +1,7 @@
 #!/bin/sh
 # Per-user ZMath Code installation, no sudo and no changes to shell startup files.
 set -eu
-version=0.1.14
+version=0.1.15
 case "$(uname -s)" in
  Linux) system=linux ;;
  Darwin) system=darwin ;;

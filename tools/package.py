@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.14'
+version='0.1.15'
 subprocess.run([sys.executable,'tools/vsix.py'],check=True)
 extension=out/f'zmath-code-{version}.vsix'
 shutil.copyfile(base/'dist'/extension.name,extension)
@@ -36,6 +36,8 @@ for system in ['windows','linux','darwin']:
             files.append(base/name)
         for folder in ['examples','bindings','docs','data']:
             files.extend(portable_order(x for x in (base/folder).rglob('*') if x.suffix in ('.zm','.md','.py','.csv','.mjs','.mts','.c','.h')))
+        creative=base/'examples/creative'
+        files.extend(portable_order(x for x in creative.glob('*/*') if x.suffix in ('.html','.js','.css','.json')))
         # Include the local package descriptors alongside their ZMath sources.
         files.extend(portable_order((base/'examples').glob('*/zmath.json')))
         files.extend([base/'docs/mirrors.html',base/'docs/raster.png',base/'models/digit.zm',base/'models/optdigits.v14'])

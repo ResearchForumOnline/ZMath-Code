@@ -55,12 +55,17 @@ Type the code only. Leave out the zmath> prompt. Use PowerShell or your
 usual terminal for zmath run FILE.zm, zmath studio or zmath ssh.
 `
 
-const projectHelp = `Three starter projects
+const projectHelp = `Starter projects
 
 For the easiest start, open ZMath Code Studio, choose a project and click Run.
 In the ZMath terminal type exit first. Then use PowerShell or a system shell.
 
   zmath studio                Open the visual editor
+  zmath new game my-run       Make a two-track arcade game
+  zmath new design my-vase    Edit a solid mesh and export STL or OBJ
+  zmath new geometry my-kit   Use camera, projection and collision math
+  zmath play my-run           Edit orbit.zm, save and reload your browser
+  zmath bundle my-run -o run.html
   zmath new website my-site   Create a website in a new folder
   zmath serve my-site         See the website in your browser
   zmath new app my-app        Create a paint calculator
@@ -159,7 +164,7 @@ func helpTopic(topic string) string {
 		return v14Guide
 	case "ssh":
 		return sshHelp
-	case "new", "studio", "projects", "website", "app", "chip":
+	case "new", "studio", "projects", "website", "app", "chip", "game", "design", "play", "bundle":
 		return projectHelp
 	case "q", ":q":
 		return qGuide

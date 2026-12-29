@@ -31,6 +31,10 @@ Start a project
   zmath demo signed                    Compare ZMath and ZChip readings of one V14 word
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
+  zmath new game|design [folder]       Make a playable game or a 3D model editor
+  zmath new geometry [folder]          Adapt fixed-point camera and collision math
+  zmath play FOLDER [--no-open]        Preview a trusted game or design. Reload to rebuild
+  zmath bundle FOLDER -o FILE.html     Build an offline game or design from .zm
   zmath new desktop [folder]           Native Windows UI and offline V14 model
   zmath new device|raster|inference|views [folder]  Native ZMath source, header and tests
   zmath serve [folder]                 Preview a project locally
@@ -333,8 +337,9 @@ func cli(a []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(obj{
 			"version": version, "builtins": intrinsic, "signature": "result followed by parameters",
-			"types":    obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
-			"examples": []string{"website", "app", "chip", "desktop", "device", "raster", "inference", "views"}, "instructions": resource("AGENTS.md"),
+			"native_host": obj{"v14le": true, "f32_dot_prefix": true, "f32_paired_energy": true},
+			"types":       obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
+			"examples":    []string{"website", "app", "chip", "desktop", "device", "raster", "inference", "views", "game", "design", "geometry"}, "instructions": resource("AGENTS.md"),
 			"v14": obj{"symbols": phaseNames, "directions": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}, "words": words,
 				"signed": obj{"conventions": []string{twos5Tag, offset16Tag}, "min": -16, "max": 15, "package": "std:zchip_signed"}},
 		})
@@ -374,6 +379,10 @@ func cli(a []string) error {
 		return fmt.Errorf("%s needs an input. See zmath help", cmd)
 	}
 	switch cmd {
+	case "play":
+		return playCreative(a)
+	case "bundle":
+		return bundleCreative(a)
 	case "new":
 		return newProject(a)
 	case "preview":

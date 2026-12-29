@@ -1,6 +1,6 @@
 # Native host modules
 
-The 0.1.14 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
+The 0.1.15 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
 
 ## Start with the Windows example
 
@@ -123,6 +123,41 @@ int main(void) {
 Each accessed port needs positive row and column counts, a stride at least as large as the visible column count and enough storage for the last visible element. Invalid layouts return `ZMH_INPUT` before indexing. Indexing outside the logical shape, including padding, returns `ZMH_INDEX`. One-dimensional bindings retain their original pointer and count layout. As with a linear buffer, an error does not roll back earlier writes.
 
 For `f16` and `bf16` use native-order 16-bit words containing IEEE binary16 or bfloat16 bit patterns. Finite samples widen exactly to binary64. Subnormals and signed zeros are preserved. Infinities and NaNs return `ZMH_INPUT`. Write floating-point results with `f32` or `f64`. For `v14` use one raw codeword per 16-bit element. The compiler checks the entire word, including both high bits. Invalid encodings return `ZMH_V14`. The host still chooses the signed convention. See [the projection example](../examples/views/README.md).
+
+## Read packed V14 weights directly
+
+Bind a function with the signature `fn packed(i: i64) -> z5` as `--bind packed:v14le`. This read-only port uses a little-endian stream of 14-bit words. The first word starts at bit zero. Four consecutive words occupy seven bytes with no gaps. Each tensor begins at a new byte boundary.
+
+Set `ports.buf_packed.data` to the first byte and `ports.buf_packed.len` to the available byte count. The ZMath argument counts words from zero. The last word may share its last byte with padding or the next word. The generated reader checks the precise extent before every access. A negative or incomplete index returns `ZMH_INDEX`. A word outside the 32-word vocabulary returns `ZMH_V14`. Supply an independent logical length when a larger allocation contains unrelated data. Nothing is repaired implicitly.
+
+Use `value5(packed(i)) - 16` **only** when the stored tensor uses the offset-16 convention. The word itself cannot distinguish offset-16 from a signed five-bit interpretation. Existing `v14` ports continue to use one 16-bit storage element per word. Packed ports have no writable or two-dimensional variant. Run `python tests/native_v14le.py` to check every word and alignment in both host languages.
+
+## Shared activations in native projections
+
+The compiler recognizes a read-only inner loop that uses one activation across one or more dot products. Bind both reads to contiguous one-dimensional `f32` ports. Accumulators remain `f64`.
+
+```text
+fn signal_at(i: i64) -> f64:
+    return 0.0
+
+fn coeff(i: i64) -> f64:
+    return 0.0
+
+fn contrast(width: i64, first_row: i64, other_row: i64) -> f64:
+    let a = 0.0
+    let b = 0.0
+    for j in range(width):
+        let u = signal_at(j)
+        a += u * coeff(first_row + j)
+        b += u * coeff(other_row + j)
+    return a - b
+```
+
+Save as `Contrast.zm` and run `zmath emit-host Contrast.zm -o Contrast.h --bind signal_at:f32,coeff:f32`. The offsets count elements. Compile the header in precise floating-point mode with contraction disabled. The same optimization also handles single rows such as an attention score and paired sums of squared sums and differences. It evaluates both squared branches explicitly, so cancellation and floating-point rounding stay visible.
+
+The compiler checks the input spans, call depth, remaining operation budget and loop step. When the checks pass, the generated loop accumulates in the original order and charges for each instruction and read. When a temporary might be used outside the loop, the final iteration uses the ordinary instructions to restore it. A failed guard or nonfinite sum replays the original checks from the original state, including the source location of an error. No optimization crosses a store or host callback. This change applies to newly generated native headers. Existing executables need a rebuild.
+
+Run `python tests/native_dot.py` with the `ZMATH` and `CC` settings described below. It compares exact outputs and checks exceptional cases in C17 and C++11.
 
 ## Native starter projects
 
