@@ -1,4 +1,4 @@
-# ZMath Code 0.1.15 | Signed Q8 geometry. Integer units only.
+# ZMath Code 0.1.16 | Signed Q8 geometry. Integer units only.
 # World coordinates in ticks, 256 ticks per unit. Axis indices 0, 1, 2.
 # Camera looks along +Z, +Y upwards. Pixel Y increases downwards.
 # Prefix g_ denotes internal helpers. No mutable global state.

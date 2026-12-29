@@ -1,6 +1,6 @@
 # Creative projects
 
-Download version 0.1.15 or build the compiler from this source tree with Go 1.24 or later and the dependencies in go.mod. On Windows use `go build -trimpath -o zmath.exe .` in the root. Run `go test -count=1 .` to exercise the starter, preview and bundle paths. On other systems use the locally built binary with a matching name. Only the Windows run has been checked interactively.
+Download version 0.1.16 or build the compiler from this source tree with Go 1.24 or later and the dependencies in go.mod. On Windows use `go build -trimpath -o zmath.exe .` in the root. Run `go test -count=1 .` to exercise the starter, preview and bundle paths. On other systems use the locally built binary with a matching name. Only the Windows run has been checked interactively.
 
 The defaults are in [examples/creative](../examples/creative). The compiler automatically includes the authored inputs. Each new project generates a fresh script from its .zm module. Run `zmath help projects` for an overview.
 

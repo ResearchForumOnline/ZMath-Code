@@ -1,0 +1,167 @@
+# ASTER RUN / overhead camera
+# The pilot, gate numbers, collision planes and pickup rewards are identical
+# to the perspective view. Distances now map linearly to screen coordinates.
+fn o_center(z: i64) -> i64:
+    return 320+w_path(z)*43/1500
+
+fn o_x(z: i64, lane: i64) -> i64:
+    return o_center(z)+lane*164/1000
+
+# Floating reef rosettes. A small stack of triangular facets makes each
+# island look different even though all five share the same silhouette.
+fn o_reef(lo: i64, hi: i64, x: i64, y: i64, r: i64, i: i64):
+    if hi < y-r or lo > y+r+12:
+        return
+    w_disc(lo,hi,x,y+8,r,r,0x13193f)
+    w_disc(lo,hi,x,y,r,r,0x236496)
+    w_disc(lo,hi,x,y,r-4,r-4,0x348fad)
+    w_disc(lo,hi,x,y,r-7,r-7,0x243a72)
+    for k in range(0,7):
+        let a = f64(k)*0.897597901025655+f64(i)
+        let b = a+0.897597901025655
+        let x1 = x+i64(f64(r-6)*cos(a))
+        let y1 = y+i64(f64(r-6)*sin(a))
+        let x2 = x+i64(f64(r-6)*cos(b))
+        let y2 = y+i64(f64(r-6)*sin(b))
+        let col = 0x3487cb
+        if k%2 == 0:
+            col = 0x5652b5
+        w_tri(lo,hi,x,y-4,x1,y1,x2,y2,col)
+    let size = r/3
+    w_quad(lo,hi,x,y-size*2,x+size,y,x,y+size,x-size,y,0x4cf1ff)
+    w_tri(lo,hi,x,y-size*2,x+size,y,x,y+size,0x1cb0dc)
+    w_tri(lo,hi,x,y-size*2,x-size,y,x,y-2,0xcaefff)
+    w_glint(lo,hi,x,y-size*2,3,0xe1feff)
+
+fn o_water(lo: i64, hi: i64, dist: i64, tick: i64):
+    for y in range(lo,hi):
+        let shade = i64(21.0*sin(f64(y+dist/17)*0.075))
+        span(y,0,640,w_mix(0x191e54,0x25629b,45+y/3+shade))
+        let y0 = (y+9600-dist/30)%27
+        if y0 == 1:
+            for i in range(0,6):
+                let px = (i*143+y*13+tick/9)%710-50
+                span(y,px,px+28,0x4562a7)
+    for i in range(0,11):
+        let x = 16+(i*31)%120+(i%2)*484
+        let y = (i*312+dist/30)%560-100
+        o_reef(lo,hi,x,y,19+(i*17)%39,i)
+    for j in range(0,28):
+        let x = (j*97+1)%640
+        let y = (j*47+tick/3)%401-17
+        w_glint(lo,hi,x,y,j%3,0x64c6f1)
+
+fn o_edge(y: i64, x: i64, side: i64, phase: i64):
+    let center = x+side*164
+    let motion = 0x399eda
+    if phase < 115:
+        motion = 0xb4ffed
+    if phase > 235:
+        motion = 0x48ebef
+    span(y,center-5,center+6,0x4b5697)
+    span(y,center-2,center+3,motion)
+    let line = x+side*53
+    if phase < 195:
+        span(y,line-1,line+2,0xacd9f6)
+    let stripe = x+side*148
+    if phase > 290:
+        span(y,stripe-3,stripe+4,0xff9152)
+    let track = x+side*100
+    span(y,track-6,track+7,0x282e53)
+
+fn o_track(lo: i64, hi: i64, dist: i64):
+    for y in range(lo,hi):
+        let z = dist+(271-y)*14
+        let x = o_center(z)
+        let phase = (z+3600)%360
+        let col = 0x303461
+        if phase < 13:
+            col = 0x161d43
+        span(y,x-182,x+183,0x0d1635)
+        span(y,x-176,x+177,0x63639f)
+        span(y,x-173,x+174,0x151b41)
+        span(y,x-155,x+156,col)
+        span(y,x-7,x+8,0x282e53)
+        o_edge(y,x,-1,phase)
+        o_edge(y,x,1,phase)
+        if z >= 47968 and z < 48136:
+            for j in range(0,26):
+                let a = x-156+j*12
+                if (j+(z-47968)/84)%2 == 1:
+                    span(y,a,a+12,0xffebd3)
+
+fn o_beacon(lo: i64, hi: i64, x: i64, y: i64, tick: i64):
+    let pulse = 16+i64(2.0*sin(f64(tick)/8.0))
+    w_disc(lo,hi,x,y+1,22,22,0x13364d)
+    w_disc(lo,hi,x,y,pulse+3,pulse+3,0x205571)
+    w_quad(lo,hi,x,y-18,x+15,y,x,y+18,x-15,y,0x14c6b6)
+    w_tri(lo,hi,x,y-18,x+15,y,x,y-2,0x50ffee)
+    w_tri(lo,hi,x,y-18,x-15,y,x,y-2,0xd7fff0)
+    w_tri(lo,hi,x,y-2,x-15,y,x,y+18,0x57ffed)
+    w_glint(lo,hi,x-7,y-8,pulse-12,0xffffff)
+
+fn o_block(lo: i64, hi: i64, x: i64, y: i64, tick: i64):
+    w_box(lo,hi,x-36,y-13,x+36,y+16,0x141536)
+    w_box(lo,hi,x-33,y-12,x+33,y+11,0xef3049)
+    w_box(lo,hi,x-34,y-10,x+34,y-8,0xff8445)
+    w_box(lo,hi,x-30,y-5,x+30,y+6,0x851b43)
+    for k in range(0,5):
+        let a = x-24+k*12
+        w_line(lo,hi,a-2,y+4,a+2,y-3,2,0xffeda3)
+    if (tick/9)%2 == 0:
+        w_box(lo,hi,x-34,y+8,x+34,y+10,0xffc578)
+        w_glint(lo,hi,x-30,y+9,4,0xffffff)
+
+fn o_fins(lo: i64, hi: i64, x: i64, y: i64, side: i64, roll: i64, tick: i64, hit: i64):
+    let tip = x+side*37
+    let fy = y+roll*side
+    w_tri(lo,hi,x,y-10,tip,fy+19,x,fy+13,0x131b42)
+    w_tri(lo,hi,x,y-13,tip,fy+14,x,fy+11,0xbed6e5)
+    w_tri(lo,hi,x,y-13,tip,fy+14,x+side*18,fy+5,0xfff9e7)
+    w_tri(lo,hi,tip,fy+16,tip,fy+5,tip-9*side,fy+14,0xfa543f)
+    let px = x+side*18
+    let col = 0x33edfa
+    if hit < 0:
+        col = 0xff7d4c
+    w_box(lo,hi,px-5,y,px+5,y+18,0x101939)
+    w_box(lo,hi,px-3,y-2,px+3,y+11,0xff644a)
+    w_tri(lo,hi,px-4,y+14,px+4,y+14,px-roll,y+38+tick%7,col)
+    w_tri(lo,hi,px-2,y+14,px+2,y+14,px-roll,y+28,0xfff7d7)
+
+fn o_ship(lo: i64, hi: i64, x: i64, roll: i64, tick: i64, hit: i64):
+    let nose = x+roll
+    w_disc(lo,hi,x,282,32,20,0x191d42)
+    o_fins(lo,hi,x,271,-1,roll,tick,hit)
+    o_fins(lo,hi,x,271,1,roll,tick,hit)
+    w_quad(lo,hi,nose,241,x+13,278,x,297,x-13,278,0x263556)
+    w_quad(lo,hi,nose,241,x+11,275,x,292,x-11,275,0xfff8e5)
+    w_tri(lo,hi,nose,241,x+11,275,x,290,0xa6c9e1)
+    w_quad(lo,hi,nose,251,x+6,268,x,277,x-6,268,0x183462)
+    w_tri(lo,hi,nose,254,x,269,x-4,268,0x69fbff)
+    w_tri(lo,hi,x-7,278,x+7,278,x,293,0xf43947)
+    if hit != 0:
+        let color = 0x7afcec
+        if hit < 0:
+            color = 0xff8259
+        for n in range(0,10):
+            let k = 90-w_abs(hit)*3
+            let dx = i64(f64(k)*cos(f64(n)*0.6283))
+            let dy = i64(f64(k)*sin(f64(n)*0.6283))
+            w_glint(lo,hi,x+dx,271+dy,3,color)
+
+fn overhead(lo: i64, hi: i64, s: vec) -> i64:
+    let dist = s[2]
+    let tick = s[1]
+    o_water(lo,hi,dist,tick)
+    o_track(lo,hi,dist)
+    for i in range(0,5):
+        let k = dist/1000+i
+        let z = (k+1)*1000
+        let x = o_x(z,item_lane(k,s[7]))
+        let y = 271-(z-dist)/14
+        if item_kind(k,s[7]) == 1:
+            o_beacon(lo,hi,x,y,tick)
+        if item_kind(k,s[7]) == 2:
+            o_block(lo,hi,x,y,tick)
+    o_ship(lo,hi,o_x(dist,s[3]),s[4]/9,tick,s[8])
+    return 1

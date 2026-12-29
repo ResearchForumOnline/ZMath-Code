@@ -1,0 +1,209 @@
+# Aster Run. The host supplies a 60 Hz clock and samples controls once per tick.
+# Units are fixed point. A gate spans 1000 units. One lateral lane is 650.
+# The previous state is read-only. put writes to a separate staging array.
+#
+# 0 mode (title, drive, pause, crash, finish), 1 clock, 2 distance, 3 x,
+# 4 lateral velocity, 5 score, 6 shields, 7 course seed, 8 contact pulse,
+# 9 target lane x, 10 previous input, 11 hold age, 12 pickups, 13 chain,
+# 14 most recent reward, 15 forward speed, 16 session best.
+# 17 camera (0 perspective, 1 overhead), 18..63 free for projects.
+# Keys 1 left held, 2 right held, 4 space edge, 8 restart edge, 16 unfocused,
+# 32 Tab edge, 64 up held, 128 down held, 256 Z held.
+
+fn g_clamp(n: i64, lo: i64, hi: i64) -> i64:
+    if n < lo:
+        return lo
+    if n > hi:
+        return hi
+    return n
+
+# Integrate an axis toward a target with a speed cap, bounded acceleration
+# and a final braking step. Returning displacement also gives the next velocity.
+fn g_move(x: i64, velocity: i64, target: i64, max_speed: i64, acceleration: i64) -> i64:
+    assert(max_speed > 0 and acceleration > 0)
+    let gap = target - x
+    if gap == 0:
+        return 0
+    let dir = 1
+    if gap < 0:
+        dir = -1
+    let length = gap * dir
+    let wanted = g_clamp((length + 2) // 3, 1, max_speed)
+    let speed = g_clamp(wanted, velocity * dir - acceleration, velocity * dir + acceleration)
+    if speed >= length or length <= 2:
+        return gap
+    return dir * g_clamp(speed, 0 - max_speed, max_speed)
+
+# Exact test of a swept horizontal point at a depth plane. The later edge
+# owns the plane. A gate crossed on a tick boundary cannot score twice.
+fn g_cross(x0: i64, x1: i64, z0: i64, z1: i64, plane: i64, centre: i64, half_width: i64) -> i64:
+    assert(z1 >= z0 and half_width >= 0)
+    if plane <= z0 or plane > z1:
+        return 0
+    let dt = z1 - z0
+    let dx = (x0 - centre) * dt + (x1 - x0) * (plane - z0)
+    let extent = half_width * dt
+    if dx >= 0 - extent and dx <= extent:
+        return 1
+    return 0
+
+# Course generation has no mutable random state. A render pass can query any
+# gate independently. Two phase-shifted V14 words give each sector a direction
+# and starting lane. Rotating all three barrier lanes prevents an idle win.
+fn g_pattern(i: i64, seed: i64) -> i64:
+    let a = v14((seed + 11 * i) % 32)
+    let b = v14((7 * seed + 3 * i + 8) % 32)
+    return a ^ (b >> 3) ^ ((b & 7) << 11)
+
+fn item_kind(index: i64, seed: i64) -> i64:
+    assert(seed >= 0 and seed < 32)
+    if index < 0 or index >= 48:
+        return 0
+    return 1 + (index & 1)
+
+fn item_lane(index: i64, seed: i64) -> i64:
+    assert(seed >= 0 and seed < 32)
+    if index < 0 or index >= 48:
+        return 0
+    if index < 4:
+        if index == 1:
+            return -650
+        if index == 2:
+            return 650
+        return 0
+    let sector = (index - 4) // 6
+    let slot = ((index - 4) % 6) // 2
+    let pattern = g_pattern(sector, seed)
+    let turn = 1 + ((pattern >> 7) & 1)
+    let lane = (pattern + slot * turn) % 3
+    if (index & 1) == 0:
+        lane = (lane + g_pattern(index + 5, seed) // 8) % 3
+    return (lane - 1) * 650
+
+fn g_forward(distance: i64) -> i64:
+    return 12 + g_clamp(distance // 4500, 0, 10)
+
+fn g_reward(chain: i64) -> i64:
+    return 100 + 20 * g_clamp(chain - 1, 0, 5)
+
+fn g_start(seed: i64, best: i64):
+    put(0, 1)
+    for i in range(1, 16):
+        put(i, 0)
+    put(6, 3)
+    put(7, seed)
+    put(15, 12)
+    put(16, best)
+
+fn advance_game(s: vec, keys: i64) -> i64:
+    assert(len(s) >= 17 and keys >= 0 and keys <= 511)
+    let mode = s[0]
+    let seed = s[7]
+    assert(mode >= 0 and mode <= 4 and seed >= 0 and seed < 32)
+    if (keys & 16) != 0:
+        if mode == 1:
+            put(0, 2)
+            put(10, 0)
+            put(11, 0)
+        return 1
+    if len(s) > 17 and (keys & 32) != 0:
+        put(17,1-s[17])
+    if (keys & 8) != 0:
+        g_start(seed, s[16])
+        return 1
+    if (keys & 4) != 0:
+        if mode == 0:
+            g_start(seed, s[16])
+        if mode == 1:
+            put(0, 2)
+            put(10, 0)
+            put(11, 0)
+        if mode == 2:
+            put(0, 1)
+        if mode >= 3:
+            g_start((seed + 11) % 32, s[16])
+        return 1
+    if mode == 0:
+        put(1, (s[1] + 1) % 36000)
+        put(6, 3)
+        return 1
+    if mode != 1:
+        return 1
+
+    return g_race(s,keys)
+
+fn g_race(s: vec, keys: i64) -> i64:
+    let mode = s[0]
+    let seed = s[7]
+    let z0 = s[2]
+    let x0 = s[3]
+    assert(z0 >= 0 and z0 < 48000 and x0 >= -1000 and x0 <= 1000)
+    assert(s[6] > 0 and s[6] <= 3)
+    let dir = ((keys >> 1) & 1) - (keys & 1)
+    let hold = 0
+    let target = s[9]
+    if dir != 0:
+        hold = 1
+        if s[10] == dir:
+            hold = g_clamp(s[11] + 1, 1, 18)
+        if hold == 1 or hold == 17:
+            target = g_clamp(target + dir * 650, -650, 650)
+    let dx = g_move(x0, s[4], target, 64, 12)
+    let x1 = g_clamp(x0 + dx, -1000, 1000)
+    let speed = g_forward(z0)
+    let z1 = g_clamp(z0 + speed, 0, 48000)
+
+    let score = s[5]
+    let hearts = s[6]
+    let pulse = s[8]
+    let stars = s[12]
+    let chain = s[13]
+    let reward = s[14]
+    if pulse != 0:
+        pulse = pulse - g_clamp(pulse, -1, 1)
+    let index = z0 // 1000
+    let plane = (index + 1) * 1000
+    if z1 >= plane:
+        let lane = item_lane(index, seed)
+        if item_kind(index, seed) == 1:
+            if g_cross(x0, x1, z0, z1, plane, lane, 320):
+                stars += 1
+                chain += 1
+                reward = g_reward(chain)
+                score += reward
+                pulse = 18
+            else:
+                chain = 0
+        else:
+            if g_cross(x0, x1, z0, z1, plane, lane, 310):
+                hearts -= 1
+                chain = 0
+                pulse = -18
+                reward = 0
+            else:
+                score += 10
+
+    if hearts == 0:
+        mode = 3
+    if z1 == 48000 and mode == 1:
+        mode = 4
+        score += hearts * 250
+
+    put(0, mode)
+    put(1, s[1] + 1)
+    put(2, z1)
+    put(3, x1)
+    put(4, x1 - x0)
+    put(5, score)
+    put(6, hearts)
+    put(8, pulse)
+    put(9, target)
+    put(10, dir)
+    put(11, hold)
+    put(12, stars)
+    put(13, chain)
+    put(14, reward)
+    put(15, speed)
+    if score > s[16]:
+        put(16, score)
+    return 1

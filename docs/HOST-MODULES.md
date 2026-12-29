@@ -41,7 +41,7 @@ fun score(): Long = ZMathWeights.call("contribution", 3L, 12382L)
 
 ## Pass a read-only vector
 
-Use the 0.1.15 CLI from the extracted archive or build it from source. The example takes a series of CPU readings and a ceiling. It returns one only when the last two samples are both within the limit. Generate each module into a new file.
+Use the 0.1.16 CLI from the extracted archive or build it from source. The example takes a series of CPU readings and a ceiling. It returns one only when the last two samples are both within the limit. Generate each module into a new file.
 
 ~~~sh
 zmath emit-host examples/host/input.zm -o load.py
@@ -131,7 +131,7 @@ Try 2 to 12 cartons, 2 to 10 notebooks per carton and a whole-dollar fee from 1 
 
 ## Native, classic script and CommonJS targets in the development compiler
 
-Version 0.1.15 can also emit **.h** for C17 and C++11. See [native host modules](NATIVE-HOST.md) for callbacks, floating point, read-only buffers, application errors and an offline Windows app. The four original targets remain compatible with 0.1.12.
+Version 0.1.16 can also emit **.h** for C17 and C++11. See [native host modules](NATIVE-HOST.md) for callbacks, floating point, read-only buffers, application errors and an offline Windows app. The four original targets remain compatible with 0.1.12.
 
 For a classic browser script, emit input.zm to **load.js** and include the script before using **ZMath_load.zmathNumber("can_resume", [90,60,55], 70)**. The object is frozen and the script refuses to replace an existing global. Use an ASCII identifier for the file stem. To load the same code in Node.js or Electron, emit **load.cjs** and use **const {zmathCall, zmathNumber} = require("./load.cjs")**. In a CommonJS environment the API is assigned to module.exports. Both formats support the same arguments and checks as the ES module.
 

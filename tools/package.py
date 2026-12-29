@@ -5,7 +5,7 @@ base=Path(__file__).resolve().parents[1]
 os.chdir(base)
 out=base/'dist'/'release'
 out.mkdir(parents=True,exist_ok=True)
-version='0.1.15'
+version='0.1.16'
 subprocess.run([sys.executable,'tools/vsix.py'],check=True)
 extension=out/f'zmath-code-{version}.vsix'
 shutil.copyfile(base/'dist'/extension.name,extension)
@@ -40,7 +40,7 @@ for system in ['windows','linux','darwin']:
         files.extend(portable_order(x for x in creative.glob('*/*') if x.suffix in ('.html','.js','.css','.json')))
         # Include the local package descriptors alongside their ZMath sources.
         files.extend(portable_order((base/'examples').glob('*/zmath.json')))
-        files.extend([base/'docs/mirrors.html',base/'docs/raster.png',base/'models/digit.zm',base/'models/optdigits.v14'])
+        files.extend([base/'docs/mirrors.html',base/'docs/raster.png',base/'docs/aster.png',base/'models/digit.zm',base/'models/optdigits.v14'])
         files.extend(portable_order((base/'circuits').glob('*.zq')))
         items=[(p,str(Path(label)/(p.name if p in (exe,runner) else p.relative_to(base))).replace('\\','/')) for p in files]
         if system=='windows':

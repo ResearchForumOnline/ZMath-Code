@@ -62,6 +62,8 @@ In the ZMath terminal type exit first. Then use PowerShell or a system shell.
 
   zmath studio                Open the visual editor
   zmath new game my-run       Make a two-track arcade game
+  zmath new racer my-flight   Make a native 3D racer for Windows
+  zmath native-game my-flight -o Aster.exe
   zmath new design my-vase    Edit a solid mesh and export STL or OBJ
   zmath new geometry my-kit   Use camera, projection and collision math
   zmath play my-run           Edit orbit.zm, save and reload your browser

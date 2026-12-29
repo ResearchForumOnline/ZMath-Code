@@ -1,0 +1,118 @@
+# ASTER RUN  /  ZMath Code
+# A 640 x 360 integer scanline renderer. The camera looks along +Z.
+# Every surface is clipped to the calling worker's [lo,hi) row band.
+# The host handles timing, event delivery, span writes and presentation.
+
+fn w_mix(a: i64, b: i64, q: i64) -> i64:
+    let v = min(256, max(0, q))
+    let u = 256 - v
+    let rb = (((a & 0xff00ff) * u + (b & 0xff00ff) * v) >> 8) & 0xff00ff
+    let g = (((a & 0xff00) * u + (b & 0xff00) * v) >> 8) & 0xff00
+    return rb | g
+
+fn w_abs(v: i64) -> i64:
+    return max(v, -v)
+
+fn w_box(lo: i64, hi: i64, x0: i64, y0: i64, x1: i64, y1: i64, col: i64):
+    let l = min(x0,x1)
+    let r = max(x0,x1)
+    if r >= 0 and l < 640:
+        for y in range(max(lo,min(y0,y1)), min(hi,max(y0,y1)+1)):
+            span(y,l,r+1,col)
+
+# Scan between two parametric edges using one integer divide per edge setup.
+# 16 fractional bits prevent gaps along the shared diagonals of quads.
+fn w_strip(lo: i64, hi: i64, x0: i64, y0: i64, x1: i64, y1: i64, x2: i64, y2: i64, x3: i64, y3: i64, col: i64):
+    let first = max(lo, y2)
+    let last = min(hi, y3)
+    if first < last and y0 < y1:
+        let dx = ((x1 - x0) * 65536) / (y1-y0)
+        let dy = ((x3 - x2) * 65536) / (y3-y2)
+        let a = x0 * 65536 + (first - y0) * dx + 32768
+        let b = x2 * 65536 + (first - y2) * dy + 32768
+        for row in range(first,last):
+            span(row, min(a,b) >> 16, (max(a,b) >> 16) + 1, col)
+            a += dx
+            b += dy
+
+fn w_tri(lo: i64, hi: i64, ax: i64, ay: i64, bx: i64, by: i64, cx: i64, cy: i64, col: i64):
+    let a = ax
+    let b = ay
+    let c = bx
+    let d = by
+    let e = cx
+    let f = cy
+    if min(b,min(d,f)) < hi and max(b,max(d,f)) >= lo and max(a,max(c,e)) >= 0 and min(a,min(c,e)) < 640:
+        if d < b:
+            let t = a
+            a = c
+            c = t
+            t = b
+            b = d
+            d = t
+        if f < d:
+            let t2 = c
+            c = e
+            e = t2
+            t2 = d
+            d = f
+            f = t2
+        if d < b:
+            let t3 = a
+            a = c
+            c = t3
+            t3 = b
+            b = d
+            d = t3
+        if b < d:
+            w_strip(lo,hi,a,b,e,f,a,b,c,d,col)
+        if d < f:
+            w_strip(lo,hi,a,b,e,f,c,d,e,f,col)
+
+fn w_quad(lo: i64, hi: i64, ax: i64, ay: i64, bx: i64, by: i64, cx: i64, cy: i64, dx: i64, dy: i64, col: i64):
+    w_tri(lo,hi,ax,ay,bx,by,cx,cy,col)
+    w_tri(lo,hi,ax,ay,cx,cy,dx,dy,col)
+
+fn w_disc(lo: i64, hi: i64, x: i64, y: i64, rx: i64, ry: i64, col: i64):
+    if rx > 0 and ry > 0:
+        for j in range(max(lo,y-ry),min(hi,y+ry+1)):
+            let d = j-y
+            let r = i64(sqrt(f64((ry*ry-d*d)*rx*rx))/f64(ry))
+            span(j,x-r,x+r+1,col)
+
+fn w_glint(lo: i64, hi: i64, x: i64, y: i64, r: i64, col: i64):
+    w_box(lo,hi,x-r,y,x+r,y,col)
+    w_box(lo,hi,x,y-r-1,x,y+r+1,col)
+    if r > 4:
+        w_box(lo,hi,x-1,y-1,x+1,y+1,col)
+
+# Convert world coordinates to pixels. The eye is 750 units above the road
+# and 1,100 units behind the ship. The focal length is 232 pixels.
+fn w_px(x: i64, z: i64) -> i64:
+    return 320 + x*232/z
+
+fn w_py(y: i64, z: i64) -> i64:
+    return 126 + (750-y)*232/z
+
+# Additional project helpers. The line radius is in pixels. A radius of
+# one produces a thin rounded stroke. Coordinates use the same band clip.
+fn w_line(lo: i64, hi: i64, ax: i64, ay: i64, bx: i64, by: i64, radius: i64, col: i64):
+    assert(radius > 0)
+    let dx = bx-ax
+    let dy = by-ay
+    if dx == 0 or dy == 0:
+        w_box(lo,hi,min(ax,bx)-radius,min(ay,by)-radius,max(ax,bx)+radius,max(ay,by)+radius,col)
+    else:
+        let k = f64(radius)/sqrt(f64(dx*dx+dy*dy))
+        let u = i64(round(f64(-dy)*k))
+        let v = i64(round(f64(dx)*k))
+        w_quad(lo,hi,ax+u,ay+v,bx+u,by+v,bx-u,by-v,ax-u,ay-v,col)
+        w_disc(lo,hi,ax,ay,radius,radius,col)
+        w_disc(lo,hi,bx,by,radius,radius,col)
+
+# Camera coordinates are lateral x, height above ground y and forward
+# depth z. This helper draws one solid triangle already in front of the eye.
+# Submit surfaces far to near and clip the near plane before calling it.
+fn w_triangle3(lo: i64, hi: i64, ax: i64, ay: i64, az: i64, bx: i64, by: i64, bz: i64, cx: i64, cy: i64, cz: i64, col: i64):
+    assert(az > 0 and bz > 0 and cz > 0)
+    w_tri(lo,hi,w_px(ax,az),w_py(ay,az),w_px(bx,bz),w_py(by,bz),w_px(cx,cz),w_py(cy,cz),col)

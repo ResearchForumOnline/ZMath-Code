@@ -1,0 +1,305 @@
+# ASTER RUN   /   Screen-space graphics in ZMath Code.
+# Glyphs are seven 5-bit rows, top first from the low end.
+# Words are stored six bits per letter, A=1 .. Z=26, space=0.
+fn h_font(id: i64) -> i64:
+    if id == 1:
+        return 0x4631fc62e  # A
+    if id == 2:
+        return 0x7a31f463e  # B
+    if id == 3:
+        return 0x3e108420f  # C
+    if id == 4:
+        return 0x7a318c63e  # D
+    if id == 5:
+        return 0x7e10f421f  # E
+    if id == 6:
+        return 0x4210f421f  # F
+    if id == 7:
+        return 0x3e31bc20f  # G
+    if id == 8:
+        return 0x4631fc631  # H
+    if id == 9:
+        return 0x7c842109f  # I
+    if id == 10:
+        return 0x32421085f  # J
+    if id == 11:
+        return 0x4654c5251  # K
+    if id == 12:
+        return 0x7e1084210  # L
+    if id == 13:
+        return 0x4631ad771  # M
+    if id == 14:
+        return 0x4673ae731  # N
+    if id == 15:
+        return 0x3a318c62e  # O
+    if id == 16:
+        return 0x4210f463e  # P
+    if id == 17:
+        return 0x36558c62e  # Q
+    if id == 18:
+        return 0x4654f463e  # R
+    if id == 19:
+        return 0x78217420f  # S
+    if id == 20:
+        return 0x10842109f  # T
+    if id == 21:
+        return 0x3a318c631  # U
+    if id == 22:
+        return 0x11518c631  # V
+    if id == 23:
+        return 0x4775ac631  # W
+    if id == 24:
+        return 0x462a22a31  # X
+    if id == 25:
+        return 0x108422a31  # Y
+    if id == 26:
+        return 0x7e082083f  # Z
+    if id == 27:
+        return 0x3a39ace2e  # 0
+    if id == 28:
+        return 0x388421184  # 1
+    if id == 29:
+        return 0x7e107043e  # 2
+    if id == 30:
+        return 0x78217043e  # 3
+    if id == 31:
+        return 0x85f928c2  # 4
+    if id == 32:
+        return 0x7821f421f  # 5
+    if id == 33:
+        return 0x3a31f420e  # 6
+    if id == 34:
+        return 0x21082083f  # 7
+    if id == 35:
+        return 0x3a317462e  # 8
+    if id == 36:
+        return 0x38217c62e  # 9
+    if id == 37:
+        return 0x84f9080  # +
+    if id == 38:
+        return 0x420820821  # /
+    return 0
+
+# Sloped logotype with seven 8-bit rows per glyph.
+fn h_hero(id: i64) -> i64:
+    if id == 1:
+        return 0xc3c3ffc3e77e3c  # A
+    if id == 19:
+        return 0xfeff037ec0ff7f  # S
+    if id == 20:
+        return 0x1818181818ffff  # T
+    if id == 5:
+        return 0xffffc0fcc0ffff  # E
+    if id == 18:
+        return 0xc7cefcffc3fffe  # R
+    if id == 21:
+        return 0x7effc3c3c3c3c3  # U
+    if id == 14:
+        return 0xc7cfdffbf3e3c3  # N
+    return 0
+
+fn h_glyph(lo: i64, hi: i64, x: i64, y: i64, k: i64, id: i64, col: i64):
+    if y < hi and y+7*k > lo and id != 0:
+        let bits = h_font(id)
+        for row in range(7):
+            let mask = bits & 31
+            if mask != 0 and y+row*k < hi and y+(row+1)*k > lo:
+                for j in range(5):
+                    if (mask & (16 >> j)) != 0:
+                        w_box(lo,hi,x+j*k,y+row*k,x+j*k+k-1,y+row*k+k-1,col)
+            bits = bits >> 5
+
+fn h_label(lo: i64, hi: i64, x: i64, y: i64, k: i64, word: i64, col: i64):
+    if y < hi and y+7*k > lo:
+        let a = word
+        let xx = x
+        while a > 0:
+            h_glyph(lo,hi,xx,y,k,a & 63,col)
+            xx += 6*k
+            a = a >> 6
+
+fn h_number(lo: i64, hi: i64, x: i64, y: i64, k: i64, num: i64, digits: i64, col: i64):
+    let a = num
+    for i in range(digits):
+        h_glyph(lo,hi,x+(digits-i-1)*6*k,y,k,27+(a%10),col)
+        a = a / 10
+
+# Merge horizontal strokes before filling them. The outline and the
+# extrusion are separate passes so neighbouring letters can overlap.
+fn h_title(lo: i64, hi: i64):
+    if lo < 78:
+        for layer in range(3):
+            let label = 0xe5520121544c1
+            let x = 126
+            for i in range(9):
+                let shape = h_hero(label & 63)
+                label = label >> 6
+                if i == 5:
+                    x += 16
+                else:
+                    for j in range(7):
+                        let row = shape & 255
+                        shape = shape >> 8
+                        let a = 0
+                        while a < 8:
+                            if (row & (128 >> a)) == 0:
+                                a += 1
+                            else:
+                                let first = a
+                                a += 1
+                                while a < 8 and (row & (128 >> a)) != 0:
+                                    a += 1
+                                let y = 22+j*6
+                                let end = y+6
+                                while y < end:
+                                    let shift = (64-y)*3/10
+                                    let l = x+shift+first*5
+                                    let r = x+shift+a*5-1
+                                    # Every adjacent row with the same slope offset
+                                    # covers a single rectangle after extrusion.
+                                    let last = min(end-1,64-(10*shift+2)/3)
+                                    if layer == 0:
+                                        w_box(lo,hi,l-4,y-3,r+3,last+9,0x151944)
+                                    if layer == 1:
+                                        w_box(lo,hi,l-1,y+3,r,last+6,0x6252bd)
+                                    if layer == 2:
+                                        for line in range(max(y,lo),min(hi,last+1)):
+                                            let col = w_mix(0xfffcf3,0xffe1ae,(line-22)*6)
+                                            if i > 5:
+                                                col = w_mix(0xa5ffec,0x1ce3ee,(line-22)*6)
+                                            if line < 25:
+                                                col = 0xffffff
+                                            span(line,l,r+1,col)
+                                    y = last+1
+                    x += 46
+        for a in range(3):
+            let cx = 83 + 11*a
+            w_quad(lo,hi,cx,49,cx+8,49,cx+18,31,cx+10,31,w_mix(0x8f8fef,0x70ffe7,a*128))
+            cx = 520 + 11*a
+            w_quad(lo,hi,cx,49,cx+8,49,cx+18,31,cx+10,31,w_mix(0xffdaa5,0x918bec,a*128))
+        w_glint(lo,hi,194,22,6,0xfefeff)
+        w_glint(lo,hi,470,61,4,0xffffff)
+
+# Cut the corners directly in the scanlines. All range upper limits
+# are exclusive. Text/number positions refer to the top left pixel.
+fn h_plate(lo: i64, hi: i64, x: i64, y: i64, width: i64, height: i64, col: i64):
+    for row in range(max(y,lo),min(hi,y+height)):
+        let edge = min(row-y,y+height-1-row)
+        let offset = max(0,6-edge)
+        span(row,x+offset,x+width-offset,col)
+
+fn h_gem(lo: i64, hi: i64, x: i64, y: i64, a: i64, b: i64):
+    w_tri(lo,hi,x,y-7,x-6,y,x,y+7,a)
+    w_tri(lo,hi,x,y-7,x+6,y,x,y+7,b)
+
+fn h_prompt(lo: i64, hi: i64, label: i64, tick: i64):
+    if hi > 300:
+        let q = (tick / 2) % 84
+        let tint = w_mix(0x62ebee,0xa0ffe5,min(q,84-q)*6)
+        h_plate(lo,hi,201,302,238,31,0x111432)
+        h_plate(lo,hi,204,303,232,26,tint)
+        h_plate(lo,hi,209,306,73,20,0x20224b)
+        h_label(lo,hi,217,309,2,0x50c1413,0xfffbf2)
+        h_label(lo,hi,294,309,2,label,0x172048)
+        w_tri(lo,hi,414,310,414,322,421,316,0x20224b)
+
+fn h_intro(lo: i64, hi: i64, tick: i64):
+    h_title(lo,hi)
+    h_prompt(lo,hi,0x5120544c03d4,tick)
+    if hi > 332:
+        h_plate(lo,hi,128,336,384,19,0x1d2044)
+        h_label(lo,hi,143,342,1,0x4981,0x74ffe9)
+        h_label(lo,hi,167,342,1,0x12145513,0xffffff)
+        h_gem(lo,hi,217,345,0xaffff6,0x39dacd)
+        h_label(lo,hi,229,342,1,0x140c530c3c3,0xfffff6)
+        w_tri(lo,hi,292,339,286,350,298,350,0xff5355)
+        h_label(lo,hi,306,342,1,0x424f581,0xfffcfc)
+        h_label(lo,hi,354,342,1,0x50c1413,0x96fff1)
+        h_label(lo,hi,390,342,1,0x54d5050,0xfffcfc)
+        h_label(lo,hi,438,342,1,0x34c5,0x96fff1)
+        h_label(lo,hi,462,342,1,0x509551,0xfffcfc)
+
+fn h_race(lo: i64, hi: i64, s: vec):
+    let white = 0xfff9f0
+    let mint = 0x76ffe3
+    if lo < 44:
+        h_plate(lo,hi,11,10,154,31,0x172147)
+        h_label(lo,hi,22,22,1,0x548f0d3,0xc4cfff)
+        h_number(lo,hi,61,19,2,s[5],5,white)
+        h_gem(lo,hi,127,25,0xdbfff5,0x53e8cc)
+        h_number(lo,hi,139,22,1,s[12],2,mint)
+        h_plate(lo,hi,474,10,155,31,0x172147)
+        h_label(lo,hi,485,22,1,0x10c149213,0xc4cfff)
+        for i in range(3):
+            let x = 532+i*28
+            let col = 0x414874
+            if i < s[6]:
+                col = mint
+                if s[6] == 1:
+                    col = 0xff796d
+            w_quad(lo,hi,x,32,x+19,32,x+25,19,x+6,19,col)
+        h_plate(lo,hi,193,15,254,20,0x172147)
+        let progress = min(48000,max(s[2],0))
+        w_box(lo,hi,204,23,389,26,0x465486)
+        let head = 204+progress*185/48000
+        w_box(lo,hi,204,23,head,26,0x5ce4dd)
+        w_box(lo,hi,head-1,21,head+1,28,white)
+        h_number(lo,hi,399,22,1,progress/1000,2,white)
+        h_label(lo,hi,411,22,1,0x237e6,0xc4cfff)
+    if s[0] == 1:
+        if s[8] > 0:
+            let y = 232-(18-s[8])*2
+            let x = 320+s[3]*140/650
+            h_plate(lo,hi,x-30,y-4,60,22,0x15193c)
+            h_glyph(lo,hi,x-23,y,2,37,mint)
+            h_number(lo,hi,x-11,y,2,s[14],3,mint)
+        if s[8] < 0:
+            let width = 1-s[8]/3
+            w_box(lo,hi,0,0,width,359,0xff5a63)
+            w_box(lo,hi,639-width,0,639,359,0xff5a63)
+        if s[13] >= 2:
+            h_plate(lo,hi,13,46,87,17,0x1e224b)
+            h_label(lo,hi,24,51,1,0x2c1152513,0xffcf7b)
+            h_number(lo,hi,73,51,1,s[13],2,white)
+
+fn h_result(lo: i64, hi: i64, s: vec):
+    let mode = s[0]
+    let title = 0x1054d5050
+    let action = 0x14d553152
+    let col = 0x86ffdf
+    if mode >= 3:
+        action = 0xe55201714e
+        title = 0x414b0c5497
+        col = 0xff8f86
+    if mode == 4:
+        title = 0x21324e246
+        col = 0xffdc80
+    if lo < 204 and hi > 102:
+        h_plate(lo,hi,202,105,236,92,0x131738)
+        h_plate(lo,hi,205,106,230,86,0x282a59)
+        let x = 250
+        if mode == 3:
+            x = 238
+        h_label(lo,hi,x,121,4,title,col)
+        w_box(lo,hi,224,159,415,159,0x575994)
+        h_label(lo,hi,232,171,1,0x548f0d3,0xc4cfff)
+        h_number(lo,hi,269,171,1,s[5],5,0xffffff)
+        h_label(lo,hi,334,171,1,0x513142,0xc4cfff)
+        h_number(lo,hi,369,171,1,s[16],5,0xffffff)
+    h_prompt(lo,hi,action,0)
+    h_plate(lo,hi,216,336,208,19,0x151839)
+    h_label(lo,hi,234,342,1,0x12,0x74ffe9)
+    h_label(lo,hi,247,342,1,0x14481513152,0xffffff)
+    h_label(lo,hi,293,342,1,0x1534953c3,0xffffff)
+    h_label(lo,hi,348,342,1,0x34c5,0x74ffe9)
+    h_label(lo,hi,373,342,1,0x509551,0xffffff)
+
+fn hud(top: i64, bottom: i64, s: vec) -> i64:
+    assert(len(s) >= 17 and top >= 0 and top <= bottom and bottom <= 360)
+    if s[0] == 0:
+        h_intro(top,bottom,s[1])
+    else:
+        h_race(top,bottom,s)
+        if s[0] != 1:
+            h_result(top,bottom,s)
+    return 1

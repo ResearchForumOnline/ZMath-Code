@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 exe = Path(os.environ["ZMATH"]).resolve(strict=True)
-assert b"ZMath Code 0.1.15 " in sp.check_output([exe, "version"])
+assert b"ZMath Code 0.1.16 " in sp.check_output([exe, "version"])
 suite = root / "bench" / "practical"
 sys.path.insert(0, str(suite))
 import build

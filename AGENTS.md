@@ -6,6 +6,8 @@ Write ordinary UTF-8 text with spaces for indentation. No downloads are needed f
 
 - zmath learn opens five beginner lessons. zmath shell keeps a practice draft. Use save NAME.zm to keep it.
 - zmath new game folder creates a game. Edit orbit.zm for game rules or arcade.js for presentation.
+- zmath new schedule folder creates offline V14 scheduling, spiral support and load examples. Run zmath run folder/team.zm.
+- zmath new racer folder creates a native 3D racer. Check with zmath native-game folder --check. Build with zmath native-game folder -o Aster.exe using a trusted C17 compiler. Read the local README before editing engine.zm, game.zm, canvas.zm, world.zm, overhead.zm or hud.zm.
 - zmath new design folder creates a 3D editor. Edit quarta.zm for its geometry rules.
 - zmath new geometry folder supplies fixed-point math, projection and collision helpers.
 - Use zmath play folder on your own game or design and reload after edits. This runs the local HTML and JavaScript. Use zmath bundle folder -o NEW.html for an offline build. The main .zm source is listed in play.json. Keep generated JavaScript out of that file.

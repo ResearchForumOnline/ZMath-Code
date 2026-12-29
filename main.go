@@ -32,6 +32,10 @@ Start a project
   zmath demo                           Run the chip example
   zmath new website|app|chip [folder]  Create a project with AI instructions
   zmath new game|design [folder]       Make a playable game or a 3D model editor
+  zmath new schedule [folder]          Try V14 scheduling and four-arm light tiles
+  zmath new racer [folder]             Make Aster Run, an editable native 3D game
+  zmath native-game FOLDER --check     Check a native game and its ZMath ports
+  zmath native-game FOLDER -o FILE     Compile with local Zig or C17 [--cc PATH]
   zmath new geometry [folder]          Adapt fixed-point camera and collision math
   zmath play FOLDER [--no-open]        Preview a trusted game or design. Reload to rebuild
   zmath bundle FOLDER -o FILE.html     Build an offline game or design from .zm
@@ -337,6 +341,7 @@ func cli(a []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(obj{
 			"version": version, "builtins": intrinsic, "signature": "result followed by parameters",
+			"native_game": obj{"version": 1, "window": "windows", "headless": true, "glow": true},
 			"native_host": obj{"v14le": true, "f32_dot_prefix": true, "f32_paired_energy": true},
 			"types":       obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
 			"examples":    []string{"website", "app", "chip", "desktop", "device", "raster", "inference", "views", "game", "design", "geometry"}, "instructions": resource("AGENTS.md"),
@@ -379,6 +384,8 @@ func cli(a []string) error {
 		return fmt.Errorf("%s needs an input. See zmath help", cmd)
 	}
 	switch cmd {
+	case "native-game":
+		return buildRacer(a)
 	case "play":
 		return playCreative(a)
 	case "bundle":

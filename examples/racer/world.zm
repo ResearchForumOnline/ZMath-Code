@@ -1,0 +1,472 @@
+# Sunrise is calculated per row. Four soft color bands meet the cloud sea.
+fn w_sky(lo: i64, hi: i64, tick: i64, ox: i64):
+    let sx = 223+ox
+    let sy = 101
+    for y in range(lo,hi):
+        let c = w_mix(0x25397e,0x8279de,y*256/78)
+        if y >= 70:
+            c = w_mix(0x7973d4,0xff9ab0,(y-70)*256/48)
+        if y >= 118:
+            c = w_mix(0xff9ab0,0xffdb9d,(y-118)*256/36)
+        if y >= 154:
+            c = w_mix(0xffdb9d,0x746bc8,(y-154)*256/136)
+        if y >= 290:
+            c = w_mix(0x746bc8,0x303f89,(y-290)*256/70)
+        span(y,0,640,c)
+        let d = y-sy
+        if d > -91 and d < 91:
+            for q in range(0,9):
+                let r = 91-q*7
+                if d*d < r*r:
+                    let k = i64(sqrt(f64(r*r-d*d)))
+                    span(y,sx-k*3/2,sx+k*3/2+1,w_mix(c,0xffcb91,8+q*q*3))
+        if d*d < 29*29:
+            let a = i64(sqrt(f64(29*29-d*d)))
+            span(y,sx-a,sx+a+1,w_mix(0xffffef,0xffec9e,max(0,d+6)*7))
+    for j in range(0,38):
+        let px = (j*173+41+j*j*9) % 640
+        let py = (j*53+11) % 77
+        w_box(lo,hi,px,py,px,py,0xb6b4ff)
+    w_glint(lo,hi,381+ox,52,3,0xfff7fc)
+    w_glint(lo,hi,175+ox,63,2,0xfff2de)
+    w_glint(lo,hi,60+ox,45,1,0xffe4c4)
+    w_disc(lo,hi,491+ox,59,11,11,0xc7bcfc)
+    w_disc(lo,hi,495+ox,56,10,10,0x786fc5)
+    w_quad(lo,hi,465+ox,67,515+ox,51,506+ox,55,476+ox,65,0xfee2e0)
+    w_box(lo,hi,sx-65,103,sx+61,103,0xfff8c6)
+    w_box(lo,hi,sx-39,108,sx+44,108,0xffde98)
+    w_box(lo,hi,sx-47,112,sx+63,113,0xffd396)
+
+# Split cloud shelves. Distinct drift rates establish parallax.
+fn w_cloud(lo: i64, hi: i64, x: i64, y: i64, w: i64, shade: i64, light: i64):
+    w_tri(lo,hi,x-w,y,x+w/3,y-w/7,x+w,y,shade)
+    w_tri(lo,hi,x-w*3/4,y-2,x-w/6,y-w/5,x+w/2,y-2,shade)
+    w_tri(lo,hi,x-w/2,y-4,x-w/6,y-w/5,x+w/5,y-w/8,light)
+    w_tri(lo,hi,x+w/7,y-5,x+w/3,y-w/7,x+w*3/4,y-3,light)
+    w_box(lo,hi,x-w/2,y+3,x+w/4,y+3,shade)
+
+fn w_clouds(lo: i64, hi: i64, tick: i64, ox: i64):
+    if lo < 160:
+        let drift = tick/5
+        for i in range(0,5):
+            let x = (drift+i*180) % 900 - 130 + ox
+            let y = 62+(i*29)%51
+            w_cloud(lo,hi,x,y,52+i*8,0xe5a4c8,0xffc2c2)
+        w_cloud(lo,hi,395+ox,123,84,0xffc4b7,0xffddba)
+        w_cloud(lo,hi,138+ox,98,47,0xffb3b3,0xffd1b9)
+    if hi > 158:
+        for j in range(0,8):
+            let x = (j*159+tick/3)%1024-170+ox
+            let y = 190+(j*59)%114
+            let d = (y-190)*2
+            w_cloud(lo,hi,x,y,77+j*5,w_mix(0xffdfb8,0xb9a4ed,d),w_mix(0xfff2cd,0xdcbffe,d))
+
+# Three faces per alpine ridge, a broken glacier and a warm ridge highlight.
+fn w_peak(lo: i64, hi: i64, x: i64, y: i64, size: i64, sun: i64, shade: i64, cold: i64, snow: i64):
+    let foot = y+size
+    let left = x-size
+    let right = x+size*11/10
+    let edge = x-size/5
+    w_tri(lo,hi,left,foot,x,y,right,foot,shade)
+    w_tri(lo,hi,left,foot,x,y,edge,foot,sun)
+    w_tri(lo,hi,x,y,x+size*2/5,foot,right,foot,cold)
+    w_tri(lo,hi,x,y,x-size/4,y+size/4,x+size/8,y+size/5,snow)
+    w_tri(lo,hi,x,y,x+size/8,y+size/5,x+size/3,y+size*31/100,0xc9bdec)
+    w_tri(lo,hi,x-size/7,y+size/6,x-size*3/10,y+size*38/100,x+size/25,y+size/7,snow)
+    w_tri(lo,hi,x,y,x+size/8,y+size/5,x+size/20,y+size/3,0xffdbcf)
+
+fn w_backdrop(lo: i64, hi: i64, tick: i64, ox: i64):
+    w_sky(lo,hi,tick,ox)
+    w_clouds(lo,hi,tick,ox)
+    if lo < 235:
+        for k in range(0,12):
+            let x = k*62-15+ox
+            let y = 95+(k*23)%34
+            w_tri(lo,hi,x-65,160,x,y,x+70,160,0xc887bd)
+            w_tri(lo,hi,x-65,160,x,y,x+1,160,0xe9a1bc)
+            w_tri(lo,hi,x-14,y+13,x,y,x+17,y+16,0xffd5c5)
+        w_peak(lo,hi,27+ox,67,114,0xad79b5,0x7466af,0x8f76be,0xffdfcd)
+        w_peak(lo,hi,132+ox,88,96,0xba87c3,0x765fa9,0x9c72b4,0xffedd9)
+        w_peak(lo,hi,585+ox,55,126,0xc884b6,0x5c5eae,0x7b67ae,0xffebdd)
+        w_peak(lo,hi,470+ox,87,98,0xe79cbc,0x8569ae,0xa974af,0xffe7cc)
+        w_peak(lo,hi,358+ox,100,70,0xf3afc0,0xab79ad,0xc78aae,0xffe4cc)
+        for j in range(0,6):
+            let x = j*135-35+ox
+            let y = 167+(j*7)%23
+            w_cloud(lo,hi,x,y,112,0xf9b4be,0xffdac0)
+
+# Basalt keels rise out of the cloud sea. Each prism has a directional
+# specular edge and a dark back face. Small islands move more slowly.
+fn w_shard(lo: i64, hi: i64, x: i64, y: i64, w: i64, h: i64, lean: i64, light: i64, mid: i64, dark: i64):
+    let tx = x+lean
+    let ty = y-h
+    let a = tx-w
+    let b = tx+w
+    let cut = ty+h/5
+    w_tri(lo,hi,tx,ty,a,cut,b,cut+h/10,light)
+    w_quad(lo,hi,a,cut,tx,cut+h/16,x,y,x-w,y,mid)
+    w_quad(lo,hi,tx,cut+h/16,b,cut+h/10,x+w,y,x,y,dark)
+    w_tri(lo,hi,tx,ty,a,cut,tx,cut+h/16,0xdbffff)
+    w_tri(lo,hi,a,cut,x-w,y,x-w/3,y-h/3,light)
+    w_tri(lo,hi,tx,cut+h/16,x,y,b,cut+h/10,mid)
+
+fn w_pine(lo: i64, hi: i64, x: i64, y: i64, h: i64):
+    let w = max(3,h/4)
+    w_tri(lo,hi,x,y-h,x+w,y,x-w,y,0x1c456b)
+    w_tri(lo,hi,x,y-h,x-1,y-2,x-w,y,0x4c8595)
+    w_tri(lo,hi,x,y-h-2,x+w,y-h/3,x-w,y-h/3,0x245176)
+    w_tri(lo,hi,x,y-h-2,x-1,y-h/3,x-w,y-h/3,0x70a8aa)
+
+fn w_island(lo: i64, hi: i64, x: i64, y: i64, w: i64, d: i64):
+    if x+w >= 0 and x-w < 640 and lo < y+w and hi >= y-w:
+        let k = x+w/5
+        w_tri(lo,hi,x-w,y,x+w,y,k,y+w,0x252958)
+        w_tri(lo,hi,x-w,y,x-w/4,y+w*3/4,x-w/8,y,0x4a4785)
+        w_tri(lo,hi,x-w/8,y,k,y+w,x+w/2,y,0x373478)
+        w_tri(lo,hi,x+w/3,y+w/2,x+w,y,x+w*4/5,y+w/3,0x3d3b78)
+        w_tri(lo,hi,k,y+w,k-w/6,y+w/2,k+w/5,y+w/3,0x161f4a)
+        w_tri(lo,hi,x-w,y,x+w/2,y-w/6,x+w,y,0x7aabc9)
+        w_tri(lo,hi,x-w,y,x+w,y,k,y+w/6,0x476da0)
+        w_tri(lo,hi,x-w,y,x+w/3,y,x-w/4,y+w/13,0x74f0e6)
+        w_shard(lo,hi,x-w*d/3,y,w/8,w*4/5,-w*d/8,0x7cfcff,0x4ca8df,0x3358ab)
+        w_shard(lo,hi,x,y-1,w/6,w*3/5,w*d/8,0xffd4fa,0xa079db,0x554696)
+        w_shard(lo,hi,x+w*d/6,y-2,w/10,w/3,w*d/7,0x8bfdff,0x3fc6d7,0x307baa)
+        w_tri(lo,hi,x-w*2/3,y,x+w/2,y-w/13,x+w,y,0xb2e5ee)
+        if w > 40:
+            for p in range(0,6):
+                let a = x+d*(w/3+p*w/12)
+                w_pine(lo,hi,a,y+2,w/9+((p*11)%17))
+            w_glint(lo,hi,x-w*d/3-w*d/8,y-w*4/5+4,4,0xfffdec)
+
+fn w_ridge(lo: i64, hi: i64, dist: i64, tick: i64, offset: i64):
+    let drift = i64(12.0*sin(f64(dist)/1900.0))
+    let swell = i64(3.0*sin(f64(tick)/50.0))
+    w_island(lo,hi,334+offset/4,138+swell,22,-1)
+    w_island(lo,hi,431+offset/3,152-swell,34,1)
+    w_island(lo,hi,155+offset/3,161-swell,35,-1)
+    w_island(lo,hi,33+offset+drift,170+swell,96,1)
+    w_island(lo,hi,600+offset+drift,170-swell,83,-1)
+    w_island(lo,hi,-58+offset-drift,242,139,1)
+    w_island(lo,hi,694+offset-drift,234,134,-1)
+
+# Camera and road share a centerline sampled in distance units. The inverse
+# perspective map is d + 1100 = 174000 / (screenY - 126). It is reused for
+# track furniture so the scoring plane and displayed lanes stay aligned.
+fn w_path(z: i64) -> i64:
+    return i64(1400.0*sin(f64(z)/1160.0) + 610.0*sin(f64(z)/1770.0))
+
+fn w_relative(z: i64, dist: i64, camera: i64) -> i64:
+    let slope = w_path(dist+400)-w_path(dist-400)
+    let dz = z-dist
+    let heading = slope*dz*5/(8*(1000+w_abs(dz)))
+    return w_path(z)-camera-heading
+
+fn w_rail(lo: i64, hi: i64, y: i64, center: i64, half: i64, sign: i64, phase: i64, fog: i64):
+    let pad = max(1,half/60)
+    let edge = center+sign*half
+    let strip = center+sign*half*93/100
+    let beam = 0x6effff
+    if phase < 160:
+        beam = 0xffffff
+    if phase > 560:
+        beam = 0x2897d9
+    span(y,strip-2*pad,strip+pad+1,w_mix(0x171f44,0xedbbd4,fog))
+    span(y,strip,strip+1+pad,w_mix(0x6086b3,0xedbbd4,fog))
+    span(y,edge-4*pad,edge+4*pad+1,w_mix(0x204c78,0xedbbd4,fog))
+    span(y,edge-2*pad,edge+2*pad+1,w_mix(beam,0xfce1e7,fog))
+    span(y,edge-pad/2,edge+pad/2+1,w_mix(0xd6ffff,0xfce1e7,fog))
+    if phase >= 360 and phase < 540:
+        let marker = center+sign*half*87/100
+        span(y,marker-pad*2,marker+pad*2+1,w_mix(0xffb44f,0xffcfaf,fog))
+    let lane = center+sign*half*325/1000
+    if phase < 410:
+        span(y,lane-pad,lane+pad+1,w_mix(0xb5dcfa,0xffdfef,fog))
+    if phase < 96:
+        let dash = center+sign*(half*(87-phase/2)/1000)
+        span(y,dash-pad*2,dash+pad*2+1,w_mix(0x5dd8e8,0xffdbdd,fog))
+
+fn w_track(lo: i64, hi: i64, dist: i64, camera: i64):
+    for y in range(max(lo,135),hi):
+        let h = y-126
+        let z = 174000/h-1100+dist
+        let road = h*4/3
+        let center = 320+w_relative(z,dist,camera)*road/1000
+        let fog = max(0,231-2*h)
+        let phase = (z+6400)%640
+        let wide = road*114/100+3
+        let edge = road*107/100+2
+        let bed = w_mix(0x202941,0x554b7a,max(0,172-h))
+        if phase < 19:
+            bed = 0x1c2042
+        if phase >= 19 and phase < 30:
+            bed = 0x55658a
+        let steel = 0x576999
+        if phase > 425:
+            steel = 0x313d68
+        span(y,center-wide,center+wide+1,w_mix(0x161735,0xeeb0cf,fog))
+        span(y,center-edge,center+edge+1,w_mix(steel,0xffbcd0,fog))
+        span(y,center-road,center+road+1,w_mix(bed,0xe6b0c8,fog))
+        let band = road*7/10
+        let inset = max(1,road/23)
+        let glow = w_mix(0x303e66,0xf5b2d6,fog)
+        let joint = w_mix(0x1c284b,0xffb8d4,fog)
+        if phase >= 30:
+            span(y,center-band-inset,center-band+inset,glow)
+            span(y,center+band-inset,center+band+inset,glow)
+            span(y,center-3*inset,center+3*inset,glow)
+            span(y,center-road/2-inset/3,center-road/2+1,joint)
+            span(y,center+road/2,center+road/2+inset/3+1,joint)
+        w_rail(lo,hi,y,center,road,1,phase,fog)
+        w_rail(lo,hi,y,center,road,-1,phase,fog)
+
+# A spinning octahedron. Vertices have independent depths. Upper and lower
+# faces use projected winding so we can see the top of a nearby crystal.
+fn w_face(lo: i64, hi: i64, x: i64, y: i64, z: i64, a: f64, index: i64, fog: i64):
+    let dx = i64(147.0*cos(a))
+    let dz = i64(147.0*sin(a))
+    let x0 = w_px(x+dx,z+dz)
+    let y0 = w_py(y,z+dz)
+    let x1 = w_px(x-dz,z+dx)
+    let y1 = w_py(y,z+dx)
+    let cx = w_px(x,z)
+    let top = w_py(y+184,z)
+    let base = w_py(y-184,z)
+    let tint = 0x21ffef
+    let facet = 0x02b9ab
+    if index % 2 == 1:
+        tint = 0xe3ffec
+        facet = 0x33fcee
+    if index == 2:
+        tint = 0x58ffc7
+        facet = 0x00c787
+    if (x0-cx)*(y1-top) < (x1-cx)*(y0-top):
+        w_tri(lo,hi,cx,top,x0,y0,x1,y1,w_mix(tint,0xffcebc,fog))
+    if (x0-cx)*(y1-base) > (x1-cx)*(y0-base):
+        w_tri(lo,hi,cx,base,x0,y0,x1,y1,w_mix(facet,0xffb6db,fog))
+
+fn w_gem(lo: i64, hi: i64, x: i64, z: i64, tick: i64, fog: i64):
+    let y = 268+i64(35.0*sin(f64(tick)/15.0))
+    let cx = w_px(x,z)
+    let floor_y = w_py(0,z)
+    let py = w_py(y,z)
+    let r = max(2,33000/z)
+    let edge = w_mix(0x152a55,0xe1aeca,fog)
+    w_disc(lo,hi,cx,floor_y,r+4,max(1,r/4),edge)
+    w_disc(lo,hi,cx,floor_y,r/2,max(1,r/8),0x3eacb1)
+    w_quad(lo,hi,cx,w_py(y+184,z)-3,cx+r+3,py,cx,w_py(y-184,z)+3,cx-r-3,py,edge)
+    for i in range(0,4):
+        w_face(lo,hi,x,y,z,f64(tick)/32.0+f64(i)*1.5707963267948966,i,fog)
+    if r > 7:
+        w_glint(lo,hi,cx-r/2,py-r/2,2+(tick/9)%3,0xffffff)
+        w_box(lo,hi,cx,py+r+4,cx,py+r+6,0x7dffff)
+
+# Low red warning blocks with a sunlit bevel and striped reflective panels.
+fn w_barrier(lo: i64, hi: i64, x: i64, z: i64, tick: i64, fog: i64):
+    let l = w_px(x-210,z)
+    let r = w_px(x+210,z)
+    let cx = (l+r)/2
+    let y = w_py(0,z)
+    let top = w_py(297,z)
+    let back = w_py(297,z+154)
+    let pad = max(1,(r-l)/18)
+    let edge = w_mix(0x1b153b,0xffadc6,fog)
+    let red = w_mix(0xe3223f,0xe8849b,fog)
+    let orange = w_mix(0xff7134,0xffbd83,fog)
+    w_box(lo,hi,l-pad,y-pad,r+pad,y+pad,edge)
+    w_quad(lo,hi,l-pad,top,w_px(x-184,z+154),back,w_px(x+184,z+154),back,r+pad,top,edge)
+    w_box(lo,hi,l-pad,top,r+pad,y,edge)
+    w_box(lo,hi,l,top+pad,r,y-2*pad,red)
+    w_box(lo,hi,l,top+pad,r,top+2*pad,orange)
+    w_box(lo,hi,l,y-3*pad,r,y-2*pad,0xffb35c)
+    w_box(lo,hi,l-pad,top,l+pad,y-pad,orange)
+    w_box(lo,hi,r-pad,top,r+pad,y-pad,orange)
+    let mid = (top+y)/2
+    w_box(lo,hi,l+pad,mid-3*pad,r-pad,mid+2*pad,0x721839)
+    for i in range(0,3):
+        let k = cx+(i-1)*5*pad
+        w_quad(lo,hi,k-3*pad,mid+2*pad,k-pad,mid-3*pad,k+2*pad,mid-3*pad,k,mid+2*pad,0xffdf99)
+    if (tick/13)%2 == 0:
+        w_box(lo,hi,l,top,r,top+pad,0xfff5d0)
+        if pad > 1:
+            w_glint(lo,hi,l,top,3,0xffedcc)
+            w_glint(lo,hi,r,top,3,0xffedcc)
+
+fn w_post(lo: i64, hi: i64, x: i64, y: i64, r: i64, side: i64, fog: i64):
+    let h = max(5,r/4)
+    let k = max(1,r/38)
+    let edge = w_mix(0x152749,0xeabbc9,fog)
+    w_box(lo,hi,x-k,y-h,x+k,y+3*k,edge)
+    w_box(lo,hi,x-k*side,y-h,x,y-2*k,0x7199c6)
+    w_box(lo,hi,x-k,y-h,x+k,y-h+2*k,0x5bfaff)
+    w_box(lo,hi,x-k,y-h+3*k,x+k,y-h+4*k,0xffab5a)
+
+# Sloping support pylons point toward the centre line in the distance.
+fn w_pylon(lo: i64, hi: i64, cx: i64, y: i64, r: i64, side: i64, fog: i64):
+    let x0 = cx+side*r*109/100
+    let x1 = cx+side*r*117/100
+    let x2 = cx+side*r*78/100
+    let y1 = y-r*5/8
+    let y2 = y-r*91/100
+    let k = side*max(1,r/20)
+    let edge = w_mix(0x242549,0xe9accf,fog)
+    let mid = w_mix(0x51618c,0xfdc8bf,fog)
+    let lit = w_mix(0xff7047,0xffc196,fog)
+    w_quad(lo,hi,x0-k,y+3,x0+2*k,y+3,x1+2*k,y1,x1-k,y1,edge)
+    w_quad(lo,hi,x1-k,y1,x1+2*k,y1,x2,y2,x2,y2+3*w_abs(k),edge)
+    w_quad(lo,hi,x1,y1,x1+k,y1,x2,y2+w_abs(k),x2,y2+2*w_abs(k),lit)
+    w_quad(lo,hi,x0,y,x0+k,y,x1+k,y1,x1,y1,mid)
+    w_quad(lo,hi,x0,y,x0-k,y,x1-k,y1,x1,y1,0x78e9fa)
+    w_box(lo,hi,x1-k,y1,x1+2*k,y1+2*w_abs(k),lit)
+    w_box(lo,hi,x1-k,y1,x1+2*k,y1+w_abs(k)/2,0xffeca1)
+
+fn w_gate(lo: i64, hi: i64, cx: i64, y: i64, r: i64, fog: i64, finish: i64):
+    let half = r*78/100
+    let top = y-r*91/100
+    let p = max(1,r/20)
+    let color = w_mix(0xff7243,0xffc290,fog)
+    if finish == 1:
+        color = 0x60ffe2
+    w_box(lo,hi,cx-half,top,cx+half,top+3*p,w_mix(0x1f2247,0xe6afc5,fog))
+    w_box(lo,hi,cx-half,top+p,cx+half,top+2*p,color)
+    w_box(lo,hi,cx-half,top,cx+half,top,0xfff4c0)
+    for k in range(0,5):
+        let x = cx+(k-2)*4*p
+        w_tri(lo,hi,x-p,top+p,x+p,top+p,x,top+3*p,0xffffe6)
+    w_pylon(lo,hi,cx,y,r,1,fog)
+    w_pylon(lo,hi,cx,y,r,-1,fog)
+
+fn w_objects(lo: i64, hi: i64, dist: i64, camera: i64, tick: i64, seed: i64):
+    for k in range(0,12):
+        let index = dist/1000+11-k
+        let obj_z = (index+1)*1000
+        let z = obj_z-dist+1100
+        if index < 48 and z > 1100:
+            let center = w_relative(obj_z,dist,camera)
+            let cx = w_px(center,z)
+            let r = 232000/z
+            let y = w_py(0,z)
+            let fog = min(194,max(0,(z-2250)/36))
+            if index%6 == 5:
+                w_gate(lo,hi,cx,y,r,fog,index/47)
+            else:
+                w_post(lo,hi,cx-r*108/100,y,r,-1,fog)
+                w_post(lo,hi,cx+r*108/100,y,r,1,fog)
+            let x = center+item_lane(index,seed)
+            if item_kind(index,seed) == 1:
+                w_gem(lo,hi,x,z,tick,fog)
+            if item_kind(index,seed) == 2:
+                w_barrier(lo,hi,x,z,tick,fog)
+
+# A low-slung twin-thruster racer. Bank is proportional to lateral velocity.
+# Mirror the wing geometry across the hull, keeping its asymmetric lighting.
+fn w_plume(lo: i64, hi: i64, x: i64, y: i64, tilt: i64, tick: i64, hit: i64):
+    let len1 = 41+(tick*11)%12
+    let len2 = 26+(tick*5)%7
+    let cyan = 0x35edff
+    let blue = 0x2189ff
+    if hit < 0:
+        cyan = 0xffb653
+        blue = 0xfe3553
+    w_tri(lo,hi,x-9,y,x+9,y,x-tilt,y+len1,blue)
+    w_tri(lo,hi,x-6,y,x+6,y,x-tilt,y+len1-3,cyan)
+    w_tri(lo,hi,x-4,y,x+4,y,x-tilt/2,y+len2,0xfffee0)
+    w_box(lo,hi,x-8,y-2,x+8,y+3,cyan)
+    w_box(lo,hi,x-5,y-1,x+5,y+2,0xffffff)
+
+fn w_pod(lo: i64, hi: i64, cx: i64, cy: i64, s: i64, tilt: i64, tick: i64, hit: i64):
+    let x = cx+27*s
+    let y = cy+tilt*s/2
+    w_quad(lo,hi,x-12,y+9,x-7,y-9,x+7,y-8,x+12,y+9,0x27355b)
+    w_quad(lo,hi,x+12,y+9,x+10,y+19,x-10,y+19,x-12,y+9,0x0b1535)
+    w_quad(lo,hi,x-10*s,y+12,x-6*s,y-8,x+4*s,y-9,x+9*s,y+12,0x93b4d3)
+    w_quad(lo,hi,x-10*s,y+12,x-5*s,y-8,x+2*s,y-9,x+1*s,y+10,0xfff6e1)
+    w_quad(lo,hi,x+s,y+11,x+2*s,y-9,x+5*s,y-9,x+5*s,y+11,0xff553c)
+    w_quad(lo,hi,x-10,y+13,x+10,y+13,x+8,y+19,x-8,y+19,0x5a74a4)
+    w_box(lo,hi,x-9,y+14,x+9,y+18,0x14234a)
+    w_plume(lo,hi,x,y+18,tilt,tick,hit)
+
+fn w_wing(lo: i64, hi: i64, x: i64, y: i64, s: i64, tilt: i64):
+    let fy = y+s*tilt
+    let tip = x+57*s
+    let base = x+14*s
+    let p = x+45*s
+    let light = 0xfff3db
+    if s == 1:
+        light = 0xdce5ef
+    w_quad(lo,hi,base,y-9,tip,fy+7,tip-3*s,fy+12,base,y+19,0x1b2649)
+    w_quad(lo,hi,base,y-9,tip,fy+5,tip-3*s,fy+8,base,y+14,light)
+    w_tri(lo,hi,base,y+13,tip,fy+6,p,fy+4,0x809cca)
+    w_tri(lo,hi,x+31*s,fy-2,p,fy+10,x+37*s,fy+11,0xff5435)
+    w_tri(lo,hi,p,fy+8,tip,fy-12,tip,fy+7,0x25264e)
+    w_tri(lo,hi,p,fy+5,tip,fy-14,tip-2*s,fy+3,0xff5a32)
+    w_tri(lo,hi,p,fy+5,tip-2*s,fy+3,tip,fy+8,0xa62244)
+    w_box(lo,hi,tip,fy+6,tip-9*s,fy+7,0x6ffeff)
+    w_glint(lo,hi,tip,fy+6,2,0xfffbd8)
+
+fn w_hull(lo: i64, hi: i64, x: i64, y: i64, tilt: i64, flash: i64):
+    let nose = x+tilt
+    let top = y-31
+    let f = min(165,max(0,-flash*10))
+    let red = w_mix(0xf34635,0xffaa58,f)
+    let pale = w_mix(0xfff9eb,0xff6441,f)
+    w_quad(lo,hi,nose,top-3,x+24,y+10,x,y+26,x-24,y+10,0x0f1937)
+    w_quad(lo,hi,nose,top-1,x+21,y+7,x,y+20,x-21,y+7,0x7d94b8)
+    w_tri(lo,hi,nose,top-2,x-22,y+5,x,y+18,pale)
+    w_tri(lo,hi,nose,top-2,x+22,y+5,x,y+18,0xcbd9de)
+    w_tri(lo,hi,nose,top-3,x-10,y+5,x+10,y+5,red)
+    w_quad(lo,hi,nose-4,top+5,nose+4,top+5,x+12,y+1,x-12,y+1,0x152a55)
+    w_quad(lo,hi,nose-3,top+6,nose+3,top+6,x+9,y-3,x-9,y-3,0x196d9d)
+    w_tri(lo,hi,nose-3,top+6,nose+3,top+6,x-9,y-3,0x4adced)
+    w_tri(lo,hi,nose-3,top+6,nose+1,top+6,x-7,y-9,0xe2fff4)
+    w_quad(lo,hi,x-11,y+2,x+11,y+2,x+7,y+8,x-7,y+8,red)
+    w_quad(lo,hi,x-13,y+8,x+13,y+8,x+8,y+20,x-8,y+20,0x253055)
+    w_quad(lo,hi,x-9,y+11,x+9,y+11,x+6,y+18,x-6,y+18,0x101935)
+    w_box(lo,hi,x-6,y+12,x+6,y+13,0xff6439)
+    w_box(lo,hi,x-4,y+15,x+4,y+16,0xffca6c)
+
+fn w_rider(lo: i64, hi: i64, x: i64, tick: i64, tilt: i64, flash: i64):
+    let y = 266+i64(2.0*sin(f64(tick)/8.0))
+    w_disc(lo,hi,x,295,55,9,0x141832)
+    w_disc(lo,hi,x,297,31,6,0x243360)
+    for i in range(0,2):
+        let side = 2*i-1
+        w_wing(lo,hi,x,y,side,tilt)
+        w_pod(lo,hi,x,y,side,tilt,tick,flash)
+    w_hull(lo,hi,x,y,tilt,flash)
+    if flash != 0:
+        let power = 19-w_abs(flash)
+        let col = 0xadfff3
+        if flash < 0:
+            col = 0xff893e
+        for j in range(0,14):
+            let phase = f64(j*11)
+            let r = 24+power*(j%3+1)
+            let sx = x+i64(cos(phase)*f64(r*2))
+            let sy = y+i64(sin(phase)*f64(r))
+            w_glint(lo,hi,sx,sy,1+w_abs(flash)/7,col)
+
+fn w_wind(lo: i64, hi: i64, dist: i64):
+    if hi > 212 and dist > 0:
+        for i in range(0,8):
+            let side = (i%2)*2-1
+            let r = 85+(i*39+dist/7)%173
+            let y = 169+r*2/3
+            let x = 320+side*(r+94+(i*47)%70)
+            w_tri(lo,hi,x,y,x+side*r/5,y+r/10,x+side*r/5,y+r/10+2,0xd7ccf4)
+
+fn world(top: i64, bottom: i64, s: vec) -> i64:
+    assert(top >= 0 and top <= bottom and bottom <= 360 and len(s) >= 17)
+    if len(s) > 17 and s[17] == 1:
+        return overhead(top,bottom,s)
+    let tick = s[1]
+    let dist = s[2]
+    let px = s[3]
+    let camera = w_path(dist)+px*420/1000
+    w_backdrop(top,bottom,tick,-px/45-w_path(dist)/150)
+    w_ridge(top,bottom,dist,tick,-px/30)
+    w_track(top,bottom,dist,camera)
+    w_objects(top,bottom,dist,camera,tick,s[7])
+    w_wind(top,bottom,dist)
+    if bottom > 182:
+        w_rider(top,bottom,320+px*122/1000,tick,s[4]/10,s[8])
+    return 1

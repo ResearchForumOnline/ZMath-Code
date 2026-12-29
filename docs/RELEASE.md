@@ -1,23 +1,29 @@
-# ZMath Code 0.1.15
+# ZMath Code 0.1.16
 
-[Download for Windows, Linux or macOS](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.15) and try the [creative projects guide](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.15/docs/CREATIVE.md).
+[Download for Windows, Linux or macOS](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.16).
 
-## Make a game or a 3D model
+## Make a native game
 
-```text
-zmath new game MyRun
-zmath play MyRun
+```powershell
+zmath new racer MyFlight
+zmath native-game MyFlight --check
+zmath native-game MyFlight -o Aster.exe
+.\Aster.exe --glow
 ```
 
-Press Space to start Orbit Spritz. Change the rules in `orbit.zm`, save and reload. Stop the preview with Ctrl+C and run `zmath bundle MyRun -o Orbit.html` to share an offline page.
+Fly [Aster Run](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.16/examples/racer/README.md) in perspective or overhead. Press Space to start and Tab to change views. Collect mint diamonds, steer clear of red barriers and finish with shields intact. Try the [two-edit game tutorial](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.16/examples/racer/MAKING-GAMES.md) to build a different game.
 
-- `zmath new design MyVase` creates Quarta. Shape a vase in ZMath, inspect its mesh and export STL or OBJ in millimetres.
-- `zmath new geometry MyScene` creates Crossing. Try a fast projectile, then reuse its fixed-point camera and collision functions in your own project.
+The editable ZMath sources implement flight, projection, rasterization and the HUD. The native adapter handles controls, timing, presentation and optional spiral lighting. Source checks use ZMath alone. Building requires a trusted local C17 compiler such as Zig. Windows supports the interactive game. All desktop targets include the headless source check, replay and frame export paths.
 
-ZMath owns the game rules, model geometry and collision math. The browser handles drawing and input in these three projects. Only preview projects you trust. For software rendering in ZMath, try `zmath new raster Sunset`.
+## Try the ZChip research examples
 
-## For native applications
+```text
+zmath new schedule Lab
+zmath run Lab/team.zm
+zmath run Lab/policy.zm
+zmath run Lab/orbit.zm
+```
 
-Read tightly packed V14 words directly with the new read-only `v14le` binding. Generated C17 and C++11 headers can also combine checked, contiguous float32 reads for dot products that share input values. Rebuild your headers to use the [native changes](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.15/docs/NATIVE-HOST.md).
+Explore [V14 scheduling decisions](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.16/examples/schedule/README.md) on synthetic loads. Compare two and four workers, model a guarded six-worker trial and inspect the offsets used by the glow renderer. These exercises do not change your PC’s settings.
 
-Choose the archive for your CPU. Windows x64 uses `zmath run` and omits the separate runner. The VS Code extension is a separate download. Portable binaries are unsigned. Compare downloads with SHA256SUMS.txt.
+Choose the download matching your CPU. On Windows x64 use `zmath run`. The VS Code extension is a separate asset. Check portable downloads against SHA256SUMS.txt. Portable binaries are unsigned.

@@ -1,0 +1,70 @@
+# Read-only CPU observations are expressed in hundredths of a logical core
+# outside this renderer. V14 carries each of the last four load samples.
+# Crossing a busy threshold never waits for a smoothing window.
+fn encode(busy: i64) -> i64:
+    assert(busy>=0 and busy<=100000)
+    return v14(min(31,(busy+3)//6))
+
+fn rate(mark: i64) -> i64:
+    if valid14(mark)==0:
+        return 31
+    return unv14(mark)
+
+# A rising chord advances along the inscribed quarter circle. The radius
+# contracts towards the inner circle in ratio 52/101 as occupancy rises.
+# Extra pressure is positive only. A falling load needs fresh quiet samples.
+fn crest(a: i64,b: i64) -> i64:
+    if a<=b:
+        return 0
+    let theta=f64(a-b)*pi/64.0
+    let reach=1.0-(49.0/101.0)*f64(a)/31.0
+    return i64(0.5+7.0*reach*sin(theta))
+
+# Return a decision with confidence in the low four bits and 4 lanes in bit 4.
+# Plain is exact unquantized hysteresis. Surge uses a transport word and
+# pressure history from the two most recent observations. Curve adds a
+# damped four-observation projection for comparison.
+fn decide(mode: i64, state: i64,busy: i64,history: vec) -> i64:
+    assert(len(history)==4 and mode>=0 and mode<=2 and state>=0 and state<=31)
+    if busy<0:
+        return 0
+    let pressure=busy
+    if mode>0:
+        let a=rate(history[0])
+        let b=rate(history[1])
+        let c=rate(history[2])
+        let d=rate(history[3])
+        pressure=6*(a+crest(a,b))
+        if mode==2:
+            let tail=(8*a+4*b+2*c+d+7)//15
+            pressure=max(pressure,6*tail)
+    if pressure>=84:
+        return 0
+    if state>=16:
+        return 16
+    if pressure>66:
+        return 0
+    let count=(state&15)+1
+    if count>=2:
+        return 16
+    return count
+
+# A large frame delay during a four-worker burst returns to the
+# conservative mode. Sleep/wake and invalid counters also reset it.
+fn safe(state: i64, elapsed_us: i64, unavailable: i64) -> i64:
+    if unavailable!=0 or elapsed_us>=8000 or elapsed_us<0:
+        return 0
+    return state
+
+# Offline check exercises a quiet-to-busy-to-quiet sequence.
+fn main():
+    let h=zeros(4)
+    for i in range(4):
+        h[i]=encode(0)
+    assert(decide(1,0,0,h)==1)
+    assert(decide(1,1,0,h)==16)
+    h[0]=encode(100)
+    assert(decide(1,16,100,h)==0)
+    assert(decide(2,16,100,h)==0)
+    assert(safe(16,9800,0)==0)
+    return 1

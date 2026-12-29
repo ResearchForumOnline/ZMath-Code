@@ -1,0 +1,47 @@
+# State writes target the next tick. The checked host fills packed RGB spans.
+fn put(i: i64, value: i64):
+    assert(i >= 0 and i < 64)
+
+fn span(y: i64, x0: i64, x1: i64, rgb: i64):
+    assert(x1 >= x0 and rgb >= 0 and rgb < 16777216)
+
+# Deterministic input for offline replay and regression checks. It responds
+# to the next contact only. The normal window never asks this pilot to steer.
+fn demo_input(s: vec) -> i64:
+    if s[0] == 0:
+        return 4
+    if s[0] != 1:
+        return 0
+    let k = s[2]/1000
+    let aim = item_lane(k,s[7])
+    if item_kind(k,s[7]) == 2:
+        if aim != s[9]:
+            return 0
+        if aim == 0:
+            aim = 650
+        else:
+            aim = 0
+    if s[9] < aim:
+        return 2
+    if s[9] > aim:
+        return 1
+    return 0
+
+# Driver for a single strip. Output never crosses its [first,last) boundary.
+fn draw_band(first: i64, last: i64, s: vec) -> i64:
+    assert(world(first,last,s) == 1)
+    assert(hud(first,last,s) == 1)
+    return 1
+
+fn main() -> i64:
+    assert(g_cross(0,0,984,1002,1000,0,310) == 1)
+    assert(g_cross(0,0,1000,1022,1000,0,310) == 0)
+    return 1
+
+# The more detailed perspective sky and the cockpit have different costs.
+# Return the first row of the second worker. The host checks the range
+# before dispatch. The single-thread fallback draws rows [0,360) in one pass.
+fn row_split(s: vec) -> i64:
+    if len(s) > 17 and s[17] == 1:
+        return 180
+    return 165

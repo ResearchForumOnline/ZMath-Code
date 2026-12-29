@@ -1,0 +1,19 @@
+# Emit the support proof for the four-arm light kernel.
+# An impulse at phase p and x offset d can only illuminate output
+# tiles floor((p-d)/16) relative to its own source tile.
+# Convert negative division to nonnegative i64 before truncation.
+fn main():
+    for i in range(8):
+        let r = f64(2*i+1)
+        let a = f64(unv14(v14(i))) * pi / 16.0
+        let x = i64(r*cos(a)+0.5)
+        let y = i64(r*sin(a)+0.5)
+        for j in range(4):
+            print(x,y)
+            let tmp = x
+            x = -y
+            y = tmp
+
+fn influence(phase: i64, dx: i64) -> i64:
+    assert(phase>=0 and phase<=15 and dx>=-17 and dx<=17)
+    return (phase-dx+48)//16-3

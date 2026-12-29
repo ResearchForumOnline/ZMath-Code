@@ -24,8 +24,8 @@ import (
 var studioHTML string
 
 func newProject(a []string) error {
-	if len(a) == 0 || len(a) > 2 || (!starter(a[0]) && a[0] != "desktop" && !nativeStarter(a[0]) && !creativeStarter(a[0])) {
-		return errors.New("usage: zmath new website|app|chip|desktop|device|raster|inference|views|game|design|geometry [new-folder]")
+	if len(a) == 0 || len(a) > 2 || (!starter(a[0]) && a[0] != "desktop" && !nativeStarter(a[0]) && !creativeStarter(a[0]) && a[0] != "racer" && a[0] != "schedule") {
+		return errors.New("usage: zmath new website|app|chip|desktop|device|raster|inference|views|racer|schedule|game|design|geometry [new-folder]")
 	}
 	name := a[0]
 	path := "my-" + name
@@ -36,6 +36,10 @@ func newProject(a []string) error {
 	var e error
 	if name == "desktop" {
 		files, e = desktopProject()
+	} else if name == "schedule" {
+		files, e = scheduleProject()
+	} else if name == "racer" {
+		files, e = racerProject()
 	} else if creativeStarter(name) {
 		files, e = creativeProject(name)
 	} else if nativeStarter(name) {
@@ -60,6 +64,10 @@ func newProject(a []string) error {
 	}
 	if name == "desktop" {
 		fmt.Printf("Created %s\nRun zmath run %q or see README.md for the Win32 build.\n", path, filepath.Join(path, "main.zm"))
+	} else if name == "schedule" {
+		fmt.Printf("Created %s. Run zmath run %q or see README.md for examples.\n", path, filepath.Join(path, "team.zm"))
+	} else if name == "racer" {
+		fmt.Printf("Created %s. Check with zmath native-game %q --check or see README.md for a native build.\n", path, path)
 	} else if name == "geometry" {
 		fmt.Printf("Created %s with geometry.zm and geometry.js. Open index.html or see README.md for examples.\n", path)
 	} else if creativeStarter(name) {
