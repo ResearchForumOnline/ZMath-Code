@@ -5,6 +5,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      create_draft:
+        description: 'Prepare and verify a draft from the selected release tag'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -127,7 +132,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deploy
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.1.11'
+    if: github.event_name == 'workflow_dispatch' && inputs.create_draft && startsWith(github.ref, 'refs/tags/v')
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -138,17 +143,33 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.5'
+      - name: Match the selected tag to compiler, packages and release notes
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, re
+          tag = os.environ['GITHUB_REF_NAME']
+          if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', tag):
+              raise SystemExit("Choose a stable release tag.")
+          v = tag[1:]
+          for file, marker in [('core.go', f'const version = "{v}"'), ('tools/package.py', f"version='{v}'"),
+                               ('docs/RELEASE.md', f'# ZMath Code {v}')]:
+              if marker not in pathlib.Path(file).read_text(encoding='utf-8').splitlines():
+                  raise SystemExit(f'{file} does not match {tag}')
+          PY
       - run: python3 tools/package.py
-      - name: Verify checksums and publish six desktop archives and the extension
+      - name: Verify checksums and prepare a draft with six desktop archives and the extension
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist/release
           test "$(wc -l < SHA256SUMS.txt)" -eq 7
           sha256sum -c SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code 0.1.11" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz ./*.vsix SHA256SUMS.txt
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == true and .tag_name == "v0.1.11") | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "ZMath Code ${GITHUB_REF_NAME#v}" --notes-file ../../docs/RELEASE.md ./*.zip ./*.tar.gz ./*.vsix SHA256SUMS.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            | jq -r --arg tag "$GITHUB_REF_NAME" '.[] | select(.draft and .tag_name == $tag) | .assets[] | [.digest,.name] | @tsv' > uploaded.tsv
+          test "$(wc -l < uploaded.tsv)" -eq 8
           while read -r digest name; do
             grep -Fx "$(printf 'sha256:%s\t%s' "$digest" "$name")" uploaded.tsv
           done < <(cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt)
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          echo "Verified all eight files. The release remains a draft for manual review." >> "$GITHUB_STEP_SUMMARY"
