@@ -5,6 +5,7 @@ Read the user's main.zm before editing it. Keep their project intact.
 Write ordinary UTF-8 text with spaces for indentation. No downloads are needed for run or build.
 
 - zmath learn opens five beginner lessons. zmath shell keeps a practice draft. Use save NAME.zm to keep it.
+- zmath studio opens the project editor. zmath serve folder loads its known sources without writing to disk. Use Save .zm only to preserve a project's custom support files. Use Save draft to keep unfinished code or a recorded flight.
 - zmath new game folder creates a game. Edit orbit.zm for game rules or arcade.js for presentation.
 - zmath new schedule folder creates offline V14 scheduling, spiral support and load examples. Run zmath run folder/team.zm.
 - zmath new racer folder creates a native 3D racer. Check with zmath native-game folder --check. Build with zmath native-game folder -o Aster.exe using a trusted C17 compiler. Read the local README before editing engine.zm, game.zm, canvas.zm, world.zm, overhead.zm or hud.zm.

@@ -1,8 +1,26 @@
 # Creative projects
 
-Download version 0.1.16 or build the compiler from this source tree with Go 1.24 or later and the dependencies in go.mod. On Windows use `go build -trimpath -o zmath.exe .` in the root. Run `go test -count=1 .` to exercise the starter, preview and bundle paths. On other systems use the locally built binary with a matching name. Only the Windows run has been checked interactively.
+Download version 0.1.17 or build the compiler from this source tree with Go 1.24 or later and the dependencies in go.mod. On Windows use `go build -trimpath -o zmath.exe .` in the root. Run `go test -count=1 .` to exercise the starter, preview and bundle paths. On other systems use the locally built binary with a matching name. Only the Windows run has been checked interactively.
 
 The defaults are in [examples/creative](../examples/creative). The compiler automatically includes the authored inputs. Each new project generates a fresh script from its .zm module. Run `zmath help projects` for an overview.
+
+## Edit in Studio
+
+Run `zmath studio` and choose Orbit, Aster Run, Quarta or Geometry. You can also
+describe a project, for example “make a 3D racing game”. Studio selects a
+starter locally. Use **Check** to find errors and **Run** to preview your edits.
+For [Aster Run](../examples/racer/README.md) choose **Drive** to steer, pause and
+replay your controls. A C17 compiler is only needed to build the native game.
+
+- **Save draft** keeps every editor file for this project in one local JSON file. Incomplete code is fine. Use **Open draft** to restore a file up to 8 MiB. Review the source before running it.
+- **Save HTML** creates a standalone page for Orbit, Quarta or Geometry. In the Quarta preview, use **Export model** to download an OBJ or binary STL mesh.
+- **Save project** creates an editable ZIP with built-in support files. Extract it and use `zmath serve MyFolder` to reopen the folder.
+- **Save .zm only** exports just the source files, even if they do not compile yet. Copy those files back into a project with custom artwork or scripts and regenerate any derived files. Studio never overwrites the original directory.
+
+Studio uses built-in support files for previews and ZIPs, including when you open
+an existing folder. To preview your own local HTML, CSS and JavaScript, inspect
+the files first and then use `zmath play MyFolder`. The browser-only playground
+keeps the three lightweight Website, App and AI chip starters.
 
 ## First edits
 

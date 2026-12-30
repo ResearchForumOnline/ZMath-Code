@@ -212,8 +212,18 @@ func decodeIR(raw []byte) (p *program, err error) {
 
 // Exactly five input bytes become eight 5-bit payloads then fourteen bytes.
 // All integer fields and bit streams here use most significant bit first.
+func packed14Size(n int) int { return (n + 4) / 5 * 14 }
+
 func pack14(data []byte) []byte {
-	out := make([]byte, (len(data)+4)/5*14)
+	out := make([]byte, packed14Size(len(data)))
+	pack14Into(out, data)
+	return out
+}
+
+// Pack into an existing frame. A partial group is zero padded, so split
+// a message only at a multiple of five input bytes.
+func pack14Into(out, data []byte) {
+	out = out[:packed14Size(len(data))]
 	for i := 0; i < len(out); i += 14 {
 		var x uint64
 		if len(data) >= 5 {
@@ -227,7 +237,6 @@ func pack14(data []byte) []byte {
 		save56(out[i:], expand20(x>>20))
 		save56(out[i+7:], expand20(x))
 	}
-	return out
 }
 
 func unpack14(encoded []byte, n int) ([]byte, error) {
@@ -235,15 +244,8 @@ func unpack14(encoded []byte, n int) ([]byte, error) {
 		return nil, fmt.Errorf("V14 length mismatch")
 	}
 	out := make([]byte, len(encoded)/14*5)
-	for j := 0; j < len(out); j += 5 {
-		a := project20(load56(encoded))
-		b := project20(load56(encoded[7:]))
-		if a|b >= 1<<20 {
-			return nil, fmt.Errorf("unrecognised V14 word")
-		}
-		binary.BigEndian.PutUint32(out[j:], a<<12|b>>8)
-		out[j+4] = byte(b)
-		encoded = encoded[14:]
+	if err := unpack14Into(out, encoded); err != nil {
+		return nil, err
 	}
 	for _, x := range out[n:] {
 		if x != 0 {
@@ -251,6 +253,21 @@ func unpack14(encoded []byte, n int) ([]byte, error) {
 		}
 	}
 	return out[:n], nil
+}
+
+// Decode complete groups into a buffer of exactly five bytes per group.
+func unpack14Into(out, encoded []byte) error {
+	for j := 0; j < len(out); j += 5 {
+		a := project20(load56(encoded))
+		b := project20(load56(encoded[7:]))
+		if a|b >= 1<<20 {
+			return fmt.Errorf("unrecognised V14 word")
+		}
+		binary.BigEndian.PutUint32(out[j:], a<<12|b>>8)
+		out[j+4] = byte(b)
+		encoded = encoded[14:]
+	}
+	return nil
 }
 
 type keys struct{ a, b []byte }

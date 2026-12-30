@@ -4,9 +4,42 @@ Fly a twin-engine skimmer through a chain of crystal islands. Collect the mint d
 
 [Build your own game](MAKING-GAMES.md) shows how to turn this starter into a 48-second collection game with two edits.
 
+## Edit in desktop Studio
+
+Start `zmath studio` and choose **Aster Run**. Use the file selector to edit
+any of the six ZMath files. **Check** validates the complete program and its
+host ports. **Preview frame** replays ticks 0 to 4,100 on any of the 32
+courses. Pick **Overhead** for the second camera. The native executable adds
+the optional spiral glow effect.
+
+Choose **Drive** to start at the first gate. Hold the left or right arrow,
+A or D, or an on-screen steering button. Press Escape or **Pause** to stop.
+Scrub the tick field to inspect any recorded position. Return to the last
+tick to continue driving. **Replay** plays back the same controls with the
+current code, so a change to the rules can change the outcome. **Demo**
+clears the recording and returns to the built-in pilot.
+
+The simulation uses 60 ticks per second of game time. The preview requests
+up to ten images per second, with at most eight new ticks per image. A busy
+computer can slow playback. The native game runs its own display loop.
+
+**Save draft + flight** keeps all six sources, course, starting camera,
+selected tick and controls together in a local JSON file. Use **Open draft**
+to review a saved run. The draft is the only export that includes controls.
+**Save project** creates a ZIP with the source and stock support files.
+Extract it and run `zmath serve MyFolder` on the project folder. When working
+with custom assets, use **Save .zm only** and copy those files into your
+own project before rebuilding.
+
+To enable **Build native game**, start Studio with
+`zmath studio --cc ABSOLUTE-PATH-TO-TRUSTED-COMPILER`. Studio asks before
+compiling. It uses the built-in adapter and downloads the result without
+running it. On Linux and macOS, set the executable bit on your download
+and use the replay commands. Only build source you trust.
+
 ## Build and play
 
-Use ZMath Code 0.1.16 or newer. The standalone Windows game runs offline without a browser, JavaScript or a separate compiler.
+Use ZMath Code 0.1.17 or newer. The standalone Windows game runs offline without a browser, JavaScript or a separate compiler.
 
 ```powershell
 zmath new racer MyFlight

@@ -210,7 +210,19 @@ func interpret(m *machine, p *program, index int, args []int64) int64 {
 func interpretObserved(m *machine, p *program, index int, args []int64, watch vmObserver) int64 {
 	m.enter()
 	f := &p.Funcs[index]
-	reg := make([]int64, len(f.Types))
+	var reg []int64
+	if m.registers != nil && watch == nil {
+		// enter has checked the recursion limit. Keep each caller's values
+		// intact, even for recursive calls to the same function.
+		slot := &m.registers[m.depth-1]
+		if cap(*slot) < len(f.Types) {
+			*slot = make([]int64, len(f.Types))
+		}
+		reg = (*slot)[:len(f.Types)]
+		clear(reg)
+	} else {
+		reg = make([]int64, len(f.Types))
+	}
 	copy(reg, args)
 	var params [maxArity]int64
 	lastWindow := -1
@@ -297,6 +309,9 @@ func interpretObserved(m *machine, p *program, index int, args []int64, watch vm
 			}
 			var v int64
 			if op == "call" {
+				if m.port != nil && m.port(a, [4]int64(params[:4])) {
+					continue
+				}
 				v = interpretObserved(m, p, a, params[:len(i.Args)], watch)
 			} else {
 				v = m.callBuiltin(i.S, params[:len(i.Args)]...)

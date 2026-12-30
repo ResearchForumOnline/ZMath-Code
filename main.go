@@ -24,7 +24,8 @@ Start here
   zmath help TOPIC                     Try help shell, help ssh or help projects
 
 Start a project
-  zmath studio                         Open the beginner workspace on this computer
+  zmath studio [--no-open]             Open the project editor on this computer
+  zmath studio --cc ABSOLUTE_PATH      Allow local Aster builds with a trusted C17 compiler
   zmath lab [FILE.html]                Make an interactive six-symbol diagram
   zmath demo symbols                   Test mirrors and V14 error detection
   zmath demo geometry                  Test directions, reflections and sequence scores
@@ -41,7 +42,7 @@ Start a project
   zmath bundle FOLDER -o FILE.html     Build an offline game or design from .zm
   zmath new desktop [folder]           Native Windows UI and offline V14 model
   zmath new device|raster|inference|views [folder]  Native ZMath source, header and tests
-  zmath serve [folder]                 Preview a project locally
+  zmath serve [folder] [--no-open]     Edit project sources without changing the folder
   zmath preview FILE [--no-open]       View .zm, .html or a site folder on loopback
 
 Use the language
@@ -344,7 +345,7 @@ func cli(a []string) error {
 			"native_game": obj{"version": 1, "window": "windows", "headless": true, "glow": true},
 			"native_host": obj{"v14le": true, "f32_dot_prefix": true, "f32_paired_energy": true},
 			"types":       obj{"i": "i64", "f": "f64", "v": "vec", "w": "z5", "-": "void"},
-			"examples":    []string{"website", "app", "chip", "desktop", "device", "raster", "inference", "views", "game", "design", "geometry"}, "instructions": resource("AGENTS.md"),
+			"examples":    []string{"website", "app", "chip", "desktop", "device", "raster", "inference", "views", "game", "design", "geometry", "racer", "schedule"}, "instructions": resource("AGENTS.md"),
 			"v14": obj{"symbols": phaseNames, "directions": []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}, "words": words,
 				"signed": obj{"conventions": []string{twos5Tag, offset16Tag}, "min": -16, "max": 15, "package": "std:zchip_signed"}},
 		})
@@ -354,10 +355,8 @@ func cli(a []string) error {
 		return startStudio("", a)
 	case "serve":
 		path := "."
-		if len(a) > 0 {
+		if len(a) > 0 && !strings.HasPrefix(a[0], "--") {
 			path = a[0]
-		}
-		if len(a) > 0 {
 			a = a[1:]
 		}
 		return startStudio(path, a)

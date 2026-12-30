@@ -8,7 +8,7 @@ import (
 	"fmt"
 )
 
-const version = "0.1.16"
+const version = "0.1.17"
 
 //go:embed examples/*.zm AGENTS.md
 var resources embed.FS

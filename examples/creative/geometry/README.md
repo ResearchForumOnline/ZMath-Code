@@ -16,7 +16,7 @@ Save and refresh the preview to compile again. Press Ctrl+C when finished. Bundl
 play.json lists each authored dependency. The generated script is named after the .zm module and is excluded from that list. Preview trusted projects only. The browser executes the project's JavaScript.
 
 
-# Geometry for ZMath Code 0.1.16
+# Geometry for ZMath Code 0.1.17
 
 Use `geometry.zm` for camera transforms, picking, motion and collision checks. All public functions start with `geo_`. The library uses signed 64-bit integers and no floating-point operations, shared state or external packages.
 

@@ -70,12 +70,34 @@ func racerHeader(folder string) ([]byte, string, error) {
 		return nil, "", err
 	}
 	defer dir.Close()
-	var code, where strings.Builder
-	line := 1
+	files := map[string]string{}
 	for _, name := range racerParts {
 		text, err := creativeRead(dir, name, maxSource)
 		if err != nil {
 			return nil, "", err
+		}
+		files[name] = text
+	}
+	game, where, err := racerSource(files)
+	if err != nil {
+		return nil, where, err
+	}
+	return game.header, where, nil
+}
+
+// Verify the host bindings and compile the VM program from one identical snapshot.
+type compiledRacer struct {
+	p      *program
+	header []byte
+}
+
+func racerSource(files map[string]string) (*compiledRacer, string, error) {
+	var code, where strings.Builder
+	line := 1
+	for _, name := range racerParts {
+		text, ok := files[name]
+		if !ok {
+			return nil, "", fmt.Errorf("missing %s", name)
 		}
 		text = strings.ReplaceAll(text, "\r\n", "\n")
 		if code.Len()+len(text)+2 > maxSource {
@@ -113,7 +135,10 @@ func racerHeader(folder string) ([]byte, string, error) {
 		return nil, where.String(), fmt.Errorf("native game requires %s(%s) returning %s", want.name, want.params, want.result)
 	}
 	h, err := headerSource(p, "racer.h", []string{"put:i64", "span"})
-	return h, where.String(), err
+	if err != nil {
+		return nil, where.String(), err
+	}
+	return &compiledRacer{p, h}, where.String(), nil
 }
 
 func gameCompiler(given string) (string, bool, error) {
@@ -166,6 +191,10 @@ func buildRacer(a []string) error {
 	if len(a) == 5 {
 		cc = a[4]
 	}
+	return compileRacer(context.Background(), h, cc, out)
+}
+
+func compileRacer(ctx context.Context, h []byte, cc, out string) error {
 	compiler, zig, err := gameCompiler(cc)
 	if err != nil {
 		return err
@@ -202,16 +231,19 @@ func buildRacer(a []string) error {
 	if runtime.GOOS != "windows" {
 		args = append(args, "-lm")
 	}
-	timeout, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	timeout, cancel := context.WithTimeout(ctx, 12*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(timeout, compiler, args...)
 	cmd.Dir = dir
 	cmd.Env = toolEnvironment(false)
 	if log, err := cmd.CombinedOutput(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if timeout.Err() != nil {
 			return errors.New("native game build timed out after twelve minutes")
 		}
-		return fmt.Errorf("native game build: %v\n%s", err, log)
+		return fmt.Errorf("native game build: %v\n%s", err, log[:min(len(log), 4096)])
 	}
 	data, err := readPath(filepath.Join(dir, output), 64<<20)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"unicode"
@@ -50,13 +51,18 @@ func project(name, src string) (map[string]string, error) {
 }
 
 type studioInput struct {
-	Model   string
-	Repair  bool
-	Action  string
-	Project string
-	Source  string
-	Prompt  string
-	Args    []json.Number
+	Model    string
+	Repair   bool
+	Action   string
+	Project  string
+	Source   string
+	Prompt   string
+	Args     []json.Number
+	Files    map[string]string
+	Top      bool
+	Tick     int
+	Seed     int
+	Controls []uint16
 }
 
 var corpus = []string{
@@ -134,7 +140,14 @@ func recommend(p *program, text string) (string, []int64) {
 func projectZip(files map[string]string, kind string) ([]byte, error) {
 	var buf bytes.Buffer
 	zipw := zip.NewWriter(&buf)
-	for name, src := range files {
+	// Repeated saves of the same source must produce byte-identical archives.
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		src := files[name]
 		f := &zip.FileHeader{Name: "my-" + kind + "/" + name, Method: zip.Deflate}
 		if strings.HasSuffix(name, ".command") {
 			f.SetMode(0755)

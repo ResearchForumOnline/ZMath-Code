@@ -30,6 +30,10 @@ func (t trap) Error() string {
 }
 
 type machine struct {
+	// A Studio replay may bind only its two checked, write-only ports.
+	port func(int, [4]int64) bool
+	// Optional per-depth scratch registers for a bounded, unobserved preview.
+	registers           *[256][]int64
 	fuel                int64
 	depth, line         int
 	out                 strings.Builder

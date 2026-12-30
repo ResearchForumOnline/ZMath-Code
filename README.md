@@ -1,6 +1,12 @@
 # ZMath Code
 
-**[Download ZMath Code 0.1.16](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.16)** for Windows, Linux or macOS. Create a game or shape a 3D model, then share it as one offline HTML page. [Explore the creative projects](docs/CREATIVE.md) or start with the native CPU renderer below.
+**[Download ZMath Code 0.1.17](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.17)** for Windows, Linux or macOS. Create a game or shape a 3D model, then share it as one offline HTML page. [Explore the creative projects](docs/CREATIVE.md) or start with the native CPU renderer below.
+
+## From source to a playable game
+
+Run `zmath studio` and choose **Aster Run**. Edit any of its six files, select **Check**, then **Drive**. Steer with the arrow keys and press Escape to pause. Choose **Save draft + flight** to keep the code and controls together. You can reopen the draft, change one rule and replay the same flight. The preview works without a native compiler.
+
+Studio also bundles Orbit, Quarta and Geometry as offline HTML. [See how to export a mesh, save unfinished work or reopen an existing project](docs/CREATIVE.md).
 
 ## Fly Aster Run
 
@@ -82,7 +88,7 @@ On desktop, run `zmath v14 check` for an offline check. Use `zmath v14 inspect 3
 
 ## Try direction arithmetic
 
-Install 0.1.16 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
+Install 0.1.17 or build from source with Go 1.24 or later. Run **`zmath demo geometry`** or choose **Directions and reflections** in Studio.
 
 ~~~text
 fn main():
@@ -113,11 +119,11 @@ Omit `rapid` to search more layouts. The encoder can group bits by position, try
 
 Run a local program with **`zmath run main.zm`** on every platform. The source reader handles one line at a time. The [moving funnel](docs/FLOW.md) can skip work on frames that cannot shrink. [See the file tests and the backend decision](docs/FILE-IO.md).
 
-**Upgrading on Windows x64?** The 0.1.16 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
+**Upgrading on Windows x64?** The 0.1.17 package includes the full CLI and Studio and omits the separate `zmath-run.exe`. Use `zmath run` for local programs. Keep any [0.1.6 runner alert](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.6) quarantined. Extract into a new folder so an older runner cannot be carried over.
 
 **[Explore the six symbols](https://researchforumonline.github.io/ZMath-Code/mirrors.html)** or run `zmath lab` for an offline copy. Select a pair, reverse both directions and see which errors the 14-bit table can detect. [What the symbols do](docs/SYMBOLS.md).
 
-Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.16/zmath-code-0.1.16.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
+Try the [package manager, source debugger and profiler](docs/TOOLING.md). Install the [VS Code extension](https://github.com/ResearchForumOnline/ZMath-Code/releases/download/v0.1.17/zmath-code-0.1.17.vsix) alongside the compiler. Type `zmstart` in a .zm file or use `zmath lsp` with another editor.
 
 The [five-workload benchmark](docs/STARTUP.md) covers matrix products, memory comparison, two-thread bit counts, a numerical stencil and quoted CSV. Against the tested C, C++ and Rust implementations, the retained Round 43 backend recorded **40/45 lower batch medians and 33/45 lower single-launch medians**. A separate in-memory test reached 45/45 with process and file costs excluded. The earlier file study below used different tasks and references.
 
@@ -154,7 +160,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 **Windows PowerShell**
 
 ~~~powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.16/install.ps1')))
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.17/install.ps1')))
 ~~~
 
 **macOS or Linux**
@@ -162,7 +168,7 @@ The installers fetch a versioned archive and check its SHA-256 against the relea
 The shell installer recognises the standard launcher links left by older 0.1.x installations in the same prefix. It preserves the previous version folder and leaves unrelated executables alone.
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.16/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ResearchForumOnline/ZMath-Code/v0.1.17/install.sh | sh
 ~~~
 
 **From a checkout with Go 1.24 or later**

@@ -121,7 +121,11 @@ func creativePage(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer dir.Close()
-	spec, err := creativeRead(dir, "play.json", 4096)
+	return bundleSources(func(name string, limit int) (string, error) { return creativeRead(dir, name, limit) })
+}
+
+func bundleSources(read func(string, int) (string, error)) ([]byte, error) {
+	spec, err := read("play.json", 4096)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +133,7 @@ func creativePage(path string) ([]byte, error) {
 	if err = json.Unmarshal([]byte(spec), &names); err != nil || len(names) == 0 || len(names) > 24 {
 		return nil, errors.New("play.json requires a JSON array of 1 to 24 file names")
 	}
-	html, err := creativeRead(dir, "index.html", maxSource)
+	html, err := read("index.html", maxSource)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +162,7 @@ func creativePage(path string) ([]byte, error) {
 		if strings.Count(html, tag) != 1 {
 			return nil, fmt.Errorf("index.html needs exactly one %s", tag)
 		}
-		text, e := creativeRead(dir, name, maxSource)
+		text, e := read(name, maxSource)
 		if e != nil {
 			return nil, e
 		}

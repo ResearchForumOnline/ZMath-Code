@@ -50,6 +50,9 @@ func newProject(a []string) error {
 	if e != nil {
 		return e
 	}
+	if studioKind(name) {
+		files["project.txt"] = name + "\n"
+	}
 	if e = os.Mkdir(path, 0755); e != nil {
 		return fmt.Errorf("choose a new folder: %w", e)
 	}
@@ -114,28 +117,31 @@ type workspace struct {
 	home        []byte
 	slots       chan struct{}
 	scorer      *program
+	compiler    string
+	building    chan struct{}
+	racer       studioRacer
 }
 
 func createWorkspace(path, host string) (*workspace, error) {
+	return configuredWorkspace(path, host, "")
+}
+func configuredWorkspace(path, host, compiler string) (*workspace, error) {
+	projects, err := studioExamples()
+	if err != nil {
+		return nil, err
+	}
 	sources := map[string]string{}
 	for _, name := range starters {
 		sources[name] = resource("examples/" + name + ".zm")
 	}
 	initial := "website"
+	folder := ""
 	if path != "" {
-		data, e := readPath(filepath.Join(path, "project.txt"), 32)
-		if e != nil {
-			return nil, e
+		folder, err = loadStudioFolder(path, projects, sources)
+		if err != nil {
+			return nil, err
 		}
-		initial = strings.TrimSpace(string(data))
-		if !starter(initial) {
-			return nil, errors.New("invalid project.txt")
-		}
-		data, e = readPath(filepath.Join(path, "main.zm"), maxSource)
-		if e != nil {
-			return nil, e
-		}
-		sources[initial] = string(data)
+		initial = folder
 	}
 	scorer, e := compile(resource("examples/rank.zm"), "zm")
 	if e != nil {
@@ -146,12 +152,15 @@ func createWorkspace(path, host string) (*workspace, error) {
 	for _, n := range []string{"rose", "ledger", "bell", "zero", "hello", "likeness", "entangle", "codebook", "geometry", "signed"} {
 		extras[n] = resource("examples/" + n + ".zm")
 	}
-	settings, e := json.Marshal(obj{"samples": sources, "extras": extras, "kind": initial, "token": token, "version": version, "models": models, "connected": os.Getenv("OPENAI_API_KEY") != ""})
+	settings, e := json.Marshal(obj{"folder": folder, "projects": projects, "build": compiler != "", "windows": runtime.GOOS == "windows", "samples": sources, "extras": extras, "kind": initial, "token": token, "version": version, "models": models, "connected": os.Getenv("OPENAI_API_KEY") != ""})
 	if e != nil {
 		return nil, e
 	}
 	page := strings.Replace(studioHTML, "__ZM_SETTINGS__", string(settings), 1)
-	return &workspace{os.Getenv("OPENAI_API_KEY"), host, token, "/" + rand.Text(), []byte(page), make(chan struct{}, 2), scorer}, nil
+	return &workspace{
+		key: os.Getenv("OPENAI_API_KEY"), addr: host, token: token, path: "/" + rand.Text(),
+		home: []byte(page), slots: make(chan struct{}, 2), scorer: scorer, compiler: compiler, building: make(chan struct{}, 1),
+	}, nil
 }
 
 // Small supervised bag-of-words model. A word can belong to multiple categories.
@@ -200,42 +209,59 @@ func (w *workspace) ServeHTTP(o http.ResponseWriter, r *http.Request) {
 		respond(negative(e))
 		return
 	}
-	if !starter(a.Project) || len(a.Source) > maxSource || len(a.Prompt) > 4000 {
+	if !(starter(a.Project) || studioKind(a.Project)) || len(a.Source) > maxSource || len(a.Prompt) > 4000 {
 		respond(negative(errors.New("invalid project or size")))
+		return
+	}
+	if a.Action == "suggest" {
+		respond(obj{"ok": true, "project": studioMatch(w.scorer, a.Prompt)})
+		return
+	}
+	if studioKind(a.Project) {
+		if err := w.handleProject(r.Context(), o, a); err != nil {
+			respond(studioFailure(a, err))
+		}
 		return
 	}
 	switch a.Action {
 	case "draft":
 		respond(suggestCode(r.Context(), openAIClient, w.key, agentRequest{a.Model, a.Prompt, a.Source, a.Project, a.Args, a.Repair}))
-	case "suggest":
-		name, _ := recommend(w.scorer, a.Prompt)
-		respond(obj{"ok": true, "project": name})
 	case "run", "check":
 		respond(process(request{Source: a.Source, Action: a.Action, Args: a.Args}, 5000000))
-	case "download":
-		files, e := project(a.Project, a.Source)
-		if e != nil {
-			respond(negative(e))
-			return
+	case "download", "sources":
+		files := map[string]string{"main.zm": a.Source}
+		if a.Action == "download" {
+			files, e = project(a.Project, a.Source)
+			if e != nil {
+				respond(negative(e))
+				return
+			}
 		}
-		data, e := projectZip(files, a.Project)
-		if e != nil {
+		if e := sendStudioZip(o, a, files); e != nil {
 			respond(negative(e))
-			return
 		}
-		h.Set("Content-Type", "application/zip")
-		h.Set("Content-Disposition", "attachment; filename=my-"+a.Project+".zip")
-		o.Write(data)
 	default:
 		respond(negative(errors.New("unknown action")))
 	}
 }
 func startStudio(path string, flags []string) error {
 	open := true
-	for _, s := range flags {
+	compiler := ""
+	for i := 0; i < len(flags); i++ {
+		s := flags[i]
 		switch s {
 		case "--no-open":
 			open = false
+		case "--cc":
+			i++
+			if i >= len(flags) || !filepath.IsAbs(flags[i]) {
+				return errors.New("--cc requires the absolute path of a trusted C17 compiler")
+			}
+			var err error
+			compiler, _, err = gameCompiler(flags[i])
+			if err != nil {
+				return err
+			}
 		case "--key":
 			key, e := sessionKey()
 			if e != nil {
@@ -248,16 +274,19 @@ func startStudio(path string, flags []string) error {
 			return fmt.Errorf("unknown studio option %q", s)
 		}
 	}
-	return studio(path, open)
+	return studioWithCompiler(path, open, compiler)
 }
 func studio(path string, open bool) error {
+	return studioWithCompiler(path, open, "")
+}
+func studioWithCompiler(path string, open bool, compiler string) error {
 	server, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return err
 	}
 	defer server.Close()
 	addr := server.Addr().String()
-	w, e := createWorkspace(path, addr)
+	w, e := configuredWorkspace(path, addr, compiler)
 	// Never forward the API credential to the browser process.
 	os.Unsetenv("OPENAI_API_KEY")
 	if e != nil {
@@ -271,6 +300,6 @@ func studio(path string, open bool) error {
 			fmt.Println("Open the link above in your browser.")
 		}
 	}
-	srv := http.Server{Handler: w, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 195 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
+	srv := http.Server{Handler: w, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 13 * time.Minute, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
 	return srv.Serve(server)
 }

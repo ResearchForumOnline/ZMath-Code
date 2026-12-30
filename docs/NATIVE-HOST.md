@@ -1,6 +1,6 @@
 # Native host modules
 
-The 0.1.16 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
+The 0.1.17 compiler turns a ZMath module into a self-contained header for C17 and C++11. Use this when the same calculations must run inside a microphone callback, window event or inference loop. The generated functions run in the caller's process without a command shell, VM startup, file I/O, mutable global state or an operating-system permission prompt.
 
 ## Start with the Windows example
 

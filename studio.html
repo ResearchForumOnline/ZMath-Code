@@ -48,11 +48,32 @@ iframe.phone{width:min(100%,375px);margin:auto;height:600px}.work.wide{display:b
 #exportPanel{background:#112c36;border-bottom:1px solid #285557;padding:12px 15px;line-height:1.45;color:var(--muted);font-size:14px}
 #exportPanel a{display:inline-block;color:var(--teal);font-weight:650;padding:4px 0;margin-right:14px;overflow-wrap:anywhere}
 #exportPanel[hidden]{display:none}
+#projects,#replay{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:14px}
+#projects[hidden],#replay[hidden],#nativePreview[hidden]{display:none}
+#projects [aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+#projects select,#part,#replay input{background:#121f32;color:var(--ink);border:1px solid #35465c;border-radius:8px;padding:8px}
+#replay input[type=number]{width:80px}
+#replay button{padding:7px 12px;font-size:14px}
+#fromFolder{margin:10px 15px;font-size:14px;line-height:1.5}
+#readout{width:100%;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+#steer:not([hidden]){display:flex;gap:10px;padding:8px 12px}
+#steer button{flex:1;touch-action:none;user-select:none;-webkit-user-select:none;min-height:46px}
+#steer button:active{background:#284c5c}
+#drafts{display:flex;flex-wrap:wrap;gap:6px}
+#nativePreview{width:100%;height:auto;display:block}
+#replay{padding:10px 15px;margin:0;background:#102338}
+#replay small{width:100%;line-height:1.6}
+.tools{flex-wrap:wrap;gap:6px}
 </style></head>
 <body><header><div class="brand"><svg class="logo" width="39" height="39" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.9"><ellipse cx="20" cy="20" rx="18" ry="6"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="6" transform="rotate(120 20 20)"/></svg>ZMath Code <small>Studio</small></div><small id="ver"></small></header>
 <main><div class="hero"><div><h1>What will you <span>build?</span></h1><p>Pick a starter. Edit the code, run it and save your project.</p></div>
 <form id="intent"><input id="prompt" maxlength="300" aria-label="Describe a project" placeholder="Try “a portfolio for my photography”"><button class="choose">Match a starter →</button></form></div>
 <div class="cards"><button data-id="website"><small>01 / Create</small><strong>Website</strong><span>Design a home page</span></button><button data-id="app"><small>02 / Calculate</small><strong>App</strong><span>Build a paint planner</span></button><button data-id="chip"><small>03 / Experiment</small><strong>AI chip</strong><span>Run a classifier</span></button></div>
+<div id="projects" hidden>
+<button data-id="racer">Aster Run · 3D racer</button><button data-id="game">Orbit · arcade</button><button data-id="design">Quarta · 3D design</button>
+<select id="more" aria-label="More project types"><option value="">More starters…</option>
+<option value="geometry">Geometry</option><option value="schedule">V14 scheduling lab</option><option value="desktop">Desktop drawing</option><option value="device">PCM audio</option><option value="raster">Triangle renderer</option><option value="inference">V14 inference</option><option value="views">Matrix views</option></select>
+</div>
 <details id="first"><summary>New here? Try one line of code</summary>
 <div class="learn-panel"><div>
 <p>Change the numbers and press <strong>Try it</strong>. This practice area leaves your project alone.</p>
@@ -77,22 +98,180 @@ iframe.phone{width:min(100%,375px);margin:auto;height:600px}.work.wide{display:b
 <button hidden id="undo">Undo AI change</button>
 </details>
 <div class="between" style="margin:0 0 14px;gap:6px"><label>Example gallery &nbsp; <select style="color:var(--ink);background:#121f32;border:1px solid #35465c;border-radius:8px;padding:8px" id="gallery">
-<option value="rose">Six-petal website</option><option value="ledger">Wholesale calculator</option><option value="zero">Six-symbol arithmetic</option><option value="geometry">Directions and reflections</option><option value="signed">ZChip signed V14</option><option value="codebook">All 32 V14 words</option><option value="bell">Bell pair</option><option value="entangle">Angle sweep</option><option value="likeness">Four-lane inference</option><option value="hello">Hello world</option></select></label><button id="load">Load example</button></div>
+<option value="rose">Six-petal website</option><option value="ledger">Wholesale calculator</option><option value="zero">Six-symbol arithmetic</option><option value="geometry">Directions and reflections</option><option value="signed">ZChip signed V14</option><option value="codebook">All 32 V14 words</option><option value="bell">Bell pair</option><option value="entangle">Angle sweep</option><option value="likeness">Four-lane inference</option><option value="hello">Hello world</option></select></label><button id="load">Load example</button>
+<div id="drafts"><button id="saveDraft">Save draft</button><button id="openDraft">Open draft</button>
+<input type="file" id="draftFile" hidden accept=".json,application/json"></div></div>
 <div class="work">
-<section><div class="tools"><h2>main.zm</h2><div><button id="check">Check</button> <button class="main" id="run">▶ Run</button></div></div><textarea id="code" aria-label="ZMath source code" spellcheck="false" wrap="off"></textarea></section>
-<section><div class="tools"><h2 id="title">Preview</h2><button id="save">Save project ↓</button></div><div id="exportPanel" hidden><a id="exportFile" download></a><span>Use this link if the download did not start.</span></div><form id="fields" hidden><label>Area in m²<input type="number" id="area" min="1" max="1000000" value="36" required></label><label>Coats<input type="number" id="coats" min="1" max="20" value="2" required></label><button>Calculate</button></form>
+<section><div class="tools"><h2 id="filename">main.zm</h2><select id="part" hidden aria-label="Edit project file"></select><div><button id="check">Check</button> <button class="main" id="run">▶ Run</button></div></div><textarea id="code" aria-label="ZMath source code" spellcheck="false" wrap="off"></textarea></section>
+<section><div class="tools"><h2 id="title">Preview</h2><div><button id="sources" hidden>Save .zm only</button> <button id="save">Save project ↓</button></div></div>
+<p hidden id="fromFolder">This editor uses built-in assets. To keep custom files, save .zm only and copy those sources into your original folder. Rebuild generated files afterwards.</p><div id="exportPanel" hidden><a id="exportFile" download></a><span>Use this link if the download did not start.</span></div><form id="fields" hidden><label>Area in m²<input type="number" id="area" min="1" max="1000000" value="36" required></label><label>Coats<input type="number" id="coats" min="1" max="20" value="2" required></label><button>Calculate</button></form>
 <div id="views" class="tools"><button id="phone">Phone width</button><button id="wide">Full width</button><button id="html">Save HTML</button></div>
+<div id="replay" hidden>
+<label>Tick <input id="tick" type="number" min="0" max="4100" value="180" required></label>
+<label>Course <input id="seed" type="number" min="0" max="31" value="3" required></label>
+<label><input id="top" type="checkbox"> Overhead</label>
+<button id="drive" class="main">Drive</button><button id="watch" hidden>Replay</button>
+<button id="restart" hidden>Restart</button><button id="demo" hidden>Demo</button>
+<button id="build" hidden>Build native game</button><button id="stopBuild" hidden>Cancel build</button>
+<small id="builder"></small>
+<div id="readout"></div></div>
+<img id="nativePreview" alt="Aster Run replay frame" hidden>
+<div id="steer" hidden><button data-steer="1">← Left</button><button data-steer="2">Right →</button></div>
 <iframe sandbox="" title="Website preview" hidden></iframe><pre aria-live="polite"></pre></section>
 </div>
 <div class="between"><div role="status" id="status"></div><p>Ctrl + Enter to run</p></div>
-<details><summary>Work with your AI assistant</summary><p>Save and extract the ZIP. Open its folder in your coding assistant and ask it to read <code>AGENTS.md</code>, edit <code>main.zm</code>, then run <code>zmath check main.zm</code> and test the result. For an assistant that supports MCP, use <code>zmath mcp</code> over standard input.</p>
-<p>All code runs on this computer. Matching picks one of three starters. Your changes stay in this tab until you export. ZIP files contain readable source. Never paste passwords or keys. Stop Studio with Ctrl+C in its terminal.</p></details>
+<details><summary>Work with your AI assistant</summary><p>Save and extract the ZIP. Open the folder in your coding assistant and ask it to read <code>AGENTS.md</code> and the project README. For a racer, check all six files together with <code>zmath native-game . --check</code>. For an assistant that supports MCP, use <code>zmath mcp</code> over standard input.</p>
+<p>All code runs on this computer. Matching suggests a project from the available starters. Your changes stay in this tab until you export. Save draft keeps all the editor files for the current project and any recorded flight, even when the code is incomplete. Open draft never runs imported code automatically. ZIP files contain readable source. Never paste passwords or keys. Stop Studio with Ctrl+C in its terminal.</p></details>
 </main><script>
 'use strict';
-const cfg=__ZM_SETTINGS__, find=s=>document.querySelector(s), buttons=[...document.querySelectorAll('[data-id]')], editor=find('#code'), frame=find('iframe'),pre=find('pre'),statusOut=find('#status'),samples={...cfg.samples};
-let project='',seq=0;
+const cfg=__ZM_SETTINGS__, fallback=new Map(), find=s=>document.querySelector(s)||fallback.get(s), buttons=[...document.querySelectorAll('[data-id]')], editor=find('#code'), frame=find('iframe'),pre=find('pre'),statusOut=find('#status'),samples={...cfg.samples};
+// An older cached playground document may load the latest client script
+// during a deployment. Keep absent desktop controls detached in that case.
+if(cfg.browser){
+ const controls={
+  select:'part more',input:'tick seed top draftFile',img:'nativePreview',
+  div:'projects replay filename builder readout steer fromFolder',
+  button:'build stopBuild drive watch demo restart saveDraft openDraft sources'
+ }
+ for(const [tag,names] of Object.entries(controls)){
+   for(const id of names.split(' '))if(!find('#'+id))fallback.set('#'+id,document.createElement(tag))
+ }
+}
+let project='',seq=0,part='',building=null
+const sessionNonce=document.currentScript?.nonce||'', projects=cfg.projects||{}, picker=find('#part'), image=find('#nativePreview')
+const creative=k=>['game','design','geometry'].includes(k)
+// Sample movement on 60 Hz simulation ticks, drawing at most ten previews
+// a second. One request at a time. A slow frame advances at most eight ticks.
+const tick=find('#tick'),course=find('#seed'),overhead=find('#top'),readout=find('#readout')
+const drive=find('#drive'),replay=find('#watch'),demo=find('#demo'),restart=find('#restart')
+const flight={input:null,mode:'',serial:0,timer:0,last:0,held:0,edge:0,complete:false}
+function updateFlight(){
+ const playing=!!flight.mode, recorded=flight.input!==null
+ tick.disabled=playing
+ tick.max=String(recorded?flight.input.length:4100)
+ course.disabled=playing||recorded
+ overhead.disabled=playing
+ drive.textContent=playing?'Pause':recorded?'Continue':'Drive'
+ drive.disabled=!playing&&recorded&&(flight.complete||Number(tick.value)!==flight.input.length)
+ replay.hidden=demo.hidden=restart.hidden=!recorded||playing
+ find('#steer').hidden=flight.mode!=='drive'
+ find('#saveDraft').textContent=recorded&&project==='racer'?'Save draft + flight':'Save draft'
+}
+function pauseFlight(){
+ if(!flight.mode)return
+ clearTimeout(flight.timer)
+ flight.serial++
+ flight.mode=''
+ flight.edge=flight.held=0
+ updateFlight()
+}
+function showFlight(data){
+ const label=['Title','In flight','Paused','Crashed','Finished'][data.mode]||'Preview'
+ readout.textContent=label+' · Tick '+data.tick+' · '+data.score+' points · '+data.shields+' shields · '+data.pickups+' pickups'
+ readout.dataset.tick=String(data.tick)
+ readout.dataset.x=String(data.x)
+ flight.complete=data.mode===3||data.mode===4||data.tick===4100
+ updateFlight()
+}
+function raceEnded(){
+ pauseFlight()
+ note(flight.complete?'Flight ended. Watch the replay or save a draft to keep this recording.':'Flight paused. Choose any recorded tick to inspect it.')
+}
+async function pulse(turn){
+ if(turn!==flight.serial||!flight.mode)return
+ const began=performance.now()
+ const ok=await run('run',true)
+ if(turn!==flight.serial)return
+ if(!ok){pauseFlight();return}
+ if(flight.complete||flight.mode==='watch'&&Number(tick.value)>=flight.input.length){raceEnded();return}
+ flight.timer=setTimeout(()=>{
+  if(turn!==flight.serial)return
+  const now=performance.now(), elapsed=(now-flight.last)*60/1000
+  const steps=Math.max(1,Math.min(8,Math.floor(elapsed)))
+  flight.last=elapsed>8?now:flight.last+steps*1000/60
+  if(flight.mode==='drive'){
+   for(let i=0;i<steps&&flight.input.length<4100;i++){
+    dirty.add('racer')
+    flight.input.push(flight.held|flight.edge)
+    flight.edge=0
+   }
+   tick.value=String(flight.input.length)
+  }else tick.value=String(Math.min(flight.input.length,Number(tick.value)+steps))
+  pulse(turn)
+ },Math.max(0,100-(performance.now()-began)))
+}
+function beginFlight(mode){
+ if(project!=='racer'||flight.mode)return
+ if(!course.checkValidity()){course.reportValidity();return}
+ if(mode==='drive'&&!flight.input){flight.input=[4];dirty.add('racer')}
+ clearExport()
+ flight.mode=mode
+ flight.last=performance.now()
+ tick.value=mode==='watch'?'0':String(flight.input.length)
+ flight.complete=false
+ updateFlight()
+ note(mode==='drive'?'Use the arrow keys or hold the steering buttons. Escape pauses.':'Replaying your recorded controls.')
+ drive.focus({preventScroll:true})
+ pulse(++flight.serial)
+}
+drive.onclick=()=>flight.mode?raceEnded():beginFlight('drive')
+replay.onclick=()=>beginFlight('watch')
+function clearRecording(){
+ if(flight.input&&!confirm('Clear this recording? Save a draft first if you want to keep it.'))return false
+ pauseFlight()
+ clearExport()
+ flight.input=null
+ flight.complete=false
+ updateFlight()
+ return true
+}
+restart.onclick=()=>{if(clearRecording())beginFlight('drive')}
+demo.onclick=()=>{if(clearRecording()){tick.value='180';run()}}
+function steering(bit,down){
+ if(down){flight.held|=bit;flight.edge|=bit}
+ else flight.held&=~bit
+}
+for(const button of document.querySelectorAll('[data-steer]')){
+ const bit=Number(button.dataset.steer)
+ button.onpointerdown=e=>{
+   if(flight.mode!=='drive')return
+   button.setPointerCapture(e.pointerId)
+   steering(bit,true)
+ }
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>steering(bit,false)
+ button.onclick=e=>{if(flight.mode==='drive'&&e.detail===0)flight.edge|=bit}
+}
+const steerKeys={ArrowLeft:1,ArrowRight:2,KeyA:1,KeyD:2}
+window.addEventListener('keydown',e=>{
+ if(!flight.mode)return
+ if(e.code==='Escape'){raceEnded();return}
+ if(e.target.matches('input,textarea,select')||e.altKey||e.metaKey||e.ctrlKey)return
+ if(flight.mode==='drive'&&steerKeys[e.code]){
+   e.preventDefault()
+   if(!e.repeat)steering(steerKeys[e.code],true)
+ }
+})
+window.addEventListener('keyup',e=>{if(steerKeys[e.code])steering(steerKeys[e.code],false)})
+window.addEventListener('blur',()=>{if(flight.mode)raceEnded()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&flight.mode)raceEnded()})
+
+function remember(){
+ if(!project)return
+ if(projects[project])projects[project].Files[part]=editor.value
+ else samples[project]=editor.value
+}
+function editFile(name){
+ remember();part=name;picker.value=part;editor.value=projects[project].Files[part];clearExport()
+}
+picker.onchange=()=>{pauseFlight();editFile(picker.value);++seq;note('Editing '+part+'. Press Check to validate the project.')}
+find('#more').onchange=e=>{if(e.target.value)select(e.target.value)}
+find('#projects').hidden=!cfg.projects
+find('#build').hidden=!cfg.build
+find('#builder').textContent=cfg.build?(cfg.windows?'Preview a frame or build a Windows game.':'Preview a frame or build a headless replay executable.'):'Save the ZIP for native builds. To enable Build here, start zmath studio --cc with the absolute path of a trusted C17 compiler.'
+
 find('#ver').textContent='Local • v'+cfg.version;
 for(const [k,b]of buttons.entries()){
+ if(k>=3){b.onclick=()=>select(b.dataset.id);continue}
  let art='<svg aria-hidden="true" viewBox="0 0 142 110" fill="none">';
  for(let j=0;j<17;j++){let path='';for(let n=0;n<=110;n++){let t=n*2*Math.PI/110,r=27+12*Math.cos((k+3)*t+j*.133)+.45*j; path+=(n?'L':'M')+(72+r*Math.cos(t)).toFixed(1)+' '+(55+r*Math.sin(t)).toFixed(1)}
  art+='<path stroke="'+['#77f8d6','#a6b5ff','#ffaf86'][k]+'" opacity="'+(.2+.03*j)+'" stroke-width=".9" d="'+path+'"/>'}
@@ -106,9 +285,16 @@ async function request(action,options={}){
   if(result instanceof Uint8Array)return new Blob([result],{type:'application/zip'})
   return JSON.parse(result)
  }
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-ZMath':cfg.token},body:JSON.stringify({action,project,source:editor.value,prompt:find('#prompt').value,args:project==='app'?[Number(find('#area').value),Number(find('#coats').value)]:[],...options})});
+ remember()
+ const snapshot=projects[project]&&!options.project?{files:projects[project].Files,source:part}:{}
+ if(project==='racer'&&action==='run'&&!options.project){
+   if(!tick.checkValidity()||!course.checkValidity())throw Error('Choose a tick from 0 to '+tick.max+' and a course from 0 to 31.')
+   Object.assign(snapshot,{top:overhead.checked,tick:Number(tick.value),seed:Number(course.value)})
+   if(flight.input!==null)snapshot.controls=flight.input.slice(0,snapshot.tick)
+ }
+ const r=await fetch('/api',{method:'POST',signal:action==='build'?building.signal:undefined,headers:{'Content-Type':'application/json','X-ZMath':cfg.token},body:JSON.stringify({action,project,source:editor.value,prompt:find('#prompt').value,args:project==='app'?[Number(find('#area').value),Number(find('#coats').value)]:[],...snapshot,...options})});
  if(!r.ok)throw Error('Studio is unavailable. Restart it from the terminal.');
- if(r.headers.get('Content-Type')==='application/zip')return r.blob()
+ if(['application/zip','application/octet-stream'].includes(r.headers.get('Content-Type')))return r.blob()
  return r.json()
 }
 const practice=find('#practice'), answer=find('#answer')
@@ -137,35 +323,74 @@ if(practice && answer && find('#one-line')){
   b.onclick=()=>{practice.value=b.dataset.try;tryLine()}
  }
 }
-async function run(action='run'){
- const id=++seq;note('Checking…')
+async function run(action='run',live=false){
+ if(!live)pauseFlight()
+ const id=++seq
+ if(!live)note('Checking…')
  try{
   const r=await request(action);if(id!==seq)return;
-  if(!r.ok){frame.hidden=true;pre.hidden=false;pre.className='error';pre.textContent=r.error;note('Check the highlighted line and try again.',true);
+  if(!r.ok){if(r.file&&projects[project]?.Names.includes(r.file)&&part!==r.file)editFile(r.file)
+   image.hidden=true;frame.hidden=true;frame.removeAttribute('srcdoc');pre.hidden=false;pre.className='error';pre.textContent=r.error;note(r.line?'Check the highlighted line and try again.':'Check the project error and try again.',true);
    if(r.line){let lines=editor.value.split('\n'),start=lines.slice(0,r.line-1).reduce((s,l)=>s+l.length+1,0);editor.focus();editor.setSelectionRange(start,start+(lines[r.line-1]||'').length)}
    return}
-  if(action==='check'){note('Checked '+r.functions.length+' function(s).');return}
+  if(action==='check'){if(pre.className==='error'){pre.className='';pre.textContent='Ready to run.'}note(r.checked?'Checked all '+r.checked+' project file(s).':'Checked '+r.functions.length+' function(s).');return}
+  image.hidden=!r.image
+  frame.removeAttribute('srcdoc');frame.setAttribute('sandbox','')
+  if(r.image){
+   frame.hidden=true;pre.hidden=true;image.src=r.image
+   showFlight(r.flight)
+   if(!live)note(flight.input?'Recorded controls. Choose a tick to inspect or Replay to watch.':'Demo controls. Choose Drive to steer with arrows or the on-screen buttons.')
+   return true
+  }
+  if(r.page){
+   pre.hidden=true;frame.hidden=false
+   // Only the embedded Quarta renderer exports files on a user's click.
+   // Keep every preview in its own opaque origin.
+   frame.setAttribute('sandbox',project==='design'?'allow-scripts allow-downloads':'allow-scripts')
+   const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-'+sessionNonce+'\'; style-src \'unsafe-inline\'; img-src data: blob:; base-uri \'none\'; form-action \'none\'">'
+   frame.srcdoc=policy+r.page.replaceAll('<script>','<script nonce="'+sessionNonce+'">')
+   note('Live preview. Save the ZIP to keep the full project.');return
+  }
   const web=project==='website';frame.hidden=!web;pre.hidden=web;pre.className='';
   if(web)frame.srcdoc=isolated(r.output);else pre.textContent=r.output+(r.value==null?'':r.value)
   note('Ran locally. Save a ZIP to keep your changes.')
- }catch(e){note(e.message,true)}
+ }catch(e){if(id===seq)note(e.message,true)}
 }
-function select(name){
- clearExport()
- find('#views').style.display=name==='website'?'flex':'none'
+function select(name,restored=''){
+ pauseFlight();++seq;clearExport()
+ if(!Object.hasOwn(samples,name)&&!projects[name])return
+ remember(); project=name;const item=projects[name]
+ part=item?(restored||item.Names[0]):''
+ picker.replaceChildren(...(item?.Names||[]).map(n=>new Option(n,n)))
+ if(item)picker.value=part
+ picker.hidden=!item;find('#filename').hidden=!!item
+ editor.value=item?item.Files[part]:samples[project]
+ find('#more').value=[...find('#more').options].some(o=>o.value===name)?name:''
+ find('#replay').hidden=name!=='racer'
+ readout.textContent='';delete readout.dataset.tick;delete readout.dataset.x
+ updateFlight()
+ find('#agent').hidden=!!cfg.browser||!!item
+ find('#fromFolder').hidden=cfg.folder!==name
+ find('#sources').hidden=!!cfg.browser
+ find('#run').textContent=name==='racer'?'Preview frame':item&&!creative(name)&&name!=='schedule'?'Generate':'▶ Run'
+ find('#views').style.display=name==='website'||creative(name)?'flex':'none'
+ find('#html').hidden=name!=='website'&&!creative(name)
+ frame.hidden=true;frame.removeAttribute('srcdoc');image.hidden=true;pre.textContent=''
  if(!cfg.browser){find('#review').hidden=true;find('#undo').hidden=true;find('#agentmsg').textContent=''}
  find('#task').placeholder={website:'Build a bakery website with opening hours, prices and a green menu.',app:'Show the cost of each paint tin at £18 and the total.',chip:'Compare the parity result with a classical XOR and print a score.'}[name]
- if(project)samples[project]=editor.value;project=name;editor.value=samples[project]
+
  for(let b of buttons)b.setAttribute('aria-pressed',b.dataset.id===name)
- find('#fields').hidden=name!=='app';find('#title').textContent=name==='website'?'Live page':name==='chip'?'Program output':'Calculator'
+ find('#fields').hidden=name!=='app';find('#title').textContent=item?(name==='racer'?'Aster Run':creative(name)?'Live preview':name==='schedule'?'Lab output':'Native starter'):name==='website'?'Live page':name==='chip'?'Program output':'Calculator'
  const quote=editor.value.includes('fn main(units:')
  find('#fields label').firstChild.textContent=quote?'Units':'Area in m²'
  find('#fields label:nth-child(2)').firstChild.textContent=quote?'Bundles':'Coats'
- run()
+ if(!restored)run()
+ else{pre.hidden=false;pre.className='';pre.textContent='Review the draft and press Check or Run.'}
 }
+for(const id of ['#top','#seed','#tick'])find(id).onchange=()=>{if(project==='racer')run()}
 find('#run').onclick=()=>run();find('#check').onclick=()=>run('check');
 find('#fields').onsubmit=e=>{e.preventDefault();run()}
-find('#intent').onsubmit=async e=>{e.preventDefault();try{let r=await request('suggest');if(r.project)select(r.project);else note('No clear match. Choose Website, App or AI chip above.')}catch(e){note(e.message,true)}}
+find('#intent').onsubmit=async e=>{e.preventDefault();try{let r=await request('suggest');if(r.project)select(r.project);else note('Choose a starter above to begin.')}catch(e){note(e.message,true)}}
 // Keep a visible, user-activated link for browsers which do not start a
 // download after asynchronous compilation. Never retain an obsolete draft.
 // Rolling updates can serve an older HTML document with a newer script.
@@ -190,29 +415,98 @@ function clearExport(){
  exportFile.textContent=''
  exportPanel.hidden=true
 }
-editor.addEventListener('input',clearExport)
-async function exportCurrent(html){
- clearExport()
- const ticket=exportID, kind=project, source=editor.value
- note('Preparing your file…')
+// A draft is just the expected source files and optional controls. The file
+// is parsed in the tab, never interpreted as HTML, JavaScript or a path.
+const dirty=new Set()
+function markEdited(){dirty.add(project)}
+window.addEventListener('beforeunload',e=>{if(dirty.size){e.preventDefault();e.returnValue=''}})
+function prepareDownload(file,name){
+ exportURL=URL.createObjectURL(file)
+ exportFile.href=exportURL
+ exportFile.download=name
+ exportFile.textContent='Download '+name
+ exportPanel.hidden=false
+ exportFile.click()
+}
+find('#saveDraft').onclick=()=>{
+ pauseFlight();remember();clearExport()
+ const data={format:'zmath-studio-1',project,active:part||'main.zm',files:projects[project]?.Files||{'main.zm':editor.value}}
+ if(project==='racer'){
+   const recording=flight.input
+   data.flight={tick:Math.min(recording?.length??4100,Math.max(0,Math.trunc(Number(tick.value)))),seed:Math.min(31,Math.max(0,Math.trunc(Number(course.value)))),top:overhead.checked,controls:recording}
+ }
+ const blob=new Blob([JSON.stringify(data)],{type:'application/json'})
+ if(blob.size>8*1024*1024){note('This draft exceeds the 8 MiB limit.',true);return}
+ prepareDownload(blob,'my-'+project+'.zmath.json')
+ dirty.delete(project)
+ note('Draft ready. Use Open draft to continue with these sources, even before they compile.')
+}
+function parseDraft(text){
+ const data=JSON.parse(text), bad=()=>{throw Error('Choose a ZMath Studio draft with the original file names.')}
+ if(!data||data.format!=='zmath-studio-1'||typeof data.project!=='string')bad()
+ const name=data.project
+ if(!Object.hasOwn(projects,name)&&!Object.hasOwn(samples,name))bad()
+ const names=projects[name]?.Names||['main.zm']
+ if(!names.includes(data.active)||!data.files||Array.isArray(data.files)||Object.keys(data.files).length!==names.length)bad()
+ for(const key of names)if(!Object.hasOwn(data.files,key)||typeof data.files[key]!=='string'||data.files[key].includes('\0'))bad()
+ if(name==='racer'){
+   const f=data.flight, range=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max
+   if(!f||!range(f.tick,4100)||!range(f.seed,31)||typeof f.top!=='boolean')bad()
+   if(f.controls!==null&&(!Array.isArray(f.controls)||!f.controls.length||f.controls.length>4100||f.tick>f.controls.length||!f.controls.every(k=>range(k,511))))bad()
+ }
+ return data
+}
+find('#openDraft').onclick=()=>{pauseFlight();find('#draftFile').click()}
+find('#draftFile').onchange=async e=>{
+ const file=e.target.files[0]
+ e.target.value=''
+ if(!file)return
  try{
-  const r=await request(html?'run':'download')
+   if(file.size>8*1024*1024)throw Error('Choose a draft smaller than 8 MiB.')
+   const data=parseDraft(await file.text()), name=data.project
+   if(!confirm('Open this '+name+' draft? It will replace the '+name+' editor in this tab.'))return
+   pauseFlight();remember();project=''
+   if(projects[name])projects[name].Files=data.files
+   else samples[name]=data.files['main.zm']
+   if(name==='racer'){
+     flight.input=data.flight.controls
+     course.value=String(data.flight.seed)
+     tick.value=String(data.flight.tick)
+     overhead.checked=data.flight.top
+     flight.complete=false
+   }
+   dirty.delete(name)
+   select(name,data.active)
+   note('Draft loaded. Review the source and press Check or Run when ready.')
+ }catch(err){note('Draft could not be opened. '+err.message,true)}
+}
+
+editor.addEventListener('input',clearExport)
+find('#stopBuild').onclick=()=>building?.abort()
+find('#build').onclick=async()=>{
+ if(building||project!=='racer'||!cfg.build||!confirm('Compile these six files with your selected C17 compiler? This can take several minutes. The file will download without running.'))return
+ building=new AbortController();find('#stopBuild').hidden=false;find('#build').disabled=true
+ try{await exportCurrent(false,true)}finally{building=null;find('#stopBuild').hidden=true;find('#build').disabled=false}
+}
+async function exportCurrent(html,native=false,sources=false){
+ pauseFlight();clearExport()
+ const ticket=exportID, kind=project, source=editor.value
+ note(native?'Compiling the game locally…':'Preparing your file…')
+ try{
+  const r=await request(native?'build':html?'run':sources?'sources':'download')
   if(ticket!==exportID||kind!==project||source!==editor.value)return
   if(html ? !r.ok : !(r instanceof Blob))throw Error(r.error||'Could not prepare this file.')
-  const file=html?new Blob([r.output],{type:'text/html;charset=utf-8'}):r
-  const name=html?'index.html':'my-'+kind+'.zip'
-  exportURL=URL.createObjectURL(file)
-  exportFile.href=exportURL
-  exportFile.download=name
-  exportFile.textContent='Download '+name
-  exportPanel.hidden=false
-  note(html?'HTML ready. Review it before publishing.':'Project ready. Extract the ZIP to work with your files.')
-  exportFile.click()
+  const file=html?new Blob([r.page??r.output],{type:'text/html;charset=utf-8'}):r
+  const name=native?(cfg.windows?'Aster.exe':'Aster'):html?'index.html':'my-'+kind+(sources?'-sources':'')+'.zip'
+  prepareDownload(file,name)
+  if(!html&&!native&&(kind!=='racer'||!flight.input))dirty.delete(kind)
+  note(native?'Game built. Open the downloaded executable to play or run a replay.':html?'HTML ready. Review it before publishing.':sources?'Source ZIP ready. Rebuild generated files after copying your .zm sources.':'Project ready. Extract the ZIP to work with your files.')
  }catch(e){if(ticket===exportID)note(e.message,true)}
 }
 find('#save').onclick=()=>exportCurrent(false)
-editor.oninput=()=>{++seq;note('Edited in memory. Run to refresh the preview.')}
-editor.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();clearExport();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end')}}
+find('#sources').onclick=()=>exportCurrent(false,false,true)
+editor.oninput=()=>{pauseFlight();markEdited();++seq;note('Edited in memory. Run to refresh the preview.')}
+editor.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}if(e.key==='Tab'){e.preventDefault();clearExport();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end');editor.oninput()}}
 function isolated(html){return '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">'+html}
 find('#phone').onclick=()=>{frame.classList.toggle('phone');find('#phone').textContent=frame.classList.contains('phone')?'Reset width':'Phone width'}
 find('#wide').onclick=()=>{find('.work').classList.toggle('wide');find('#wide').textContent=find('.work').classList.contains('wide')?'Side by side':'Full width'}
@@ -237,15 +531,15 @@ gen.onclick=async()=>{
  }catch(e){message.textContent=e.message}finally{gen.disabled=!cfg.connected}
 }
 find('#apply').onclick=()=>{if(project!==baseKind||editor.value!==baseSource){message.textContent='The original code changed. Generate a fresh draft.';return}
- clearExport();previous=editor.value;editor.value=find('#draft').value;find('#undo').hidden=false;find('#review').hidden=true;run()}
-find('#undo').onclick=()=>{if(editor.value!==find('#draft').value&&!confirm('Discard changes since the AI edit?'))return;clearExport();editor.value=previous;find('#undo').hidden=true;run()}
+ clearExport();markEdited();previous=editor.value;editor.value=find('#draft').value;find('#undo').hidden=false;find('#review').hidden=true;run()}
+find('#undo').onclick=()=>{if(editor.value!==find('#draft').value&&!confirm('Discard changes since the AI edit?'))return;clearExport();markEdited();editor.value=previous;find('#undo').hidden=true;run()}
 find('#load').onclick=()=>{
  const n=find('#gallery').value,k=n==='rose'?'website':n==='ledger'?'app':'chip'
  if(samples[k]!==cfg.samples[k]||project===k&&editor.value!==samples[k]){
   if(!confirm('Replace the '+k+' editor contents? Save your ZIP first if needed.'))return
  }
- if(project)samples[project]=editor.value
- project='';samples[k]=cfg.extras[n];select(k)
+ remember()
+ dirty.delete(k);project='';samples[k]=cfg.extras[n];select(k)
 }
 if(cfg.browser){
  find('#agent').hidden=true

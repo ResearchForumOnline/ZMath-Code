@@ -1,29 +1,24 @@
-# ZMath Code 0.1.16
+# ZMath Code 0.1.17
 
-[Download for Windows, Linux or macOS](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.16).
+## Edit a game and replay the same flight
 
-## Make a native game
+Run `zmath studio` and select **Aster Run**. Choose **Drive**, steer with the arrow keys or the on-screen buttons and press Escape to pause. Select **Save draft + flight** to keep all six sources, the course, the camera and up to 4,100 ticks of controls in one local file.
 
-```powershell
-zmath new racer MyFlight
-zmath native-game MyFlight --check
-zmath native-game MyFlight -o Aster.exe
-.\Aster.exe --glow
-```
+Try changing a rule in `game.zm` and pressing **Replay**. The controls stay the same, so you can see what your edit changes. The preview runs in the ZMath VM. It reuses the compiled program while the six files stay unchanged and resumes from a matching simulation state.
 
-Fly [Aster Run](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.16/examples/racer/README.md) in perspective or overhead. Press Space to start and Tab to change views. Collect mint diamonds, steer clear of red barriers and finish with shields intact. Try the [two-edit game tutorial](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.16/examples/racer/MAKING-GAMES.md) to build a different game.
+A trusted C17 compiler is optional for the preview. To enable native export, start `zmath studio --cc ABSOLUTE_PATH`. Studio asks before building and downloads the result without running it. The native game window runs on Windows. Linux and macOS support headless checks and frame export.
 
-The editable ZMath sources implement flight, projection, rasterization and the HUD. The native adapter handles controls, timing, presentation and optional spiral lighting. Source checks use ZMath alone. Building requires a trusted local C17 compiler such as Zig. Windows supports the interactive game. All desktop targets include the headless source check, replay and frame export paths.
+## Keep your work
 
-## Try the ZChip research examples
+- **Check** validates project sources together and points to the file and line for compiler errors.
+- **Save draft** keeps unfinished code. Opening a draft lets you review the source before you run it.
+- **Save .zm only** exports the editor files while leaving custom assets alone. **Save project** creates a ZIP using the built-in support files. Repeated saves of the same project produce identical ZIPs.
+- `zmath serve MyFolder` can recognize earlier exported project folders from a complete, unambiguous starter layout.
+- **Save HTML** creates a standalone page for Orbit, Quarta or Geometry. Export Quarta models from the preview as OBJ or binary STL.
+- **Public V14 files** use less memory when you run `zmath encode` or `zmath decode`. The decoder reads a bounded block at a time and checks the entire file before opening a new destination. Existing `.z14` files stay compatible. The original input limit remains 8 MiB.
 
-```text
-zmath new schedule Lab
-zmath run Lab/team.zm
-zmath run Lab/policy.zm
-zmath run Lab/orbit.zm
-```
+Studio also recognizes V14 inference, BF16 matrix views, Win32 drawing, audio, rendering and scheduling starters. The browser-only playground keeps its three lightweight starters.
 
-Explore [V14 scheduling decisions](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.16/examples/schedule/README.md) on synthetic loads. Compare two and four workers, model a guarded six-worker trial and inspect the offsets used by the glow renderer. These exercises do not change your PC’s settings.
+[Creative project guide](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.17/docs/CREATIVE.md) · [Aster Run controls and native builds](https://github.com/ResearchForumOnline/ZMath-Code/blob/v0.1.17/examples/racer/README.md)
 
-Choose the download matching your CPU. On Windows x64 use `zmath run`. The VS Code extension is a separate asset. Check portable downloads against SHA256SUMS.txt. Portable binaries are unsigned.
+Choose the archive matching your CPU. On Windows x64 use `zmath run`. The VS Code extension is a separate download. Check portable downloads against `SHA256SUMS.txt`. The portable binaries are unsigned.
